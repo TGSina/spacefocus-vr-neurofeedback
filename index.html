@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#030815" />
+  <title>Space Focus | WebXR Neurofeedback for ADHD</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://aframe.io/releases/1.8.0/aframe.min.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/ship.js"></script>
+  <script src="js/asteroids.js"></script>
+  <script src="js/distractors.js"></script>
+  <script src="js/environment.js"></script>
+  <script src="js/neurofeedback.js"></script>
+  <script src="js/game.js"></script>
+</head>
+<body>
+  <!-- Dynamic Cockpit Attention Fog (milky blur when Attention drops) -->
+  <div id="cockpit-fog" class="cockpit-fog" aria-hidden="true"></div>
+
+  <!-- 2D Screen-Edge Peripheral Clutter Overlay (Outer 12-15% margins; center 70% 100% clear) -->
+  <div id="peripheral-noise-overlay" class="peripheral-noise-overlay" aria-hidden="true">
+    <div class="corner-bracket top-left">
+      <div class="radar-ping"></div>
+      <span class="noise-glitch-text">ANOMALY // PERIPHERY</span>
+    </div>
+    <div class="corner-bracket top-right">
+      <div class="radar-ping"></div>
+      <span class="noise-glitch-text">NOISE // FLUX</span>
+    </div>
+    <div class="corner-bracket bottom-left">
+      <div class="scanlines-block"></div>
+      <span class="noise-glitch-text">FREQ // 48.2 kHz</span>
+    </div>
+    <div class="corner-bracket bottom-right">
+      <div class="scanlines-block"></div>
+      <span class="noise-glitch-text">PULSE DETECTED</span>
+    </div>
+    <div class="edge-chromatic-border"></div>
+  </div>
+
+  <!-- Primary Game HUD -->
+  <header id="hud" aria-label="Flight information">
+    <div class="topline">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">✦</span> SPACE FOCUS 
+        <span class="brand-subtitle">ADHD THERAPEUTIC WEBXR NEUROFEEDBACK</span>
+      </div>
+      <div class="hud-top-actions">
+        <button id="audio-toggle" type="button" class="audio-btn">🔊 AUDIO: ON</button>
+        <div class="status">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="flight-status">STANDBY</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Core Metrics -->
+    <div class="stats">
+      <div class="stat"><span class="stat-label">ASTEROIDS DODGED</span><strong id="passed">0</strong></div>
+      <div class="stat"><span class="stat-label">HULL INTEGRITY</span><strong id="hits">0 / 3</strong></div>
+      <div class="stat"><span class="stat-label">FLIGHT TIME</span><strong id="timer">00:00</strong></div>
+      <div class="stat"><span class="stat-label">NEURO POINTS</span><strong id="points">0</strong></div>
+    </div>
+
+    <!-- Cumulative Progression & 2x Flow Multiplier -->
+    <div class="progression-banner">
+      <div id="player-level" class="level-badge">LVL 1</div>
+      <div class="progress-bar-container">
+        <div class="progress-bar-track">
+          <div id="progress-bar-fill" class="progress-bar-fill"></div>
+        </div>
+        <div class="progress-meta">
+          <span>PROGRESS TO NEXT LEVEL</span>
+          <strong id="progress-percent">0%</strong>
+        </div>
+      </div>
+      <div id="multiplier-badge" class="multiplier-badge">×1.0 STANDARD</div>
+      <div id="pet-indicator" class="pet-badge" hidden>🐱 PET COMPANION ACTIVE</div>
+    </div>
+
+    <div class="help">
+      MOVE <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> 
+      <span class="help-divider">|</span> PAUSE <kbd>P</kbd> 
+      <span class="help-divider">|</span> RESTART <kbd>R</kbd> 
+      <span class="help-divider">|</span> LAST KEY <span id="last-key">—</span>
+    </div>
+  </header>
+
+  <!-- 2D Overlay: Judge Simulation HUD (5-Variable Real-time Neuro-panel) -->
+  <aside id="neuro-panel" aria-label="Judge Neurofeedback Simulator">
+    <details open>
+      <summary>
+        <span>JUDGE NEURO-SIMULATION <small>COGNITIVE PARAMETER HUD</small></span>
+        <span class="chevron" aria-hidden="true">⌄</span>
+      </summary>
+      <div class="neuro-content">
+        <p class="neuro-note">
+          <strong>Competition Simulation Panel:</strong> Manipulate cognitive inputs in real-time to evaluate neurofeedback loops without physical EEG/VR hardware.
+        </p>
+
+        <!-- 1. Attention Slider -->
+        <div class="nf-control">
+          <label for="attention">
+            <span>1. ATTENTION (θ/β Ratio)</span>
+            <output id="attention-value" for="attention">0.70</output>
+          </label>
+          <input type="range" id="attention" min="0" max="1" step="0.01" value="0.70" />
+          <small>Controls lateral agility, responsiveness & cockpit clarity</small>
+        </div>
+
+        <!-- 2. Relaxation Slider -->
+        <div class="nf-control">
+          <label for="relaxation">
+            <span>2. RELAXATION (SMR Power)</span>
+            <output id="relaxation-value" for="relaxation">0.60</output>
+          </label>
+          <input type="range" id="relaxation" min="0" max="1" step="0.01" value="0.60" />
+          <small>≥ 0.60 activates 2.0x progress speed multiplier</small>
+        </div>
+
+        <!-- 3. Cognitive Workload Slider -->
+        <div class="nf-control">
+          <label for="cognitive-load">
+            <span>3. COGNITIVE WORKLOAD</span>
+            <output id="cognitive-load-value" for="cognitive-load">0.40</output>
+          </label>
+          <input type="range" id="cognitive-load" min="0" max="1" step="0.01" value="0.40" />
+          <small>Dynamically scales asteroid density and spawn velocity</small>
+        </div>
+
+        <!-- 4. Mental Fatigue Slider -->
+        <div class="nf-control">
+          <label for="fatigue">
+            <span>4. MENTAL FATIGUE</span>
+            <output id="fatigue-value" for="fatigue">0.15</output>
+          </label>
+          <input type="range" id="fatigue" min="0" max="1" step="0.01" value="0.15" />
+          <small>≥ 0.80 or consecutive hits triggers Safe Dock Autopilot</small>
+        </div>
+
+        <!-- 5. Distraction Level Slider -->
+        <div class="nf-control">
+          <label for="distraction-level">
+            <span>5. DISTRACTION LEVEL</span>
+            <output id="distraction-level-value" for="distraction-level">0.30</output>
+          </label>
+          <input type="range" id="distraction-level" min="0" max="1" step="0.01" value="0.30" />
+          <small>Visual/audio distractors; high attention unlocks Shield Wave</small>
+        </div>
+
+        <!-- Live Diagnostics -->
+        <div class="neuro-readout" aria-live="off">
+          <div><span>STEERING AGILITY</span><strong id="steering-output">105% (Agile)</strong></div>
+          <div><span>REWARD MULTIPLIER</span><strong id="bonus-output">×2.00 (FLOW ACTIVE)</strong></div>
+          <div><span>OBSTACLE DENSITY</span><strong id="difficulty-output">MODERATE</strong></div>
+          <div><span>FATIGUE STATE</span><strong id="fatigue-status-output">NOMINAL</strong></div>
+          <div><span>DISTRACTOR STATE</span><strong id="shield-status-output">MONITORING</strong></div>
+        </div>
+
+        <!-- Quick Judge Scenario Presets -->
+        <div class="judge-presets-section">
+          <div class="judge-presets-title">JUDGE QUICK TEST PRESETS</div>
+          <div class="judge-presets-grid">
+            <button type="button" class="judge-preset-btn" data-preset="flow" title="High attention + high relaxation = 2x flow multiplier">⚡ Deep Flow (2x)</button>
+            <button type="button" class="judge-preset-btn" data-preset="adhd_inattention" title="Low attention = sluggish steering + foggy cockpit">💤 Low Attention</button>
+            <button type="button" class="judge-preset-btn" data-preset="high_fatigue" title="Critical fatigue = trigger Autopilot Safe Dock">🛑 Trigger Safe Dock</button>
+            <button type="button" class="judge-preset-btn" data-preset="distractor_storm" title="Distractor storm = hold focus for Shield Wave">💥 Distractor Storm</button>
+          </div>
+        </div>
+
+        <button id="reset-signals" type="button">RESET ALL SIGNALS</button>
+      </div>
+    </details>
+  </aside>
+
+  <!-- Safe Dock Recovery Notification Banner -->
+  <div id="safe-dock-banner" class="safe-dock-banner" hidden>
+    <div class="dock-pulse-circle"></div>
+    <div class="dock-content">
+      <div class="dock-title">✦ AUTOPILOT / SAFE DOCK ENGAGED ✦</div>
+      <div class="dock-sub">FATIGUE DETECTED — RECOVERY DOCK ACTIVE · BREATHE DEEPLY</div>
+      <div class="dock-timer-badge">RESUMING MANUAL FLIGHT IN <strong id="safe-dock-timer">12s</strong></div>
+    </div>
+  </div>
+
+  <!-- Shield Wave Notification Banner -->
+  <div id="shield-wave-banner" class="shield-wave-banner" hidden>
+    <div class="shield-glow-mark">✦ ✦ ✦</div>
+    <div class="shield-title">SHIELD WAVE DISCHARGED!</div>
+    <div class="shield-desc">IMPULSE RESISTANCE REWARD · OBSTACLES VAPORIZED · +15% PROGRESS BOOST</div>
+  </div>
+
+  <!-- Start / Pause / GameOver Screen -->
+  <div id="screen" class="overlay">
+    <div class="panel">
+      <p class="eyebrow"><span class="eyebrow-line"></span> SPACE FOCUS — ADHD NEUROFEEDBACK</p>
+      <div class="panel-icon" aria-hidden="true">✦</div>
+      <h1 id="screen-title">Mission Ready: ADHD Neuro-Flight</h1>
+      <p id="screen-description">
+        Pilot through the asteroid stream. Cognitive parameters (Attention, Relaxation, Workload, Fatigue, Distraction) dynamically alter flight dynamics and reward progression in real-time.
+      </p>
+      <button id="start-button" type="button">BEGIN FLIGHT <span aria-hidden="true">→</span></button>
+      <p class="small-note">Amirkabir DidAfza Challenge · WebXR & A-Frame Prototype · Desktop & VR Ready</p>
+    </div>
+  </div>
+
+  <div id="impact-flash" aria-hidden="true"></div>
+
+  <!-- WebXR 3D Scene -->
+  <a-scene id="scene"
+           embedded
+           space-game
+           renderer="antialias: true; colorManagement: true"
+           background="color: #020514"
+           vr-mode-ui="enabled: false">
+    <a-ambient-light color="#8d9dbc" intensity="1.0"></a-ambient-light>
+    <a-light type="directional" color="#e4edff" intensity="1.9" position="-8 12 8"></a-light>
+    <a-light type="point" color="#45b5ff" intensity="1.2" position="5 2 6" distance="22"></a-light>
+    <a-light type="point" color="#9a80ff" intensity="0.55" position="-5 -2 -24" distance="35"></a-light>
+
+    <!-- Background celestial bodies -->
+    <a-entity id="planets">
+      <a-sphere position="-24 13 -87" radius="10.5" segments-width="32" segments-height="18"
+                material="color: #465e9a; roughness: 1; metalness: 0"
+                animation="property: rotation; to: 0 360 0; dur: 240000; loop: true; easing: linear"></a-sphere>
+      <a-sphere position="26 -12 -102" radius="12.5" segments-width="32" segments-height="20"
+                material="color: #996c74; roughness: 1; metalness: 0"></a-sphere>
+      <a-ring position="26 -12 -102" rotation="66 25 11" radius-inner="16" radius-outer="19.5" segments-theta="80"
+              material="color: #cab2bd; side: double; transparent: true; opacity: 0.42; shader: flat"></a-ring>
+      <a-sphere position="8 21 -135" radius="6" material="color: #668b99; roughness: 1"></a-sphere>
+    </a-entity>
+
+    <!-- Spaceship Entity -->
+    <a-entity id="ship" position="0 0 0">
+      <a-entity id="ship-model" gltf-model="url(assets/models/ship.glb)"></a-entity>
+      <a-entity id="ship-fallback">
+        <a-cylinder rotation="-90 0 0" radius="0.43" height="2.3"
+                    material="color: #d5e9f4; metalness: .25"></a-cylinder>
+        <a-cone position="0 0 -1.45" rotation="-90 0 0" radius-bottom=".45" height="1"
+                material="color: #55c2f3; metalness: .2"></a-cone>
+        <a-box position="0 0 0.43" width="3.5" height=".15" depth=".8"
+               material="color: #728eaa; metalness: .1"></a-box>
+        <a-sphere position="0 .32 -.35" scale=".34 .24 .58"
+                  material="color: #1c6095; metalness: .28"></a-sphere>
+      </a-entity>
+      <!-- Harmonic thruster plasma flames (blue when focused, amber when distracted) -->
+      <a-sphere id="engine-left" position="-.36 -.12 1.5" radius=".18"
+                material="shader: flat; color: #76edff; transparent: true; opacity: .9"></a-sphere>
+      <a-sphere id="engine-right" position=".36 -.12 1.5" radius=".18"
+                material="shader: flat; color: #76edff; transparent: true; opacity: .9"></a-sphere>
+      <a-sphere position="-.36 -.12 1.5" radius=".36"
+                material="shader: flat; color: #4c9cff; transparent: true; opacity: .18; depthWrite: false"></a-sphere>
+      <a-sphere position=".36 -.12 1.5" radius=".36"
+                material="shader: flat; color: #4c9cff; transparent: true; opacity: .18; depthWrite: false"></a-sphere>
+
+      <!-- Autopilot / Safe Dock Protective Energy Shield (green wireframe) -->
+      <a-sphere id="safe-dock-shield" radius="3.2" segments-width="20" segments-height="14"
+                material="color: #38ef7d; wireframe: true; transparent: true; opacity: 0; side: double" visible="false"></a-sphere>
+
+      <!-- Unlockable Astronaut Companion Pet in Cockpit (unlocked at Level 5) -->
+      <a-entity id="cockpit-pet" position="1.15 0.55 -0.4" scale="0.45 0.45 0.45" visible="false">
+        <a-sphere radius="0.48" material="color: #f0f6ff; roughness: 0.2; metalness: 0.7"></a-sphere>
+        <a-cylinder position="0 -0.42 0" radius="0.32" height="0.55" material="color: #2b7ddb; roughness: 0.3"></a-cylinder>
+        <a-sphere position="0 0.12 -0.32" scale="0.36 0.2 0.18" material="color: #4ef2ff; shader: flat"></a-sphere>
+        <a-cone position="-0.38 0.42 0" rotation="0 0 32" radius-bottom="0.08" height="0.38" material="color: #ffd000"></a-cone>
+        <a-cone position="0.38 0.42 0" rotation="0 0 -32" radius-bottom="0.08" height="0.38" material="color: #ffd000"></a-cone>
+        <a-ring position="0 -0.72 0" rotation="-90 0 0" radius-inner="0.25" radius-outer="0.55"
+                material="color: #55eeff; shader: flat; transparent: true; opacity: 0.7"></a-ring>
+      </a-entity>
+    </a-entity>
+
+    <!-- 3D Impulse Control Shield Wave -->
+    <a-ring id="shield-wave" position="0 0 0" radius-inner="0.3" radius-outer="1.3" rotation="-90 0 0"
+            material="color: #4ef2ff; shader: flat; transparent: true; opacity: 0; side: double" visible="false"></a-ring>
+
+    <!-- Dynamic Containers -->
+    <a-entity id="asteroid-field"></a-entity>
+    <a-entity id="distractor-field"></a-entity>
+    <a-entity id="starfield"></a-entity>
+
+    <!-- Camera Rig -->
+    <a-entity id="camera-rig" position="0 0 14">
+      <a-camera position="0 2 0" rotation="-7 0 0" fov="70"
+                look-controls="enabled: false" wasd-controls="enabled: false"></a-camera>
+    </a-entity>
+  </a-scene>
+</body>
+</html>
