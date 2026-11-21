@@ -3,9 +3,30 @@ const fs = require('fs');
 const path = require('path');
 
 // Mock browser DOM and THREE/AFRAME environment
+global.Event = class Event {
+  constructor(type, init = {}) {
+    this.type = type;
+    this.bubbles = !!init.bubbles;
+  }
+};
+
 global.window = global;
-global.window.addEventListener = () => {};
-global.window.removeEventListener = () => {};
+global.window.listeners = {};
+global.window.addEventListener = (type, fn) => {
+  if (!global.window.listeners[type]) global.window.listeners[type] = [];
+  global.window.listeners[type].push(fn);
+};
+global.window.removeEventListener = (type, fn) => {
+  if (!global.window.listeners[type]) return;
+  global.window.listeners[type] = global.window.listeners[type].filter(f => f !== fn);
+};
+global.window.dispatchEvent = (event) => {
+  const type = event.type || event;
+  if (global.window.listeners[type]) {
+    global.window.listeners[type].forEach(fn => fn(event));
+  }
+};
+
 global.document = {
   elements: {},
   getElementById(id) {
@@ -21,13 +42,31 @@ global.document = {
           has(c) { return this.classes.has(c); }
         },
         attrs: {},
+        listeners: {},
         setAttribute(k, v) { this.attrs[k] = v; },
         getAttribute(k) { return this.attrs[k] || (k === 'visible' ? 'true' : null); },
         appendChild(child) {},
         removeChild(child) {},
         remove() {},
-        addEventListener() {},
-        removeEventListener() {},
+        focus() {},
+        blur() {},
+        addEventListener(type, fn) {
+          if (!this.listeners[type]) this.listeners[type] = [];
+          this.listeners[type].push(fn);
+        },
+        removeEventListener(type, fn) {
+          if (!this.listeners[type]) return;
+          this.listeners[type] = this.listeners[type].filter(f => f !== fn);
+        },
+        dispatchEvent(event) {
+          const type = event.type || event;
+          const ev = typeof event === 'string' ? { type: event, target: this, currentTarget: this } : event;
+          if (!ev.target) ev.target = this;
+          if (!ev.currentTarget) ev.currentTarget = this;
+          if (this.listeners[type]) {
+            this.listeners[type].forEach(fn => fn(ev));
+          }
+        },
         object3D: {
           position: { x: 0, y: 0, z: 0, copy(p) { this.x = p.x; this.y = p.y; this.z = p.z; }, set(x, y, z) { this.x = x; this.y = y; this.z = z; } },
           rotation: { x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z; } },
@@ -39,8 +78,28 @@ global.document = {
     }
     return this.elements[id];
   },
-  querySelector(sel) { return null; },
-  querySelectorAll(sel) { return []; },
+  querySelector(sel) {
+    if (sel.startsWith('#')) return this.getElementById(sel.slice(1));
+    if (sel.includes('.judge-preset-btn')) {
+      const match = sel.match(/data-preset="([^"]+)"/);
+      const preset = match ? match[1] : 'flow';
+      return {
+        dataset: { preset },
+        classList: { add() {}, remove() {} }
+      };
+    }
+    return null;
+  },
+  querySelectorAll(sel) {
+    if (sel === '.judge-preset-btn') {
+      return ['flow', 'adhd_inattention', 'high_fatigue', 'distractor_storm'].map(preset => ({
+        dataset: { preset },
+        addEventListener() {},
+        classList: { add() {}, remove() {} }
+      }));
+    }
+    return [];
+  },
   createElement(tag) {
     const el = {
       tag,
@@ -230,6 +289,147 @@ if (!game.shipUpgrades.wings || !game.shipUpgrades.engine || !game.shipUpgrades.
   throw new Error('All 4 random gifts should be unlocked after 4 awards');
 }
 console.log('PASS: Random mid-session gifts (Wings, Engine, Shield, Pet) successfully awarded!');
+
+console.log('\n--- TEST 5: JUDGE KEYBOARD SHORTKEYS (TOGGLE, 5-PARAM TUNING & PRESETS) ---');
+// 1. Verify default state is strictly OFF
+const testGame = Object.create(global.__component);
+testGame.init();
+
+if (testGame.judgeShortcutsEnabled !== false) {
+  throw new Error('FAIL: judgeShortcutsEnabled should default to false (OFF)');
+}
+console.log('PASS: Toggle default state is strictly OFF');
+
+// 2. When OFF, shortcut keys should NOT alter cognitive parameters or presets
+const initialAttn = testGame.neuro.getAttention();
+testGame.onKeys({ code: 'Digit1', shiftKey: true, key: '!' });
+if (testGame.neuro.getAttention() !== initialAttn) {
+  throw new Error('FAIL: Shortcuts should not affect parameters when toggle is OFF');
+}
+console.log('PASS: Shortcuts inactive when toggle is OFF');
+
+// 3. Enable shortcuts toggle
+testGame.toggleJudgeShortcuts.checked = true;
+testGame.toggleJudgeShortcuts.dispatchEvent({ type: 'change', target: testGame.toggleJudgeShortcuts });
+
+if (testGame.judgeShortcutsEnabled !== true) {
+  throw new Error('FAIL: judgeShortcutsEnabled should be true after enabling toggle');
+}
+if (!document.body.classList.has('judge-shortcuts-enabled')) {
+  throw new Error('FAIL: body should have judge-shortcuts-enabled class');
+}
+console.log('PASS: Enabling toggle activates shortcuts mode and mirrors state');
+
+// 4. Test 5 Neurofeedback Parameters 0.1 stepping
+// Attention (Param 1): default 0.70
+// Unshifted Digit1 -> -0.10
+testGame.onKeys({ code: 'Digit1', shiftKey: false, key: '1' });
+if (Math.abs(testGame.neuro.values.attention - 0.60) > 0.001) {
+  throw new Error(`FAIL: Attention should decrease to 0.60, got ${testGame.neuro.values.attention}`);
+}
+// Shifted Digit1 -> +0.10
+testGame.onKeys({ code: 'Digit1', shiftKey: true, key: '!' });
+if (Math.abs(testGame.neuro.values.attention - 0.70) > 0.001) {
+  throw new Error(`FAIL: Attention should increase back to 0.70, got ${testGame.neuro.values.attention}`);
+}
+
+// Relaxation (Param 2): default 0.60 -> Shifted Digit2 -> 0.70
+testGame.onKeys({ code: 'Digit2', shiftKey: true, key: '@' });
+if (Math.abs(testGame.neuro.values.relaxation - 0.70) > 0.001) {
+  throw new Error(`FAIL: Relaxation should increase to 0.70, got ${testGame.neuro.values.relaxation}`);
+}
+
+// Cognitive Load (Param 3): default 0.40 -> Unshifted Digit3 -> 0.30
+testGame.onKeys({ code: 'Digit3', shiftKey: false, key: '3' });
+if (Math.abs(testGame.neuro.values.cognitiveLoad - 0.30) > 0.001) {
+  throw new Error(`FAIL: Cognitive load should decrease to 0.30, got ${testGame.neuro.values.cognitiveLoad}`);
+}
+
+// Fatigue (Param 4): default 0.15 -> Shifted Digit4 -> 0.25
+testGame.onKeys({ code: 'Digit4', shiftKey: true, key: '$' });
+if (Math.abs(testGame.neuro.values.fatigue - 0.25) > 0.001) {
+  throw new Error(`FAIL: Fatigue should increase to 0.25, got ${testGame.neuro.values.fatigue}`);
+}
+
+// Distraction Level (Param 5): default 0.30 -> Shifted Digit5 -> 0.40
+testGame.onKeys({ code: 'Digit5', shiftKey: true, key: '%' });
+if (Math.abs(testGame.neuro.values.distractionLevel - 0.40) > 0.001) {
+  throw new Error(`FAIL: Distraction level should increase to 0.40, got ${testGame.neuro.values.distractionLevel}`);
+}
+console.log('PASS: All 5 neurofeedback parameters increased and decreased with 0.1 step');
+
+// 5. Active parameter stepping with + and - keys
+// Active param is distractionLevel from last step -> '+' should make it 0.50
+testGame.onKeys({ code: 'Equal', key: '+' });
+if (Math.abs(testGame.neuro.values.distractionLevel - 0.50) > 0.001) {
+  throw new Error(`FAIL: '+' key should increase active parameter to 0.50, got ${testGame.neuro.values.distractionLevel}`);
+}
+testGame.onKeys({ code: 'Minus', key: '-' });
+if (Math.abs(testGame.neuro.values.distractionLevel - 0.40) > 0.001) {
+  throw new Error(`FAIL: '-' key should decrease active parameter to 0.40, got ${testGame.neuro.values.distractionLevel}`);
+}
+console.log('PASS: Active parameter stepping with +/- works correctly');
+
+// 6. Test Clamping between 0.0 and 1.0
+for (let i = 0; i < 15; i++) {
+  testGame.onKeys({ code: 'Digit1', shiftKey: true, key: '!' });
+}
+if (testGame.neuro.values.attention > 1.0) {
+  throw new Error('FAIL: Attention exceeded 1.0 upper clamp');
+}
+for (let i = 0; i < 15; i++) {
+  testGame.onKeys({ code: 'Digit1', shiftKey: false, key: '1' });
+}
+if (testGame.neuro.values.attention < 0.0) {
+  throw new Error('FAIL: Attention dropped below 0.0 lower clamp');
+}
+console.log('PASS: Parameter value clamping [0.00, 1.00] properly enforced');
+
+// 7. Test Judge Quick Test Presets via keyboard shortcuts
+// KeyZ: Deep Flow (attention: 0.85, relaxation: 0.75, cognitiveLoad: 0.40, fatigue: 0.10, distractionLevel: 0.20)
+testGame.onKeys({ code: 'KeyZ', key: 'z' });
+if (testGame.neuro.values.attention !== 0.85 || testGame.neuro.values.relaxation !== 0.75) {
+  throw new Error('FAIL: KeyZ should activate Deep Flow preset');
+}
+
+// KeyX: Low Attention (attention: 0.25, distractionLevel: 0.65)
+testGame.onKeys({ code: 'KeyX', key: 'x' });
+if (testGame.neuro.values.attention !== 0.25 || testGame.neuro.values.distractionLevel !== 0.65) {
+  throw new Error('FAIL: KeyX should activate Low Attention preset');
+}
+
+// KeyC: Trigger Safe Dock (fatigue: 0.85)
+testGame.onKeys({ code: 'KeyC', key: 'c' });
+if (testGame.neuro.values.fatigue !== 0.85) {
+  throw new Error('FAIL: KeyC should activate High Fatigue Safe Dock preset');
+}
+
+// KeyV: Distractor Storm (distractionLevel: 0.85)
+testGame.onKeys({ code: 'KeyV', key: 'v' });
+if (testGame.neuro.values.distractionLevel !== 0.85) {
+  throw new Error('FAIL: KeyV should activate Distractor Storm preset');
+}
+
+// KeyB: Reset All Signals
+testGame.onKeys({ code: 'KeyB', key: 'b' });
+if (testGame.neuro.values.attention !== 0.70 || testGame.neuro.values.fatigue !== 0.15) {
+  throw new Error('FAIL: KeyB should reset all cognitive signals back to defaults');
+}
+console.log('PASS: All Judge Quick Test Presets (Z, X, C, V) and Reset (B) triggered successfully');
+
+// 8. Test that main gameplay controls (WASD, Arrows, Pause, Restart) do not conflict
+testGame.setState('playing');
+testGame.onKeys({ code: 'KeyW', key: 'w' });
+testGame.onKeys({ code: 'KeyA', key: 'a' });
+testGame.onKeys({ code: 'KeyP', key: 'p' });
+if (testGame.state !== 'paused') {
+  throw new Error('FAIL: KeyP should pause the game when playing');
+}
+testGame.onKeys({ code: 'KeyP', key: 'p' });
+if (testGame.state !== 'playing') {
+  throw new Error('FAIL: KeyP should resume the game when paused');
+}
+console.log('PASS: No conflict with movement keys or pause/restart commands');
 
 console.log('\n=======================================');
 console.log('ALL TESTS PASSED SUCCESSFULLY!');

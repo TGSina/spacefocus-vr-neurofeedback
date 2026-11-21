@@ -74,6 +74,45 @@ class NeurofeedbackSimulator {
     this.render();
   }
 
+  // Adjust parameter value by delta (+0.10 or -0.10), clamped between 0 and 1
+  adjustParameter(key, delta = 0.1) {
+    if (this.values[key] === undefined) {
+      const aliases = {
+        '1': 'attention',
+        '2': 'relaxation',
+        '3': 'cognitiveLoad',
+        '4': 'fatigue',
+        '5': 'distractionLevel'
+      };
+      key = aliases[key] || key;
+    }
+    if (this.values[key] === undefined) return;
+
+    const currentVal = this.values[key];
+    const newVal = Math.max(0, Math.min(1, Math.round((currentVal + delta) * 100) / 100));
+    this.values[key] = newVal;
+
+    const input = this.inputs[key];
+    const output = document.getElementById(`${this.inputIds[key]}-value`);
+    if (input) {
+      input.value = newVal.toFixed(2);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    if (output) {
+      output.textContent = newVal.toFixed(2);
+    }
+
+    // Pulse animation on the control container
+    if (input && input.parentElement) {
+      input.parentElement.classList.add('shortcut-active-pulse');
+      setTimeout(() => input.parentElement.classList.remove('shortcut-active-pulse'), 250);
+    }
+
+    this.render();
+    return newVal;
+  }
+
   // Preset scenarios to give judges instant 1-click testing
   applyPreset(name) {
     const presets = {

@@ -87,6 +87,14 @@ AFRAME.registerComponent('space-game', {
     this.level = 1;
     this.progress = 0;
 
+    // Judge Shortcuts State & Controls (Default: OFF)
+    this.judgeShortcutsEnabled = false;
+    this.activeJudgeParam = 'attention';
+    this.toggleJudgeShortcuts = document.getElementById('toggle-judge-shortcuts');
+    this.judgeShortcutsActive = document.getElementById('judge-shortcuts-active');
+    this.shortcutsStateTag = document.getElementById('shortcuts-state-tag');
+    this.helpJudgeKeys = document.getElementById('help-judge-keys');
+
     // Initialize Selection Listeners
     this.setupSelectionListeners();
 
@@ -117,15 +125,17 @@ AFRAME.registerComponent('space-game', {
       if (labels[code]) this.lastKeyEl.textContent = labels[code];
 
       if (code === 'KeyR') {
-        event.preventDefault();
+        if (event.preventDefault) event.preventDefault();
         this.startFresh();
       } else if (code === 'KeyP') {
-        event.preventDefault();
+        if (event.preventDefault) event.preventDefault();
         this.togglePause();
       } else if (code === 'Enter' && this.state !== 'playing' &&
                  !(event.target && event.target.matches && event.target.matches('button, input'))) {
-        event.preventDefault();
+        if (event.preventDefault) event.preventDefault();
         this.startOrResume();
+      } else if (this.judgeShortcutsEnabled) {
+        this.handleJudgeShortcut(event, code);
       }
     };
 
@@ -206,6 +216,36 @@ AFRAME.registerComponent('space-game', {
         }
       });
     });
+
+    // 4. Judge Keyboard Shortcuts Toggle (Default: OFF)
+    const updateShortcutsState = (enabled) => {
+      this.judgeShortcutsEnabled = !!enabled;
+      if (this.toggleJudgeShortcuts) this.toggleJudgeShortcuts.checked = !!enabled;
+      if (this.judgeShortcutsActive) this.judgeShortcutsActive.checked = !!enabled;
+      if (this.shortcutsStateTag) {
+        this.shortcutsStateTag.textContent = enabled ? 'ACTIVE' : 'OFF';
+      }
+      if (this.helpJudgeKeys) {
+        this.helpJudgeKeys.hidden = !enabled;
+      }
+      if (document.body && document.body.classList) {
+        document.body.classList.toggle('judge-shortcuts-enabled', !!enabled);
+      }
+    };
+
+    if (this.toggleJudgeShortcuts) {
+      this.toggleJudgeShortcuts.addEventListener('change', (e) => {
+        updateShortcutsState(e.target.checked);
+      });
+    }
+    if (this.judgeShortcutsActive) {
+      this.judgeShortcutsActive.addEventListener('change', (e) => {
+        updateShortcutsState(e.target.checked);
+      });
+    }
+
+    // Initialize Default State: strictly OFF
+    updateShortcutsState(false);
   },
 
   updatePetVisibility: function () {
@@ -243,9 +283,133 @@ AFRAME.registerComponent('space-game', {
   fallbackCode: function (key) {
     const mapping = {
       r: 'KeyR', p: 'KeyP', w: 'KeyW', a: 'KeyA',
-      s: 'KeyS', d: 'KeyD', enter: 'Enter'
+      s: 'KeyS', d: 'KeyD', enter: 'Enter',
+      z: 'KeyZ', x: 'KeyX', c: 'KeyC', v: 'KeyV', b: 'KeyB',
+      '1': 'Digit1', '!': 'Digit1',
+      '2': 'Digit2', '@': 'Digit2',
+      '3': 'Digit3', '#': 'Digit3',
+      '4': 'Digit4', '$': 'Digit4',
+      '5': 'Digit5', '%': 'Digit5',
+      '+': 'Equal', '=': 'Equal',
+      '-': 'Minus', '_': 'Minus',
+      '[': 'BracketLeft', '{': 'BracketLeft',
+      ']': 'BracketRight', '}': 'BracketRight',
+      '`': 'Backquote', '~': 'Backquote'
     };
-    return mapping[(key || '').toLowerCase()] || key || '';
+    return mapping[(key || '').toLowerCase()] || mapping[key] || key || '';
+  },
+
+  handleJudgeShortcut: function (event, code) {
+    if (!this.judgeShortcutsEnabled || !this.neuro) return;
+
+    // 1. Parameter Adjustments (Digit1 - Digit5, Numpad1 - Numpad5)
+    // Step: 0.10. Shift = increase (+0.10), normal = decrease (-0.10)
+    const shiftedChars = ['!', '@', '#', '$', '%'];
+    const isShift = !!event.shiftKey || (typeof event.key === 'string' && shiftedChars.includes(event.key));
+
+    const paramKeyMap = {
+      Digit1: 'attention',
+      Numpad1: 'attention',
+      Digit2: 'relaxation',
+      Numpad2: 'relaxation',
+      Digit3: 'cognitiveLoad',
+      Numpad3: 'cognitiveLoad',
+      Digit4: 'fatigue',
+      Numpad4: 'fatigue',
+      Digit5: 'distractionLevel',
+      Numpad5: 'distractionLevel'
+    };
+
+    const paramLabels = {
+      attention: 'ATTENTION',
+      relaxation: 'RELAXATION',
+      cognitiveLoad: 'COGNITIVE LOAD',
+      fatigue: 'FATIGUE',
+      distractionLevel: 'DISTRACTION'
+    };
+
+    if (paramKeyMap[code]) {
+      if (event.preventDefault) event.preventDefault();
+      const param = paramKeyMap[code];
+      this.activeJudgeParam = param;
+      const delta = isShift ? 0.10 : -0.10;
+      const newVal = this.neuro.adjustParameter(param, delta);
+      const sign = delta > 0 ? '+' : '';
+      if (this.lastKeyEl) {
+        this.lastKeyEl.textContent = `${paramLabels[param]} ${sign}${delta.toFixed(1)} (${newVal.toFixed(2)})`;
+      }
+      return;
+    }
+
+    // Step active/last parameter with + / = or - / _ or [ / ]
+    if (code === 'Equal' || code === 'NumpadAdd' || code === 'BracketRight') {
+      if (event.preventDefault) event.preventDefault();
+      const param = this.activeJudgeParam || 'attention';
+      const newVal = this.neuro.adjustParameter(param, 0.10);
+      if (this.lastKeyEl) {
+        this.lastKeyEl.textContent = `${paramLabels[param]} +0.1 (${newVal.toFixed(2)})`;
+      }
+      return;
+    }
+    if (code === 'Minus' || code === 'NumpadSubtract' || code === 'BracketLeft') {
+      if (event.preventDefault) event.preventDefault();
+      const param = this.activeJudgeParam || 'attention';
+      const newVal = this.neuro.adjustParameter(param, -0.10);
+      if (this.lastKeyEl) {
+        this.lastKeyEl.textContent = `${paramLabels[param]} -0.1 (${newVal.toFixed(2)})`;
+      }
+      return;
+    }
+
+    // 2. Quick Test Presets (Z, X, C, V or F1 - F4)
+    const presetMap = {
+      KeyZ: 'flow',
+      F1: 'flow',
+      KeyX: 'adhd_inattention',
+      F2: 'adhd_inattention',
+      KeyC: 'high_fatigue',
+      F3: 'high_fatigue',
+      KeyV: 'distractor_storm',
+      F4: 'distractor_storm'
+    };
+
+    if (presetMap[code]) {
+      if (event.preventDefault) event.preventDefault();
+      const presetName = presetMap[code];
+      this.neuro.applyPreset(presetName);
+      const presetBtn = document.querySelector(`.judge-preset-btn[data-preset="${presetName}"]`);
+      if (presetBtn && presetBtn.classList) {
+        presetBtn.classList.add('shortcut-active-pulse');
+        setTimeout(() => presetBtn.classList.remove('shortcut-active-pulse'), 250);
+      }
+      if (this.lastKeyEl) {
+        const readable = {
+          flow: 'PRESET: DEEP FLOW [Z]',
+          adhd_inattention: 'PRESET: LOW ATTENTION [X]',
+          high_fatigue: 'PRESET: SAFE DOCK [C]',
+          distractor_storm: 'PRESET: DISTRACTOR STORM [V]'
+        };
+        this.lastKeyEl.textContent = readable[presetName] || presetName;
+      }
+      return;
+    }
+
+    // Reset All Signals (B, F5, Backquote `)
+    if (code === 'KeyB' || code === 'F5' || code === 'Backquote') {
+      if (event.preventDefault) event.preventDefault();
+      if (typeof this.neuro.resetValues === 'function') {
+        this.neuro.resetValues();
+      }
+      const resetBtn = document.getElementById('reset-signals');
+      if (resetBtn && resetBtn.classList) {
+        resetBtn.classList.add('shortcut-active-pulse');
+        setTimeout(() => resetBtn.classList.remove('shortcut-active-pulse'), 250);
+      }
+      if (this.lastKeyEl) {
+        this.lastKeyEl.textContent = 'RESET SIGNALS [B]';
+      }
+      return;
+    }
   },
 
   setState: function (state) {

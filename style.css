@@ -319,6 +319,50 @@ h1 { font-size: clamp(23px, 3.5vw, 30px); line-height: 1.18; font-weight: 850; m
 .selection-card.selected .card-tag {
   background: #55eeff; color: #021626; border-color: #55eeff;
 }
+
+/* Pre-Flight Section 4: Judge Shortcuts Toggle */
+.shortcut-toggle-container {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: 12px; padding: 12px 16px; background: #092036c0; border: 1px solid #4a84a644;
+  border-radius: 12px; transition: all 180ms ease;
+}
+.shortcut-toggle-container:hover {
+  background: #0e3052e0; border-color: #5ec8f888;
+}
+.switch-control {
+  display: inline-flex; align-items: center; gap: 10px; cursor: pointer; user-select: none;
+}
+.switch-control input {
+  position: absolute; opacity: 0; width: 0; height: 0; pointer-events: none;
+}
+.switch-slider {
+  position: relative; display: inline-block; width: 44px; height: 24px;
+  background-color: #172d42; border: 1px solid #4a84a666; border-radius: 24px;
+  transition: all 220ms ease; flex-shrink: 0;
+}
+.switch-slider::before {
+  position: absolute; content: ""; height: 16px; width: 16px; left: 3px; bottom: 3px;
+  background-color: #728a9c; border-radius: 50%; transition: all 220ms ease;
+  box-shadow: 0 1px 4px #0006;
+}
+.switch-control input:checked + .switch-slider {
+  background-color: #0d5f8a; border-color: #4fe7ff;
+  box-shadow: 0 0 12px #4fe7ff55;
+}
+.switch-control input:checked + .switch-slider::before {
+  transform: translateX(20px); background-color: #38f8ff;
+  box-shadow: 0 0 8px #38f8ff;
+}
+.switch-label {
+  font-size: 12px; font-weight: 800; letter-spacing: .06em; color: #e5f6ff;
+}
+.shortcut-toggle-desc {
+  font-size: 10.5px; line-height: 1.5; color: #9abfd9; max-width: 490px;
+}
+.shortcut-toggle-desc kbd {
+  background: #07223b; border: 1px solid #37b7e688; border-radius: 4px;
+  padding: 1px 5px; font-size: 9.5px; color: #55e4ff; font-family: inherit; font-weight: 800;
+}
 button {
   margin-top: 24px; min-width: 210px; background: linear-gradient(125deg, #54d4fd, #8bebfc);
   color: #031625; font-size: 13px; font-weight: 900; letter-spacing: .1em; border: none;
@@ -421,6 +465,60 @@ body.impact #impact-flash { opacity: 1; }
 }
 #reset-signals:hover { background: #245776; }
 #last-key { display: inline-block; min-width: 32px; color: #80e7f9; font-weight: 850; }
+
+/* Neuro-Panel Quick Shortcuts Toggle */
+.neuro-shortcuts-toggle {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 12px; padding: 7px 10px; background: #0c2944a0;
+  border: 1px solid #4a8fae44; border-radius: 8px;
+}
+.switch-control-compact .switch-slider {
+  width: 32px; height: 18px;
+}
+.switch-control-compact .switch-slider::before {
+  width: 12px; height: 12px; left: 2px; bottom: 2px;
+}
+.switch-control-compact input:checked + .switch-slider::before {
+  transform: translateX(14px);
+}
+.switch-control-compact .switch-label {
+  font-size: 9.5px; font-weight: 850; letter-spacing: .08em; color: #8edcff;
+}
+.shortcuts-state-tag {
+  font-size: 8.5px; font-weight: 900; padding: 2px 6px; border-radius: 4px;
+  letter-spacing: .08em; background: #162a3a; color: #728a9c; border: 1px solid #4a84a644;
+}
+.judge-shortcuts-enabled .shortcuts-state-tag {
+  background: #09375c; color: #38f8ff; border-color: #38f8ff88;
+  text-shadow: 0 0 8px #38f8ff88;
+}
+
+/* Shortcut Pills in HUD & Presets */
+.shortcut-pill, .preset-pill {
+  display: inline-block; margin-left: 5px; padding: 1px 5px;
+  background: #0a263fa0; border: 1px solid #4a8fae44; border-radius: 4px;
+  font-size: 9px; font-family: monospace; font-weight: 800; color: #6fe4ff88;
+  letter-spacing: .04em; vertical-align: middle; transition: all 180ms ease;
+}
+.judge-shortcuts-enabled .shortcut-pill,
+.judge-shortcuts-enabled .preset-pill {
+  color: #85f2ff; border-color: #4fe7ff88; background: #0e3d64;
+  box-shadow: 0 0 6px #4fe7ff33;
+}
+.judge-preset-btn .preset-pill,
+#reset-signals .preset-pill {
+  margin-left: 4px; font-size: 8.5px;
+}
+
+/* Flash feedback when shortcut is pressed */
+.shortcut-active-pulse {
+  animation: shortcutPulse 280ms ease-out;
+}
+@keyframes shortcutPulse {
+  0% { transform: scale(1); filter: brightness(1); }
+  45% { transform: scale(1.02); filter: brightness(1.35); box-shadow: 0 0 14px #4fe7ff99; }
+  100% { transform: scale(1); filter: brightness(1); }
+}
 
 /* Safe Dock Autopilot Notification Banner */
 .safe-dock-banner {

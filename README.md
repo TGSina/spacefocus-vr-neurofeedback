@@ -61,6 +61,8 @@ Designed specifically for ADHD cognitive rehabilitation, this prototype maps 5 c
 
 Layout-independent controls using `KeyboardEvent.code` (supports English, Persian, and all standard layouts):
 
+### 1. Main Flight Gameplay Controls
+
 | Physical Keys | Action |
 |---|---|
 | **W / A / S / D** | Steer Up / Left / Down / Right |
@@ -71,6 +73,40 @@ Layout-independent controls using `KeyboardEvent.code` (supports English, Persia
 | **Audio Toggle (HUD)** | Toggle sound synthesizer (Mute / Unmute) |
 
 *Note: The **LAST KEY** HUD indicator at the bottom confirms real-time key capture.*
+
+---
+
+### 2. Judge & Evaluator Keyboard Shortkeys (Live Tuning & Presets)
+
+To streamline live evaluation, demonstrations, and test repeatability during competition review, the simulation includes dedicated keyboard shortcuts for cognitive parameter adjustments and preset triggers.
+
+> [!IMPORTANT]
+> **Safety Default is OFF:** In the Mission Setup panel (Section 4), a dedicated toggle controls whether these shortcuts are active. It is set to **OFF by default** to avoid accidental modifications during standard player flight. When enabled, a glowing `ACTIVE` indicator and shortcut hints appear in the bottom HUD bar and throughout the Judge Simulation panel. It can also be toggled live inside the `#neuro-panel` at any time without pausing flight.
+
+#### Parameter Adjustment Keys (±0.10 Step Size, Clamped [0.00 – 1.00]):
+Hold `Shift` to increase (+0.10) or press key normally without Shift to decrease (-0.10):
+
+| Key Binding | Parameter | Effect on Simulation |
+|---|---|---|
+| **1** / **Shift + 1** (or Numpad 1) | **1. Attention** (θ/β Ratio) | Adjusts steering agility (35%–135%), control inertia & cockpit fog |
+| **2** / **Shift + 2** (or Numpad 2) | **2. Relaxation** (SMR Power) | Steps towards or away from the `≥ 0.60` 2.0x Flow Multiplier |
+| **3** / **Shift + 3** (or Numpad 3) | **3. Cognitive Workload** | Scales obstacle velocity, density and cluster belts |
+| **4** / **Shift + 4** (or Numpad 4) | **4. Mental Fatigue** | Simulates cognitive strain; `≥ 0.80` triggers Autopilot Safe Dock |
+| **5** / **Shift + 5** (or Numpad 5) | **5. Distraction Level** | Scales peripheral comets, buoys & shards; tests Shield Wave unlock |
+| **+** / **=** or **]** (Numpad +) | **Step Active Param (+0.10)** | Increments the currently focused / last modified parameter |
+| **-** / **_** or **[** (Numpad -) | **Step Active Param (-0.10)** | Decrements the currently focused / last modified parameter |
+
+#### Judge Quick Test Presets & Reset Keys:
+
+| Key Binding | Preset Scenario | Evaluation Purpose |
+|---|---|---|
+| **Z** (or **F1**) | **⚡ Deep Flow (2x)** | Sets Attention 0.85 & Relaxation 0.75 $\rightarrow$ Agile steering + 2x progress speed |
+| **X** (or **F2**) | **💤 Low Attention** | Sets Attention 0.25 $\rightarrow$ Sluggish steering inertia + milky cockpit fog |
+| **C** (or **F3**) | **🛑 Trigger Safe Dock** | Sets Fatigue 0.85 $\rightarrow$ Instant 12-second restorative Autopilot recovery |
+| **V** (or **F4**) | **💥 Distractor Storm** | Sets Distraction 0.85 & Attention 0.80 $\rightarrow$ Peripheral storm + Shield Wave (+15%) |
+| **B** (or **F5** / **`**) | **RESET ALL SIGNALS** | Restores all 5 neuro-cognitive variables to default baseline values |
+
+**Zero Conflict Guarantee:** None of keys `1-5`, `+`, `-`, `[`, `]`, `Z`, `X`, `C`, `V`, `B` conflict with the primary flight steering (`WASD`, Arrow keys), Pause (`P`), Restart (`R`), or Launch (`Enter`). Visual pulse highlights confirm triggered shortcuts in real-time.
 
 ---
 
@@ -148,12 +184,13 @@ For rapid evaluation, the panel includes 4 one-click scenario presets:
 
 ## File Architecture
 
-- `index.html` — A-Frame 3D WebXR scene, Pre-flight Selection Panel, 2D Judge Simulation HUD, progression bar, upgrade chips, and 2D peripheral noise overlay.
-- `style.css` — Sci-fi HUD aesthetics, dynamic cockpit fog, corner radar/scanlines, breathing pacer, selection card grids, upgrade toast banner, and slider accents.
+- `index.html` — A-Frame 3D WebXR scene, Pre-flight Selection Panel (Ships, Cosmic Spaces, Companions, Judge Shortkeys toggle), 2D Judge Simulation HUD, progression bar, upgrade chips, and 2D peripheral noise overlay.
+- `style.css` — Sci-fi HUD aesthetics, dynamic cockpit fog, corner radar/scanlines, breathing pacer, selection card grids, switch sliders, shortcut pills, upgrade toast banner, and slider accents.
 - `js/ship.js` — Physical keyboard mapping, 3 ship variants, 3-part modular upgrades, attention-mapped agility/inertia, and autopilot smooth cruise.
 - `js/asteroids.js` — 3D procedural obstacle field, full-corridor distribution, cluster spawns, anti-camping sector targeting, and shield wave disintegration.
 - `js/distractors.js` — Peripheral 3D distractors (Comets, Buoys, Shards), corridor exclusion enforcement, and 2D noise management.
 - `js/audio.js` — Zero-dependency Web Audio API procedural sound engine (chimes, sweeps, breathing chords, level up, upgrade fanfares).
-- `js/environment.js` — 3 ADHD-optimized cosmic environments (Deep Cosmos, Amber Nebula, Emerald Void), multi-layered parallax starfields, and procedural celestial nebulas.
-- `js/neurofeedback.js` — 5-variable cognitive signal engine, high-contrast modifiers, presets, and diagnostic outputs.
-- `js/game.js` — Central state machine, Pre-flight selection manager, random mid-session gift dispenser, Level progression, Safe Dock sequence, and unified Shield Wave execution.
+- `js/environment.js` — 3 ADHD-optimized cosmic environments (Deep Cosmos, Crimson Expanse, Amethyst Void), multi-layered parallax starfields, and procedural Solar-System style planets.
+- `js/neurofeedback.js` — 5-variable cognitive signal engine, high-contrast modifiers, parameter adjustment method (`adjustParameter`), presets, and diagnostic outputs.
+- `js/game.js` — Central state machine, Pre-flight selection manager, Judge shortkeys coordinator (`handleJudgeShortcut`), random mid-session gift dispenser, Level progression, Safe Dock sequence, and unified Shield Wave execution.
+- `tools/test_improvements.js` — Automated regression and integration test suite covering anti-camping, ship variants & upgrades, celestial environments, mid-session gifts, and judge keyboard shortkeys.

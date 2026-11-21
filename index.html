@@ -92,6 +92,7 @@
       <span class="help-divider">|</span> PAUSE <kbd>P</kbd> 
       <span class="help-divider">|</span> RESTART <kbd>R</kbd> 
       <span class="help-divider">|</span> LAST KEY <span id="last-key">—</span>
+      <span id="help-judge-keys" hidden><span class="help-divider">|</span> JUDGE: <kbd>1</kbd>–<kbd>5</kbd> (±0.1) <kbd>Z</kbd><kbd>X</kbd><kbd>C</kbd><kbd>V</kbd><kbd>B</kbd></span>
     </div>
   </header>
 
@@ -107,10 +108,20 @@
           <strong>Competition Simulation Panel:</strong> Manipulate cognitive inputs in real-time to evaluate neurofeedback loops without physical EEG/VR hardware.
         </p>
 
+        <!-- Quick Shortcuts Toggle in Neuro-Panel -->
+        <div class="neuro-shortcuts-toggle">
+          <label class="switch-control switch-control-compact" for="judge-shortcuts-active">
+            <input type="checkbox" id="judge-shortcuts-active" />
+            <span class="switch-slider"></span>
+            <span class="switch-label">KEYBOARD SHORTKEYS</span>
+          </label>
+          <span class="shortcuts-state-tag" id="shortcuts-state-tag">OFF</span>
+        </div>
+
         <!-- 1. Attention Slider -->
         <div class="nf-control">
           <label for="attention">
-            <span>1. ATTENTION (θ/β Ratio)</span>
+            <span>1. ATTENTION (θ/β Ratio) <span class="shortcut-pill" title="Press 1 for -0.10, Shift+1 for +0.10">[1 / ⇧1]</span></span>
             <output id="attention-value" for="attention">0.70</output>
           </label>
           <input type="range" id="attention" min="0" max="1" step="0.01" value="0.70" />
@@ -120,7 +131,7 @@
         <!-- 2. Relaxation Slider -->
         <div class="nf-control">
           <label for="relaxation">
-            <span>2. RELAXATION (SMR Power)</span>
+            <span>2. RELAXATION (SMR Power) <span class="shortcut-pill" title="Press 2 for -0.10, Shift+2 for +0.10">[2 / ⇧2]</span></span>
             <output id="relaxation-value" for="relaxation">0.60</output>
           </label>
           <input type="range" id="relaxation" min="0" max="1" step="0.01" value="0.60" />
@@ -130,7 +141,7 @@
         <!-- 3. Cognitive Workload Slider -->
         <div class="nf-control">
           <label for="cognitive-load">
-            <span>3. COGNITIVE WORKLOAD</span>
+            <span>3. COGNITIVE WORKLOAD <span class="shortcut-pill" title="Press 3 for -0.10, Shift+3 for +0.10">[3 / ⇧3]</span></span>
             <output id="cognitive-load-value" for="cognitive-load">0.40</output>
           </label>
           <input type="range" id="cognitive-load" min="0" max="1" step="0.01" value="0.40" />
@@ -140,7 +151,7 @@
         <!-- 4. Mental Fatigue Slider -->
         <div class="nf-control">
           <label for="fatigue">
-            <span>4. MENTAL FATIGUE</span>
+            <span>4. MENTAL FATIGUE <span class="shortcut-pill" title="Press 4 for -0.10, Shift+4 for +0.10">[4 / ⇧4]</span></span>
             <output id="fatigue-value" for="fatigue">0.15</output>
           </label>
           <input type="range" id="fatigue" min="0" max="1" step="0.01" value="0.15" />
@@ -150,7 +161,7 @@
         <!-- 5. Distraction Level Slider -->
         <div class="nf-control">
           <label for="distraction-level">
-            <span>5. DISTRACTION LEVEL</span>
+            <span>5. DISTRACTION LEVEL <span class="shortcut-pill" title="Press 5 for -0.10, Shift+5 for +0.10">[5 / ⇧5]</span></span>
             <output id="distraction-level-value" for="distraction-level">0.30</output>
           </label>
           <input type="range" id="distraction-level" min="0" max="1" step="0.01" value="0.30" />
@@ -170,14 +181,14 @@
         <div class="judge-presets-section">
           <div class="judge-presets-title">JUDGE QUICK TEST PRESETS</div>
           <div class="judge-presets-grid">
-            <button type="button" class="judge-preset-btn" data-preset="flow" title="High attention + high relaxation = 2x flow multiplier">⚡ Deep Flow (2x)</button>
-            <button type="button" class="judge-preset-btn" data-preset="adhd_inattention" title="Low attention = sluggish steering + foggy cockpit">💤 Low Attention</button>
-            <button type="button" class="judge-preset-btn" data-preset="high_fatigue" title="Critical fatigue = trigger Autopilot Safe Dock">🛑 Trigger Safe Dock</button>
-            <button type="button" class="judge-preset-btn" data-preset="distractor_storm" title="Distractor storm = hold focus for Shield Wave">💥 Distractor Storm</button>
+            <button type="button" class="judge-preset-btn" data-preset="flow" title="High attention + high relaxation = 2x flow multiplier">⚡ Deep Flow (2x) <span class="preset-pill">[Z]</span></button>
+            <button type="button" class="judge-preset-btn" data-preset="adhd_inattention" title="Low attention = sluggish steering + foggy cockpit">💤 Low Attention <span class="preset-pill">[X]</span></button>
+            <button type="button" class="judge-preset-btn" data-preset="high_fatigue" title="Critical fatigue = trigger Autopilot Safe Dock">🛑 Trigger Safe Dock <span class="preset-pill">[C]</span></button>
+            <button type="button" class="judge-preset-btn" data-preset="distractor_storm" title="Distractor storm = hold focus for Shield Wave">💥 Distractor Storm <span class="preset-pill">[V]</span></button>
           </div>
         </div>
 
-        <button id="reset-signals" type="button">RESET ALL SIGNALS</button>
+        <button id="reset-signals" type="button">RESET ALL SIGNALS <span class="preset-pill">[B]</span></button>
       </div>
     </details>
   </aside>
@@ -300,6 +311,24 @@
               <div class="card-desc">Aero-stabilized floating cyclops scan eye</div>
               <div class="card-tag">ANALYTIC AI</div>
             </div>
+          </div>
+        </div>
+
+        <!-- 4. Judge Keyboard Shortcuts Toggle -->
+        <div class="selection-section">
+          <div class="selection-section-header">
+            <span class="selection-num">4</span>
+            <span class="selection-heading">JUDGE KEYBOARD SHORTKEYS (TUNING & PRESETS)</span>
+          </div>
+          <div class="shortcut-toggle-container">
+            <label class="switch-control" for="toggle-judge-shortcuts">
+              <input type="checkbox" id="toggle-judge-shortcuts" />
+              <span class="switch-slider"></span>
+              <span class="switch-label">Enable Judge Keyboard Shortkeys</span>
+            </label>
+            <span class="shortcut-toggle-desc">
+              When enabled, use <kbd>1</kbd>–<kbd>5</kbd> (<kbd>Shift</kbd> to +0.1 / normal to -0.1) for all 5 cognitive params, and <kbd>Z</kbd>, <kbd>X</kbd>, <kbd>C</kbd>, <kbd>V</kbd>, <kbd>B</kbd> (or <kbd>F1</kbd>–<kbd>F5</kbd>) for presets. Default: <strong>OFF</strong>.
+            </span>
           </div>
         </div>
       </div>

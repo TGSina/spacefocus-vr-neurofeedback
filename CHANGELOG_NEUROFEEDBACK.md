@@ -123,17 +123,49 @@
 
 ---
 
-## ۶. لیست فایل‌های تغییریافته و ایجادشده
+## ۶. پیاده‌سازی کلیدهای میانبر کیبورد داوران و تاگل آغازین (Judge Keyboard Shortcuts)
+
+برای سرعت‌بخشی به آزمون‌های داوری و سناریوسازی زنده در طول رقابت، قابلیت تغییر متغیرها و انتخاب پریست‌های سریع از طریق کلیدهای کیبورد اضافه گردید:
+
+### الف) تاگل آغازین و هدآپ (Default: OFF)
+- در پنل راه‌اندازی ماموریت (بخش ۴)، سوییچ فعال‌سازی کلیدهای میانبر قرار گرفته که حالت پیش‌فرض آن **خاموش (OFF)** است تا از فشردن تصادفی کلیدها حین پرواز عادی جلوگیری شود.
+- درون پنل داوری (`#neuro-panel`) نیز سوییچ همگام فشرده قرار داده شده که امکان خاموش یا روشن کردن آنی میانبرها را در هر لحظه از پرواز بدون وقفه فراهم می‌کند.
+- با روشن شدن تاگل، برچسب‌های راهنما (`[1 / ⇧1]` تا `[5 / ⇧5]`) روی اسلایدرها و (`[Z]`, `[X]`, `[C]`, `[V]`, `[B]`) روی دکمه‌های پریست روشن شده و نوار راهنمای پایین صفحه کلیدهای داوری را نمایش می‌دهد.
+
+### ب) کلیدهای تغییر ۵ پارامتر شناختی با گام ۰.۱ (Step: ±0.10)
+- فشردن کلید به تنهایی مقدار پارامتر را **۰.۱۰ واحد کاهش** و فشردن کلید همراه با `Shift` مقدار را **۰.۱۰ واحد افزایش** می‌دهد (محدوده محافظت‌شده بین `0.00` تا `1.00`):
+  - **کلید 1 / Shift + 1:** تنظیم Attention (توجه / چابکی و دید شفاف)
+  - **کلید 2 / Shift + 2:** تنظیم Relaxation (آرامش / ضریب ۲ برابری فلو)
+  - **کلید 3 / Shift + 3:** تنظیم Cognitive Load (بار شناختی / تراکم موانع)
+  - **کلید 4 / Shift + 4:** تنظیم Mental Fatigue (خستگی ذهنی / آستانه ایستگاه امن)
+  - **کلید 5 / Shift + 5:** تنظیم Distraction Level (حواس‌پرتی / چالش امواج سپر)
+  - کلیدهای **`+` / `=` / `]`** و **`-` / `_` / `[`:** گام‌دهی سریع افزایشی یا کاهشی آخرین متغیر دست‌خورده.
+
+### ج) کلیدهای میانبر سناریوهای تستی داوری (Judge Quick Test Presets)
+- **کلید Z (یا F1):** اعمال سناریوی **⚡ Deep Flow (2x)** (تمرکز ۰.۸۵ و ریلکسیشن ۰.۷۵ با ضریب ۲ برابری).
+- **کلید X (یا F2):** اعمال سناریوی **💤 Low Attention** (تمرکز ۰.۲۵، کندی فرمان و مه غلیظ کابین).
+- **کلید C (یا F3):** اعمال سناریوی **🛑 Trigger Safe Dock** (خستگی ۰.۸۵ و فعال‌سازی فوری خلبان خودکار ۱۲ ثانیه‌ای و ریتم تنفس).
+- **کلید V (یا F4):** اعمال سناریوی **💥 Distractor Storm** (حواس‌پرتی ۰.۸۵ و تمرکز ۰.۸۰ جهت مشاهده تخلیه موج محافظتی Shield Wave).
+- **کلید B (یا F5 / `~`):** بازنشانی تمامی متغیرها به مقادیر پیش‌فرض استاندارد (**RESET ALL SIGNALS**).
+
+### د) عدم تداخل با کلیدهای گیم‌پلی
+- کلیدهای هدایت سفینه (`WASD` و کلیدهای پیکان جهتی)، توقف (`P`)، شروع مجدد (`R`) و پرواز (`Enter`) کاملاً آزاد بوده و کوچک‌ترین تداخلی با سیستم میانبرهای داوری ندارند. رویداد کلیدها با انیمیشن پالس نورانی فیدبک آنی می‌دهد.
+
+---
+
+## ۷. لیست فایل‌های تغییریافته و ایجادشده
 
 | نام فایل | وضعیت | شرح تغییرات |
 |---|---|---|
-| [index.html](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/index.html) | ویرایش | اضافه شدن پنل پیکربندی ماموریت (انتخاب فضاپیما، محیط و پت)، طراحی سه‌بعدی ۳ فضاپیما و ۳ قطعه ارتقای هر کدام، ۲ همراه کابین، بنر تبریک ارتقای میان‌جلسه و چیپ‌های وضعیت HUD. |
-| [style.css](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/style.css) | ویرایش | استایل‌دهی پنل تنظیمات پیش از پرواز، گرید کارت‌های تعاملی، افکت انتخاب درخشان نئونی، چیپ‌های ارتقای سفینه و بنر شناور ارتقای میان‌پرواز. |
-| [js/ship.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/ship.js) | ویرایش | افزودن متدهای `setVariant`، `applyUpgrade`، تنظیم پویای موقعیت شعله پیشرانه‌ها و ضریب تقویت چابکی با ارتقای بال‌ها. |
-| [js/environment.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/environment.js) | ویرایش | پیاده‌سازی متد `setTheme` برای سوییچ میان ۳ محیط کیهانی (Deep Cosmos, Amber Nebula, Emerald Void)، بازتولید ذرات ستاره‌ای و رنگ‌آمیزی پویای سحابی‌ها و سیارات بدون شلوغی مخل توجه. |
+| [index.html](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/index.html) | ویرایش | اضافه شدن پنل پیکربندی ماموریت (انتخاب فضاپیما، محیط، پت و تاگل کلیدهای میانبر داوری)، سوییچ همگام‌ساز در `#neuro-panel`، نشانگرهای چیپ کلید میانبر `[1/⇧1]` و پریست‌ها `[Z, X, C, V, B]` و راهنمای کلیدها در فوتر. |
+| [style.css](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/style.css) | ویرایش | استایل‌دهی سوییچ‌های toggle، چیپ‌های راهنمای میانبر، پالس انیمیشن فعال‌سازی میانبرها (`.shortcut-active-pulse`) و استایل‌های واکنش‌گرا. |
+| [js/neurofeedback.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/neurofeedback.js) | ویرایش | پیاده‌سازی متد `adjustParameter(key, delta)` با گام ۰.۱، مهار بین ۰ و ۱، به‌روزرسانی هماهنگ اینپوت و اوت‌پوت DOM و انیمیشن فیدبک بصری. |
+| [js/game.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/game.js) | ویرایش | مدیریت وضعیت تاگل میانبرها (پیش‌فرض خاموش)، متد `handleJudgeShortcut` جهت پردازش کلیدهای ۱ تا ۵، کلیدهای مثبت و منفی، کلیدهای Z, X, C, V, B و نگاشت ایمن بدون تداخل با کلیدهای حرکتی. |
+| [js/ship.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/ship.js) | ویرایش | متدهای `setVariant`، `applyUpgrade`، تنظیم پویای موقعیت شعله پیشرانه‌ها و ضریب تقویت چابکی با ارتقای بال‌ها. |
+| [js/environment.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/environment.js) | ویرایش | سوییچ میان ۳ محیط کیهانی با سیارات و حلقه‌های متمایز منظومه خورشیدی در طیف‌های آبی (Deep Cosmos)، قرمز (Crimson Expanse) و مشکی/بنفش (Amethyst Void). |
 | [js/asteroids.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/asteroids.js) | ویرایش | رفع باگ نقطه امن گوشه بالا-چپ، گسترش محدوده اسپاون به کل عرض و ارتفاع پروازی، و افزودن مکانیک ضد کمپینگ سکتورها. |
-| [js/game.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/game.js) | ویرایش | هندلینگ رویدادهای کارت‌های انتخاب، پیش‌نمایش آنی ۳ بعدی، مکانیک اعطای تصادفی ۴ هدیه (ارتقاهای فضاپیما و پت) در لول‌آپ و انیمیشن همراهان. |
 | [js/audio.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/audio.js) | ویرایش | افزودن متد صوتی سنتز شده `playUpgrade` برای جشن ارتقای فضاپیما. |
-| [tools/test_improvements.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/tools/test_improvements.js) | **جدید** | تست‌های یکپارچه‌سازی خودکار برای رفع باگ بالا-چپ، تغییر فضاپیماها، ارتقاها، محیط‌ها و هدایا. |
-| [README.md](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/README.md) | ویرایش | به‌روزرسانی مستندات راهنما، ویژگی‌های جدید استیج ۳+ و تشریح قابلیت‌های انتخاب و ارتقا. |
-| [project_documentation_game_design.md](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/project_documentation_game_design.md) | ویرایش | به‌روزرسانی مستند جامع طراحی بازی بر اساس مکانیک‌های جدید فضاپیما، محیط، همراهان و هدایای میان‌جلسه. |
+| [tools/test_improvements.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/tools/test_improvements.js) | **جدید** | تست‌های یکپارچه‌سازی خودکار برای رفع باگ بالا-چپ، تغییر فضاپیماها، ارتقاها، محیط‌ها، هدایا و آزمون جامع سیستم کلیدهای میانبر داوری (TEST 5). |
+| [README.md](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/README.md) | ویرایش | به‌روزرسانی مستندات راهنما، بخش اختصاصی کلیدهای میانبر داوران، جداول کلیدها و سناریوها، و معماری فایل‌ها. |
+| [project_documentation_game_design.md](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/project_documentation_game_design.md) | ویرایش | به‌روزرسانی مستند جامع طراحی بازی و اضافه شدن بخش ۴.۴ مربوط به کلیدهای میانبر و تاگل پیش‌فرض خاموش. |
+| [CHANGELOG_NEUROFEEDBACK.md](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/CHANGELOG_NEUROFEEDBACK.md) | ویرایش | ثبت تفصیلی بخش ۶ و ۷ گزارش پیرامون قابلیت کلیدهای میانبر و لیست به‌روز تغییرات. |
