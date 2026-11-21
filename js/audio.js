@@ -179,6 +179,28 @@ class SoundEffects {
       osc.stop(now + idx * 0.1 + 0.45);
     });
   }
+
+  // Mid-Session Gift / Ship Upgrade Celebration Fanfare
+  playUpgrade() {
+    if (!this.ctx || this.muted) return;
+    this.resume();
+    const now = this.ctx.currentTime;
+    // Ascending crystalline chord with shimmer
+    const chord = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+    chord.forEach((freq, idx) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.05, now + idx * 0.08 + 0.35);
+      gain.gain.setValueAtTime(0.2, now + idx * 0.08);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.55);
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(now + idx * 0.08);
+      osc.stop(now + idx * 0.08 + 0.6);
+    });
+  }
 }
 
 window.SoundEffects = SoundEffects;

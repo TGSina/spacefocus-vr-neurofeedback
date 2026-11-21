@@ -1,4 +1,4 @@
-/* Stage 3+: Asteroid Field with High-Contrast Workload Scaling & Cluster Spawns */
+/* Stage 3+: Asteroid Field with High-Contrast Workload Scaling, Multi-Lane Belt, & Anti-Camping Sector Defense */
 class AsteroidField {
   constructor(containerEl) {
     this.container = containerEl;
@@ -10,16 +10,19 @@ class AsteroidField {
 
   reset() {
     this.resetEmpty();
-    this.spawnClock = 1.8;
+    this.spawnClock = 1.6;
     this.spawn(-24, -3.2, 0.8);
     this.spawn(-38, 2.0, -1.0);
     this.spawn(-54, 0.5, 1.8);
   }
 
-  spawn(z = -68, x = (Math.random() - .5) * 12.5, y = (Math.random() - .5) * 6.8) {
+  spawn(z = -68, x = (Math.random() - .5) * 13.0, y = (Math.random() - .5) * 7.2) {
     const radius = .65 + Math.random() * .65;
     const element = document.createElement('a-entity');
     element.setAttribute('position', { x, y, z });
+    if (element.object3D && element.object3D.position && element.object3D.position.set) {
+      element.object3D.position.set(x, y, z);
+    }
 
     const fallback = document.createElement('a-entity');
     fallback.setAttribute('geometry', { primitive: 'sphere', radius: 1,
@@ -72,15 +75,40 @@ class AsteroidField {
 
     this.spawnClock -= dt;
     if (this.spawnClock <= 0) {
-      // Density-based spawning: at high workload, spawn clusters (2 or 3 obstacles)
       const count = modifiers.density || 1;
+
+      // Anti-camping sector detection:
+      // If the player parks in extreme corners (e.g. top-left: x <= -3.8, y >= 1.6)
+      // or edges, actively spawn an obstacle directly through that sector!
+      const shipX = shipPosition ? shipPosition.x : 0;
+      const shipY = shipPosition ? shipPosition.y : 0;
+      const isTopLeftHiding = shipPosition && (shipX <= -3.6 && shipY >= 1.5);
+      const isCornerHiding = shipPosition && (Math.abs(shipX) >= 3.8 && Math.abs(shipY) >= 1.6);
+
       for (let c = 0; c < count; c++) {
-        const laneOffset = (c - (count - 1) / 2) * 5.0 + (Math.random() - 0.5) * 3.0;
-        const clampX = THREE.MathUtils.clamp(laneOffset, -6.0, 6.0);
-        this.spawn(-68 - c * 7.0, clampX, (Math.random() - 0.5) * 6.0);
+        let spawnX;
+        let spawnY;
+
+        // Dedicated anti-camping spawn: if player hides in top-left or corner, target their sector!
+        if (c === 0 && (isTopLeftHiding || (isCornerHiding && Math.random() < 0.75))) {
+          spawnX = THREE.MathUtils.clamp(shipX + (Math.random() - 0.5) * 1.8, -6.5, 6.5);
+          spawnY = THREE.MathUtils.clamp(shipY + (Math.random() - 0.5) * 1.5, -3.5, 3.5);
+        } else if (count === 1) {
+          // Broad full-corridor distribution covering ALL coordinates including extreme corners
+          spawnX = (Math.random() - 0.5) * 13.0; // [-6.5, +6.5]
+          spawnY = (Math.random() - 0.5) * 7.2;  // [-3.6, +3.6]
+        } else {
+          // Multi-lane cluster distributed evenly across the entire corridor width
+          const laneSpan = 12.0;
+          const laneX = -laneSpan / 2 + ((c + 0.5) / count) * laneSpan;
+          spawnX = THREE.MathUtils.clamp(laneX + (Math.random() - 0.5) * 2.2, -6.5, 6.5);
+          spawnY = (Math.random() - 0.5) * 7.2;
+        }
+
+        this.spawn(-68 - c * 7.0, spawnX, spawnY);
       }
 
-      // Interval scaled drastically: 0.45s (intense) to 2.4s (sparse cruise)
+      // Interval scaled: 0.42s (intense) to 2.4s (sparse cruise)
       const baseInterval = 1.25;
       this.spawnClock = Math.max(0.42, baseInterval * (modifiers.intervalScale || 1.0));
     }

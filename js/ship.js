@@ -1,15 +1,20 @@
-/* Stage 3+: Ship Controller with Attention-Mapped Agility & Autopilot
+/* Stage 3+: Ship Controller with Multi-Ship Variants, 3-Part Upgrades, Attention Agility, & Autopilot
  * Attention directly scales both maximum speed AND steering responsiveness/inertia:
  * - High attention: instantaneous, sharp banking, high agility (up to 135% speed).
  * - Low attention: sluggish steering inertia, delayed acceleration, sluggish dodge (down to 35% speed).
  * Layout-independent physical key codes (works seamlessly with Persian/other layouts). */
 class ShipController {
   constructor(shipEl, cameraRigEl) {
+    this.shipEl = shipEl;
     this.ship = shipEl.object3D;
     this.camera = cameraRigEl.object3D;
     this.keys = new Set();
     this.baseSpeed = 6.8;
     this.lastPhysicalKey = null;
+
+    // Ship Variants & Upgrades
+    this.variant = '1';
+    this.upgrades = { wings: false, engine: false, shield: false };
 
     // Inertial velocity for realistic responsiveness simulation
     this.vx = 0;
@@ -29,6 +34,76 @@ class ShipController {
     window.addEventListener('keydown', this.onKeyDown, true);
     window.addEventListener('keyup', this.onKeyUp, true);
     window.addEventListener('blur', this.onBlur);
+
+    this.setVariant('1');
+  }
+
+  setVariant(variantId) {
+    this.variant = String(variantId || '1');
+    const variants = ['1', '2', '3'];
+
+    variants.forEach(id => {
+      const el = document.getElementById(`ship-variant-${id}`);
+      if (el) {
+        el.setAttribute('visible', id === this.variant);
+      }
+    });
+
+    // Re-apply upgrades for the newly active variant
+    ['wings', 'engine', 'shield'].forEach(part => {
+      const isUnlocked = !!this.upgrades[part];
+      const upgradeEl = document.getElementById(`ship-${this.variant}-upgrade-${part}`);
+      if (upgradeEl) {
+        upgradeEl.setAttribute('visible', isUnlocked);
+      }
+    });
+
+    this.updateEnginePositions();
+  }
+
+  updateEnginePositions() {
+    const leftFlame = document.getElementById('engine-left');
+    const rightFlame = document.getElementById('engine-right');
+    const centerFlame = document.getElementById('engine-center');
+
+    if (this.variant === '1') {
+      // Aegis Interceptor
+      if (leftFlame) leftFlame.setAttribute('position', '-0.36 -0.12 1.5');
+      if (rightFlame) rightFlame.setAttribute('position', '0.36 -0.12 1.5');
+      if (centerFlame) centerFlame.setAttribute('visible', 'false');
+    } else if (this.variant === '2') {
+      // Vanguard Cruiser
+      if (leftFlame) leftFlame.setAttribute('position', '-0.45 -0.05 1.62');
+      if (rightFlame) rightFlame.setAttribute('position', '0.45 -0.05 1.62');
+      if (centerFlame) centerFlame.setAttribute('visible', 'false');
+    } else if (this.variant === '3') {
+      // Solaris Phantom (tri-thruster configuration)
+      if (leftFlame) leftFlame.setAttribute('position', '-0.38 -0.08 1.48');
+      if (rightFlame) rightFlame.setAttribute('position', '0.38 -0.08 1.48');
+      if (centerFlame) {
+        centerFlame.setAttribute('position', '0 0.15 1.48');
+        centerFlame.setAttribute('visible', 'true');
+      }
+    }
+  }
+
+  applyUpgrade(type) {
+    if (!['wings', 'engine', 'shield'].includes(type)) return;
+    this.upgrades[type] = true;
+    const upgradeEl = document.getElementById(`ship-${this.variant}-upgrade-${type}`);
+    if (upgradeEl) {
+      upgradeEl.setAttribute('visible', true);
+    }
+  }
+
+  resetUpgrades() {
+    this.upgrades = { wings: false, engine: false, shield: false };
+    ['1', '2', '3'].forEach(vid => {
+      ['wings', 'engine', 'shield'].forEach(part => {
+        const el = document.getElementById(`ship-${vid}-upgrade-${part}`);
+        if (el) el.setAttribute('visible', false);
+      });
+    });
   }
 
   getCode(event) {
@@ -108,14 +183,17 @@ class ShipController {
     const magnitude = Math.hypot(inputX, inputY);
     if (magnitude > 0) { inputX /= magnitude; inputY /= magnitude; }
 
+    // Wing upgrade grants +10% agility boost
+    const wingBonus = this.upgrades.wings ? 1.10 : 1.0;
+
     // Attention directly maps to max speed factor: 35% (low attention) to 135% (peak attention)
-    const speedFactor = 0.35 + 1.00 * attentionValue;
+    const speedFactor = (0.35 + 1.00 * attentionValue) * wingBonus;
     const targetSpeed = this.baseSpeed * speedFactor;
 
     // Attention also maps to steering responsiveness (delay/inertia):
     // High attention (1.0) = instant reaction (acceleration rate 22/s)
     // Low attention (0.1) = sluggish inertia (acceleration rate 3.2/s -> noticeable delayed dodge)
-    const responsiveness = 3.2 + 18.8 * attentionValue;
+    const responsiveness = (3.2 + 18.8 * attentionValue) * (this.upgrades.wings ? 1.15 : 1.0);
     const targetVx = inputX * targetSpeed;
     const targetVy = inputY * targetSpeed;
 

@@ -78,6 +78,13 @@
       </div>
       <div id="multiplier-badge" class="multiplier-badge">×1.0 STANDARD</div>
       <div id="pet-indicator" class="pet-badge" hidden>🐱 PET COMPANION ACTIVE</div>
+      <div id="upgrades-banner" class="upgrades-banner">
+        <span class="upgrades-label">SHIP MODS:</span>
+        <span id="chip-wings" class="upgrade-chip" title="Aerofoil Wings (+Agility)">WINGS</span>
+        <span id="chip-engine" class="upgrade-chip" title="Overdrive Engine (+Thrust)">ENGINE</span>
+        <span id="chip-shield" class="upgrade-chip" title="Reinforced Core Hull (+Shield)">HULL</span>
+        <span id="chip-pet" class="upgrade-chip" title="Cockpit Companion Assistant">COMPANION</span>
+      </div>
     </div>
 
     <div class="help">
@@ -192,15 +199,111 @@
     <div class="shield-desc">IMPULSE RESISTANCE REWARD · OBSTACLES VAPORIZED · +15% PROGRESS BOOST</div>
   </div>
 
-  <!-- Start / Pause / GameOver Screen -->
+  <!-- Mid-Session Upgrade Notification Banner -->
+  <div id="upgrade-toast-banner" class="upgrade-toast-banner" hidden>
+    <div class="upgrade-glow-mark">✦ ✦ ✦</div>
+    <div class="upgrade-toast-title">✦ MID-SESSION UPGRADE GRANTED ✦</div>
+    <div class="upgrade-toast-name" id="upgrade-toast-name">PLASMA WINGS INSTALLED</div>
+    <div class="upgrade-toast-desc" id="upgrade-toast-desc">Focus & flow milestone rewarded</div>
+  </div>
+
+  <!-- Start / Selection / Pause / GameOver Screen -->
   <div id="screen" class="overlay">
-    <div class="panel">
+    <div class="panel selection-panel">
       <p class="eyebrow"><span class="eyebrow-line"></span> SPACE FOCUS — ADHD NEUROFEEDBACK</p>
-      <div class="panel-icon" aria-hidden="true">✦</div>
-      <h1 id="screen-title">Mission Ready: ADHD Neuro-Flight</h1>
+      <div class="panel-icon" id="panel-icon" aria-hidden="true">✦</div>
+      <h1 id="screen-title">Mission Setup & Calibration</h1>
       <p id="screen-description">
-        Pilot through the asteroid stream. Cognitive parameters (Attention, Relaxation, Workload, Fatigue, Distraction) dynamically alter flight dynamics and reward progression in real-time.
+        Configure your spaceship model, cosmic atmosphere, and cockpit companion before launch. Real-time cognitive parameters alter agility and rewards dynamically.
       </p>
+
+      <!-- Pre-Flight Selection Container -->
+      <div id="preflight-selection" class="preflight-selection">
+        <!-- 1. Spaceship Selection -->
+        <div class="selection-section">
+          <div class="selection-section-header">
+            <span class="selection-num">1</span>
+            <span class="selection-heading">SELECT SPACESHIP</span>
+          </div>
+          <div class="selection-grid" id="ship-selector" role="radiogroup" aria-label="Spaceship Selection">
+            <div class="selection-card selected" data-ship="1" role="radio" aria-checked="true" tabindex="0">
+              <div class="card-icon">🚀</div>
+              <div class="card-title">Aegis Interceptor</div>
+              <div class="card-desc">Sleek tactical scout with agile delta wings</div>
+              <div class="card-tag">AGILITY BUILD</div>
+            </div>
+            <div class="selection-card" data-ship="2" role="radio" aria-checked="false" tabindex="0">
+              <div class="card-icon">🛸</div>
+              <div class="card-title">Vanguard Cruiser</div>
+              <div class="card-desc">Armored explorer with heavy hex bulkheads</div>
+              <div class="card-tag">ARMOR BUILD</div>
+            </div>
+            <div class="selection-card" data-ship="3" role="radio" aria-checked="false" tabindex="0">
+              <div class="card-icon">⚡</div>
+              <div class="card-title">Solaris Phantom</div>
+              <div class="card-desc">Bright neon-pink stealth dart with quantum blades</div>
+              <div class="card-tag">NEON PINK</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Cosmic Space Environment Selection -->
+        <div class="selection-section">
+          <div class="selection-section-header">
+            <span class="selection-num">2</span>
+            <span class="selection-heading">SELECT COSMIC ENVIRONMENT</span>
+          </div>
+          <div class="selection-grid" id="space-selector" role="radiogroup" aria-label="Cosmic Environment Selection">
+            <div class="selection-card selected" data-space="deep-cosmos" role="radio" aria-checked="true" tabindex="0">
+              <div class="card-icon">🌌</div>
+              <div class="card-title">Deep Cosmos (Blue)</div>
+              <div class="card-desc">Neptune ice giant, Europa moon & sapphire nebulae</div>
+              <div class="card-tag">COBALT BLUE</div>
+            </div>
+            <div class="selection-card" data-space="crimson-nebula" role="radio" aria-checked="false" tabindex="0">
+              <div class="card-icon">🪐</div>
+              <div class="card-title">Crimson Expanse (Red)</div>
+              <div class="card-desc">Banded Jovian giant, Mars desert & volcanic moon Io</div>
+              <div class="card-tag">SOLAR RED</div>
+            </div>
+            <div class="selection-card" data-space="amethyst-void" role="radio" aria-checked="false" tabindex="0">
+              <div class="card-icon">✨</div>
+              <div class="card-title">Amethyst Void (Purple)</div>
+              <div class="card-desc">Pitch black void, double-ringed Saturn & obsidian moon</div>
+              <div class="card-tag">OBSIDIAN PURPLE</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Cockpit Companion Assistant Selection -->
+        <div class="selection-section">
+          <div class="selection-section-header">
+            <span class="selection-num">3</span>
+            <span class="selection-heading">SELECT COCKPIT COMPANION</span>
+          </div>
+          <div class="selection-grid" id="pet-selector" role="radiogroup" aria-label="Cockpit Companion Selection">
+            <div class="selection-card" data-pet="none" role="radio" aria-checked="false" tabindex="0">
+              <div class="card-icon">🚫</div>
+              <div class="card-title">Solo Flight</div>
+              <div class="card-desc">Clean minimalist cockpit with zero clutter</div>
+              <div class="card-tag">MINIMALIST</div>
+            </div>
+            <div class="selection-card selected" data-pet="cat" role="radio" aria-checked="true" tabindex="0">
+              <div class="card-icon">🐱</div>
+              <div class="card-title">Astro-Cat (Whiskers)</div>
+              <div class="card-desc">Floating robotic feline with visor & collar</div>
+              <div class="card-tag">CALMING AI</div>
+            </div>
+            <div class="selection-card" data-pet="drone" role="radio" aria-checked="false" tabindex="0">
+              <div class="card-icon">🤖</div>
+              <div class="card-title">Cyber-Drone (Orby)</div>
+              <div class="card-desc">Aero-stabilized floating cyclops scan eye</div>
+              <div class="card-tag">ANALYTIC AI</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <button id="start-button" type="button">BEGIN FLIGHT <span aria-hidden="true">→</span></button>
       <p class="small-note">Amirkabir DidAfza Challenge · WebXR & A-Frame Prototype · Desktop & VR Ready</p>
     </div>
@@ -232,35 +335,134 @@
       <a-sphere position="8 21 -135" radius="6" material="color: #668b99; roughness: 1"></a-sphere>
     </a-entity>
 
-    <!-- Spaceship Entity -->
+    <!-- Spaceship Entity: Holds 3 Distinct Models & Modular Upgrades -->
     <a-entity id="ship" position="0 0 0">
-      <a-entity id="ship-model" gltf-model="url(assets/models/ship.glb)"></a-entity>
-      <a-entity id="ship-fallback">
-        <a-cylinder rotation="-90 0 0" radius="0.43" height="2.3"
-                    material="color: #d5e9f4; metalness: .25"></a-cylinder>
-        <a-cone position="0 0 -1.45" rotation="-90 0 0" radius-bottom=".45" height="1"
-                material="color: #55c2f3; metalness: .2"></a-cone>
-        <a-box position="0 0 0.43" width="3.5" height=".15" depth=".8"
-               material="color: #728eaa; metalness: .1"></a-box>
-        <a-sphere position="0 .32 -.35" scale=".34 .24 .58"
-                  material="color: #1c6095; metalness: .28"></a-sphere>
+      <!-- Ship Variant 1: Aegis Interceptor (Sleek Tactical Scout) -->
+      <a-entity id="ship-variant-1" class="ship-variant" visible="true">
+        <!-- Fuselage & Canopy -->
+        <a-cylinder rotation="-90 0 0" radius="0.43" height="2.3" material="color: #d5e9f4; metalness: 0.28; roughness: 0.35"></a-cylinder>
+        <a-cone position="0 0 -1.45" rotation="-90 0 0" radius-bottom="0.45" height="1.0" material="color: #55c2f3; metalness: 0.2; roughness: 0.3"></a-cone>
+        <a-sphere position="0 0.32 -0.35" scale="0.34 0.24 0.58" material="color: #1c6095; metalness: 0.28; roughness: 0.15"></a-sphere>
+        <!-- Wings & Stabilizers -->
+        <a-box position="0 0 0.43" width="3.5" height="0.15" depth="0.8" material="color: #728eaa; metalness: 0.15; roughness: 0.45"></a-box>
+        <a-box position="-1.7 0.2 0.5" rotation="0 0 25" width="0.15" height="0.5" depth="0.6" material="color: #55c2f3"></a-box>
+        <a-box position="1.7 0.2 0.5" rotation="0 0 -25" width="0.15" height="0.5" depth="0.6" material="color: #55c2f3"></a-box>
+        <!-- Engine Cowlings -->
+        <a-cylinder position="-0.36 -0.12 1.15" rotation="-90 0 0" radius="0.19" height="0.6" material="color: #2b3b4c"></a-cylinder>
+        <a-cylinder position="0.36 -0.12 1.15" rotation="-90 0 0" radius="0.19" height="0.6" material="color: #2b3b4c"></a-cylinder>
+
+        <!-- Upgradable Part 1: High-Agility Plasma-Tip Wing Aerofoils -->
+        <a-entity id="ship-1-upgrade-wings" class="ship-upgrade-wings" visible="false">
+          <a-box position="-2.4 0.08 0.45" rotation="0 15 15" width="1.2" height="0.08" depth="0.6" material="color: #2da1d9; metalness: 0.4"></a-box>
+          <a-box position="2.4 0.08 0.45" rotation="0 -15 -15" width="1.2" height="0.08" depth="0.6" material="color: #2da1d9; metalness: 0.4"></a-box>
+          <a-sphere position="-2.9 0.22 0.5" radius="0.14" material="color: #00f0ff; shader: flat; transparent: true; opacity: 0.88"></a-sphere>
+          <a-sphere position="2.9 0.22 0.5" radius="0.14" material="color: #00f0ff; shader: flat; transparent: true; opacity: 0.88"></a-sphere>
+        </a-entity>
+
+        <!-- Upgradable Part 2: Dual Overdrive Afterburner Exhaust Nozzles -->
+        <a-entity id="ship-1-upgrade-engine" class="ship-upgrade-engine" visible="false">
+          <a-torus position="-0.36 -0.12 1.48" radius="0.22" radius-tubular="0.04" material="color: #00e5ff; shader: flat"></a-torus>
+          <a-torus position="0.36 -0.12 1.48" radius="0.22" radius-tubular="0.04" material="color: #00e5ff; shader: flat"></a-torus>
+          <a-cylinder position="-0.36 -0.12 1.35" rotation="-90 0 0" radius="0.21" height="0.35" material="color: #173852; metalness: 0.8"></a-cylinder>
+          <a-cylinder position="0.36 -0.12 1.35" rotation="-90 0 0" radius="0.21" height="0.35" material="color: #173852; metalness: 0.8"></a-cylinder>
+        </a-entity>
+
+        <!-- Upgradable Part 3: Nano-Composite Shield Crest & Bow Armor -->
+        <a-entity id="ship-1-upgrade-shield" class="ship-upgrade-shield" visible="false">
+          <a-box position="0 0.38 -0.2" rotation="20 0 0" width="0.5" height="0.12" depth="1.2" material="color: #6ee5ff; metalness: 0.6"></a-box>
+          <a-cone position="0 0.1 -1.8" rotation="-90 0 0" radius-bottom="0.2" height="0.6" material="color: #00c3ff; shader: flat"></a-cone>
+        </a-entity>
       </a-entity>
-      <!-- Harmonic thruster plasma flames (blue when focused, amber when distracted) -->
+
+      <!-- Ship Variant 2: Vanguard Cruiser (Heavy Armored Explorer) -->
+      <a-entity id="ship-variant-2" class="ship-variant" visible="false">
+        <!-- Fuselage & Reinforced Bulkhead -->
+        <a-box position="0 0 0" width="1.3" height="0.65" depth="2.5" material="color: #2b3944; metalness: 0.4; roughness: 0.4"></a-box>
+        <a-box position="0 0.2 -0.8" width="0.85" height="0.45" depth="1.2" material="color: #1c5240; metalness: 0.3; roughness: 0.3"></a-box>
+        <a-sphere position="0 0.36 -0.7" scale="0.4 0.25 0.5" material="color: #2de69c; metalness: 0.2; roughness: 0.2"></a-sphere>
+        <!-- Heavy Wings with Outriggers -->
+        <a-box position="0 -0.05 0.3" width="4.4" height="0.18" depth="1.2" material="color: #3b4e5d; metalness: 0.3"></a-box>
+        <a-cylinder position="-2.1 0 0.3" rotation="-90 0 0" radius="0.32" height="1.6" material="color: #204336; metalness: 0.4"></a-cylinder>
+        <a-cylinder position="2.1 0 0.3" rotation="-90 0 0" radius="0.32" height="1.6" material="color: #204336; metalness: 0.4"></a-cylinder>
+        <!-- Engine Cowlings -->
+        <a-cylinder position="-0.45 -0.05 1.3" rotation="-90 0 0" radius="0.25" height="0.5" material="color: #15242d"></a-cylinder>
+        <a-cylinder position="0.45 -0.05 1.3" rotation="-90 0 0" radius="0.25" height="0.5" material="color: #15242d"></a-cylinder>
+
+        <!-- Upgradable Part 1: Heavy Kinetic Wing Stabilizer Rails -->
+        <a-entity id="ship-2-upgrade-wings" class="ship-upgrade-wings" visible="false">
+          <a-box position="-2.5 0.2 0.3" width="0.8" height="0.4" depth="1.8" material="color: #197852; metalness: 0.5"></a-box>
+          <a-box position="2.5 0.2 0.3" width="0.8" height="0.4" depth="1.8" material="color: #197852; metalness: 0.5"></a-box>
+          <a-box position="-2.9 0.2 0.3" width="0.08" height="0.15" depth="1.9" material="color: #00ff9d; shader: flat"></a-box>
+          <a-box position="2.9 0.2 0.3" width="0.08" height="0.15" depth="1.9" material="color: #00ff9d; shader: flat"></a-box>
+        </a-entity>
+
+        <!-- Upgradable Part 2: Fusion Core Overdrive Manifold -->
+        <a-entity id="ship-2-upgrade-engine" class="ship-upgrade-engine" visible="false">
+          <a-torus position="-0.45 -0.05 1.58" radius="0.28" radius-tubular="0.05" material="color: #00ff88; shader: flat"></a-torus>
+          <a-torus position="0.45 -0.05 1.58" radius="0.28" radius-tubular="0.05" material="color: #00ff88; shader: flat"></a-torus>
+          <a-box position="0 0.1 1.4" width="0.6" height="0.3" depth="0.5" material="color: #123e2f"></a-box>
+        </a-entity>
+
+        <!-- Upgradable Part 3: Reactive Hex-Armor Plating & Deflector Matrix -->
+        <a-entity id="ship-2-upgrade-shield" class="ship-upgrade-shield" visible="false">
+          <a-box position="0 0.45 -0.1" width="1.1" height="0.15" depth="1.3" material="color: #38ef7d; metalness: 0.6; opacity: 0.85"></a-box>
+          <a-box position="-0.7 0.2 -1.1" width="0.4" height="0.3" depth="0.6" material="color: #29825b"></a-box>
+          <a-box position="0.7 0.2 -1.1" width="0.4" height="0.3" depth="0.6" material="color: #29825b"></a-box>
+        </a-entity>
+      </a-entity>
+
+      <!-- Ship Variant 3: Solaris Phantom (Futuristic Neon-Pink Stealth Fighter) -->
+      <a-entity id="ship-variant-3" class="ship-variant" visible="false">
+        <!-- Fuselage & Canopy: Radiant Hot Pink & Sakura Rose -->
+        <a-cone position="0 0 -0.8" rotation="-90 0 0" radius-bottom="0.5" height="2.8" material="color: #ff3377; metalness: 0.35; roughness: 0.25"></a-cone>
+        <a-box position="0 0.15 0.3" width="0.7" height="0.4" depth="1.5" material="color: #ffd6e7; metalness: 0.4"></a-box>
+        <a-sphere position="0 0.28 -0.3" scale="0.28 0.18 0.7" material="color: #ff80bf; metalness: 0.2; roughness: 0.1"></a-sphere>
+        <!-- Forward-Swept Wings & Fins: Bright Neon Rose -->
+        <a-box position="-1.5 -0.02 -0.2" rotation="0 -22 0" width="2.2" height="0.09" depth="0.9" material="color: #ff2d78; metalness: 0.4; roughness: 0.3"></a-box>
+        <a-box position="1.5 -0.02 -0.2" rotation="0 22 0" width="2.2" height="0.09" depth="0.9" material="color: #ff2d78; metalness: 0.4; roughness: 0.3"></a-box>
+        <a-box position="-1.2 0.35 0.5" rotation="0 0 35" width="0.1" height="0.7" depth="0.7" material="color: #ff66a3"></a-box>
+        <a-box position="1.2 0.35 0.5" rotation="0 0 -35" width="0.1" height="0.7" depth="0.7" material="color: #ff66a3"></a-box>
+        <!-- Tri-Vector Engines: Deep Metallic Rose Contrast -->
+        <a-cylinder position="-0.38 -0.08 1.1" rotation="-90 0 0" radius="0.16" height="0.6" material="color: #8c1d48"></a-cylinder>
+        <a-cylinder position="0.38 -0.08 1.1" rotation="-90 0 0" radius="0.16" height="0.6" material="color: #8c1d48"></a-cylinder>
+        <a-cylinder position="0 0.15 1.15" rotation="-90 0 0" radius="0.14" height="0.5" material="color: #8c1d48"></a-cylinder>
+
+        <!-- Upgradable Part 1: Quantum Blade Aerofoils & Radiant Pink Energy Edges -->
+        <a-entity id="ship-3-upgrade-wings" class="ship-upgrade-wings" visible="false">
+          <a-box position="-2.4 0.05 -0.6" rotation="0 -35 10" width="1.4" height="0.06" depth="0.6" material="color: #ff1475; metalness: 0.45"></a-box>
+          <a-box position="2.4 0.05 -0.6" rotation="0 35 -10" width="1.4" height="0.06" depth="0.6" material="color: #ff1475; metalness: 0.45"></a-box>
+          <a-cylinder position="-3.0 0.1 -0.8" rotation="90 0 0" radius="0.04" height="1.4" material="color: #ff77b4; shader: flat"></a-cylinder>
+          <a-cylinder position="3.0 0.1 -0.8" rotation="90 0 0" radius="0.04" height="1.4" material="color: #ff77b4; shader: flat"></a-cylinder>
+        </a-entity>
+
+        <!-- Upgradable Part 2: Hot Pink Overdrive Afterburner Nacelles -->
+        <a-entity id="ship-3-upgrade-engine" class="ship-upgrade-engine" visible="false">
+          <a-torus position="-0.38 -0.08 1.45" radius="0.20" radius-tubular="0.04" material="color: #ff3399; shader: flat"></a-torus>
+          <a-torus position="0.38 -0.08 1.45" radius="0.20" radius-tubular="0.04" material="color: #ff3399; shader: flat"></a-torus>
+          <a-torus position="0 0.15 1.45" radius="0.18" radius-tubular="0.035" material="color: #ff3399; shader: flat"></a-torus>
+        </a-entity>
+
+        <!-- Upgradable Part 3: Crystalline Pink Refraction Crest Shield -->
+        <a-entity id="ship-3-upgrade-shield" class="ship-upgrade-shield" visible="false">
+          <a-cone position="0 0.35 -0.5" rotation="60 0 0" radius-bottom="0.2" height="1.1" material="color: #ff85c0; metalness: 0.7"></a-cone>
+          <a-sphere position="0 0.32 -1.2" radius="0.15" material="color: #ffffff; shader: flat"></a-sphere>
+        </a-entity>
+      </a-entity>
+
+      <!-- Harmonic Thruster Plasma Flames (Blue when focused, amber when distracted) -->
       <a-sphere id="engine-left" position="-.36 -.12 1.5" radius=".18"
                 material="shader: flat; color: #76edff; transparent: true; opacity: .9"></a-sphere>
       <a-sphere id="engine-right" position=".36 -.12 1.5" radius=".18"
                 material="shader: flat; color: #76edff; transparent: true; opacity: .9"></a-sphere>
-      <a-sphere position="-.36 -.12 1.5" radius=".36"
-                material="shader: flat; color: #4c9cff; transparent: true; opacity: .18; depthWrite: false"></a-sphere>
-      <a-sphere position=".36 -.12 1.5" radius=".36"
-                material="shader: flat; color: #4c9cff; transparent: true; opacity: .18; depthWrite: false"></a-sphere>
+      <a-sphere id="engine-center" position="0 .15 1.48" radius=".15"
+                material="shader: flat; color: #76edff; transparent: true; opacity: .9" visible="false"></a-sphere>
 
       <!-- Autopilot / Safe Dock Protective Energy Shield (green wireframe) -->
       <a-sphere id="safe-dock-shield" radius="3.2" segments-width="20" segments-height="14"
                 material="color: #38ef7d; wireframe: true; transparent: true; opacity: 0; side: double" visible="false"></a-sphere>
 
-      <!-- Unlockable Astronaut Companion Pet in Cockpit (unlocked at Level 5) -->
-      <a-entity id="cockpit-pet" position="1.15 0.55 -0.4" scale="0.45 0.45 0.45" visible="false">
+      <!-- Companion Pet 1: Astro-Cat (Whiskers) -->
+      <a-entity id="cockpit-pet-cat" class="cockpit-pet" position="1.15 0.55 -0.4" scale="0.45 0.45 0.45" visible="true">
         <a-sphere radius="0.48" material="color: #f0f6ff; roughness: 0.2; metalness: 0.7"></a-sphere>
         <a-cylinder position="0 -0.42 0" radius="0.32" height="0.55" material="color: #2b7ddb; roughness: 0.3"></a-cylinder>
         <a-sphere position="0 0.12 -0.32" scale="0.36 0.2 0.18" material="color: #4ef2ff; shader: flat"></a-sphere>
@@ -268,6 +470,22 @@
         <a-cone position="0.38 0.42 0" rotation="0 0 -32" radius-bottom="0.08" height="0.38" material="color: #ffd000"></a-cone>
         <a-ring position="0 -0.72 0" rotation="-90 0 0" radius-inner="0.25" radius-outer="0.55"
                 material="color: #55eeff; shader: flat; transparent: true; opacity: 0.7"></a-ring>
+        <!-- Supercharged Companion Aura Ring (unlocked via mid-session gift) -->
+        <a-torus id="pet-cat-aura" rotation="70 20 0" radius="0.75" radius-tubular="0.025"
+                 material="color: #ffd000; shader: flat; transparent: true; opacity: 0" visible="false"></a-torus>
+      </a-entity>
+
+      <!-- Companion Pet 2: Cyber-Drone (Orby) -->
+      <a-entity id="cockpit-pet-drone" class="cockpit-pet" position="1.15 0.55 -0.4" scale="0.45 0.45 0.45" visible="false">
+        <a-sphere radius="0.45" material="color: #e2e8f0; metalness: 0.8; roughness: 0.15"></a-sphere>
+        <a-cylinder position="0 0 -0.38" rotation="90 0 0" radius="0.22" height="0.15" material="color: #1a202c"></a-cylinder>
+        <a-sphere position="0 0 -0.42" radius="0.14" material="color: #00f0ff; shader: flat"></a-sphere>
+        <a-box position="-0.52 0 0" width="0.25" height="0.06" depth="0.35" material="color: #3b82f6"></a-box>
+        <a-box position="0.52 0 0" width="0.25" height="0.06" depth="0.35" material="color: #3b82f6"></a-box>
+        <a-torus position="0 0 0" rotation="90 0 0" radius="0.58" radius-tubular="0.025" material="color: #60a5fa; shader: flat; transparent: true; opacity: 0.8"></a-torus>
+        <!-- Supercharged Companion Aura Ring (unlocked via mid-session gift) -->
+        <a-torus id="pet-drone-aura" rotation="70 20 0" radius="0.75" radius-tubular="0.025"
+                 material="color: #00f0ff; shader: flat; transparent: true; opacity: 0" visible="false"></a-torus>
       </a-entity>
     </a-entity>
 

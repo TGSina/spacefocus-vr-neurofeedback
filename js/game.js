@@ -1,5 +1,7 @@
 /* Stage 3+: Space Focus Neurofeedback Integration
  * Orchestrates WebXR A-Frame components, 5-scalar judge simulation,
+ * Multi-Ship Selection (Aegis, Vanguard, Solaris), Cosmic Environments,
+ * Cockpit Companions (Astro-Cat, Cyber-Drone, Solo), Mid-Session Upgrades (Wings, Engine, Shield, Pet),
  * Attention agility/fog, 2x Relaxation progression, Workload/Fatigue Safe Dock,
  * and Impulse Control distractor shield waves. */
 AFRAME.registerComponent('space-game', {
@@ -32,39 +34,50 @@ AFRAME.registerComponent('space-game', {
     this.statusEl = document.getElementById('flight-status');
     this.lastKeyEl = document.getElementById('last-key');
 
-    // Progression HUD
+    // Progression HUD & Upgrade Chips
     this.progressBar = document.getElementById('progress-bar-fill');
     this.progressPctEl = document.getElementById('progress-percent');
     this.levelEl = document.getElementById('player-level');
     this.multiplierBadge = document.getElementById('multiplier-badge');
     this.petIndicator = document.getElementById('pet-indicator');
+    this.chipWings = document.getElementById('chip-wings');
+    this.chipEngine = document.getElementById('chip-engine');
+    this.chipShield = document.getElementById('chip-shield');
+    this.chipPet = document.getElementById('chip-pet');
+
+    // Selection Panel Elements
+    this.preflightSelection = document.getElementById('preflight-selection');
+    this.selectedShip = '1';
+    this.selectedSpace = 'deep-cosmos';
+    this.selectedPet = 'cat';
+    this.shipUpgrades = { wings: false, engine: false, shield: false, pet: false };
 
     // Overlays & Dynamic Feedback
     this.cockpitFog = document.getElementById('cockpit-fog');
     this.safeDockBanner = document.getElementById('safe-dock-banner');
     this.safeDockTimerEl = document.getElementById('safe-dock-timer');
     this.shieldWaveBanner = document.getElementById('shield-wave-banner');
+    this.upgradeToastBanner = document.getElementById('upgrade-toast-banner');
+    this.upgradeToastName = document.getElementById('upgrade-toast-name');
+    this.upgradeToastDesc = document.getElementById('upgrade-toast-desc');
     this.audioToggleBtn = document.getElementById('audio-toggle');
 
     // 3D Scene Entities
     this.shieldWave3D = document.getElementById('shield-wave');
     this.safeDockShield3D = document.getElementById('safe-dock-shield');
-    this.cockpitPet3D = document.getElementById('cockpit-pet');
+    this.cockpitPetCat = document.getElementById('cockpit-pet-cat');
+    this.cockpitPetDrone = document.getElementById('cockpit-pet-drone');
+    this.petCatAura = document.getElementById('pet-cat-aura');
+    this.petDroneAura = document.getElementById('pet-drone-aura');
     this.engineLeft = document.getElementById('engine-left');
     this.engineRight = document.getElementById('engine-right');
-    this.shipModel = document.getElementById('ship-model');
-    this.shipFallback = document.getElementById('ship-fallback');
-
-    this.onModelLoaded = () => {
-      if (this.shipFallback) this.shipFallback.setAttribute('visible', false);
-    };
-    if (this.shipModel) {
-      this.shipModel.addEventListener('model-loaded', this.onModelLoaded);
-    }
+    this.engineCenter = document.getElementById('engine-center');
 
     // State
     this.state = 'ready';
     this.flashTimeout = null;
+    this.upgradeBannerTimeout = null;
+    this.shieldBannerTimeout = null;
     this.safeDockActive = false;
     this.safeDockTimeRemaining = 0;
     this.shieldWaveAnimTime = 0;
@@ -72,8 +85,10 @@ AFRAME.registerComponent('space-game', {
 
     // Cumulative Progression
     this.level = 1;
-    this.progress = 0; // 0 to 100
-    this.petUnlocked = false;
+    this.progress = 0;
+
+    // Initialize Selection Listeners
+    this.setupSelectionListeners();
 
     // Event Listeners
     this.onStart = () => {
@@ -116,7 +131,113 @@ AFRAME.registerComponent('space-game', {
 
     this.button.addEventListener('click', this.onStart);
     window.addEventListener('keydown', this.onKeys, true);
+
+    // Apply default selection to 3D scene preview
+    this.ship.setVariant(this.selectedShip);
+    this.environment.setTheme(this.selectedSpace);
+    this.updatePetVisibility();
+
     this.reset();
+  },
+
+  setupSelectionListeners: function () {
+    // 1. Spaceship Selector
+    const shipCards = document.querySelectorAll('#ship-selector .selection-card');
+    shipCards.forEach(card => {
+      const selectShip = () => {
+        shipCards.forEach(c => {
+          c.classList.remove('selected');
+          c.setAttribute('aria-checked', 'false');
+        });
+        card.classList.add('selected');
+        card.setAttribute('aria-checked', 'true');
+        this.selectedShip = card.dataset.ship;
+        this.ship.setVariant(this.selectedShip);
+      };
+      card.addEventListener('click', selectShip);
+      card.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          selectShip();
+        }
+      });
+    });
+
+    // 2. Cosmic Space Environment Selector
+    const spaceCards = document.querySelectorAll('#space-selector .selection-card');
+    spaceCards.forEach(card => {
+      const selectSpace = () => {
+        spaceCards.forEach(c => {
+          c.classList.remove('selected');
+          c.setAttribute('aria-checked', 'false');
+        });
+        card.classList.add('selected');
+        card.setAttribute('aria-checked', 'true');
+        this.selectedSpace = card.dataset.space;
+        this.environment.setTheme(this.selectedSpace);
+      };
+      card.addEventListener('click', selectSpace);
+      card.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          selectSpace();
+        }
+      });
+    });
+
+    // 3. Cockpit Companion Selector
+    const petCards = document.querySelectorAll('#pet-selector .selection-card');
+    petCards.forEach(card => {
+      const selectPet = () => {
+        petCards.forEach(c => {
+          c.classList.remove('selected');
+          c.setAttribute('aria-checked', 'false');
+        });
+        card.classList.add('selected');
+        card.setAttribute('aria-checked', 'true');
+        this.selectedPet = card.dataset.pet;
+        this.updatePetVisibility();
+      };
+      card.addEventListener('click', selectPet);
+      card.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          selectPet();
+        }
+      });
+    });
+  },
+
+  updatePetVisibility: function () {
+    const isCat = this.selectedPet === 'cat';
+    const isDrone = this.selectedPet === 'drone';
+    const isNone = this.selectedPet === 'none';
+
+    if (this.cockpitPetCat) {
+      this.cockpitPetCat.setAttribute('visible', isCat);
+    }
+    if (this.cockpitPetDrone) {
+      this.cockpitPetDrone.setAttribute('visible', isDrone);
+    }
+
+    if (this.petIndicator) {
+      if (isNone && !this.shipUpgrades.pet) {
+        this.petIndicator.hidden = true;
+      } else {
+        this.petIndicator.hidden = false;
+        this.petIndicator.textContent = isDrone ? '🤖 DRONE COMPANION' : '🐱 ASTRO-CAT COMPANION';
+      }
+    }
+
+    // Aura rings
+    if (this.petCatAura) {
+      this.petCatAura.setAttribute('visible', isCat && !!this.shipUpgrades.pet);
+      if (isCat && this.shipUpgrades.pet) this.petCatAura.setAttribute('material', 'opacity', 0.85);
+    }
+    if (this.petDroneAura) {
+      this.petDroneAura.setAttribute('visible', isDrone && !!this.shipUpgrades.pet);
+      if (isDrone && this.shipUpgrades.pet) this.petDroneAura.setAttribute('material', 'opacity', 0.85);
+    }
   },
 
   fallbackCode: function (key) {
@@ -141,6 +262,10 @@ AFRAME.registerComponent('space-game', {
     };
     this.statusEl.textContent = labels[state] || state.toUpperCase();
     if (state !== 'playing') this.ship.keys.clear();
+
+    if (this.preflightSelection) {
+      this.preflightSelection.hidden = (state === 'paused');
+    }
   },
 
   reset: function () {
@@ -151,29 +276,37 @@ AFRAME.registerComponent('space-game', {
     this.lastImpact = -100;
     this.level = 1;
     this.progress = 0;
-    this.petUnlocked = false;
     this.safeDockActive = false;
     this.safeDockTimeRemaining = 0;
     this.shieldWaveActive = false;
 
-    if (this.cockpitPet3D) this.cockpitPet3D.setAttribute('visible', false);
+    // Reset upgrades
+    this.shipUpgrades = { wings: false, engine: false, shield: false, pet: false };
+    this.ship.resetUpgrades();
+    this.updatePetVisibility();
+
     if (this.safeDockShield3D) this.safeDockShield3D.setAttribute('visible', false);
     if (this.shieldWave3D) this.shieldWave3D.setAttribute('visible', false);
     if (this.safeDockBanner) this.safeDockBanner.hidden = true;
     if (this.shieldWaveBanner) this.shieldWaveBanner.hidden = true;
+    if (this.upgradeToastBanner) this.upgradeToastBanner.hidden = true;
 
     document.body.classList.remove('impact', 'safedock');
     clearTimeout(this.flashTimeout);
+    clearTimeout(this.upgradeBannerTimeout);
+    clearTimeout(this.shieldBannerTimeout);
 
     this.setState('ready');
     this.ship.reset();
+    this.ship.setVariant(this.selectedShip);
+    this.environment.setTheme(this.selectedSpace);
     this.asteroids.reset();
     this.distractors.reset();
     this.neuro.resetTracking();
     this.updateHud();
 
-    this.title.textContent = 'Mission Ready: ADHD Neuro-Flight';
-    this.description.textContent = 'Navigate the asteroid stream. Cognitive parameters (Attention, Relaxation, Workload, Fatigue, Distraction) dynamically alter flight dynamics and reward progression in real-time.';
+    this.title.textContent = 'Mission Setup & Calibration';
+    this.description.textContent = 'Configure your spaceship model, cosmic atmosphere, and cockpit companion before launch. Real-time cognitive parameters alter agility and rewards dynamically.';
     this.button.textContent = 'BEGIN FLIGHT';
     this.screen.hidden = false;
   },
@@ -267,7 +400,7 @@ AFRAME.registerComponent('space-game', {
     // 3. Grant special +15% cumulative progress boost as defined in game design doc
     this.addProgress(15.0);
 
-    // 3. Audio & Visual Banner
+    // Audio & Visual Banner
     this.sound.playShieldWave();
 
     if (this.shieldWaveBanner) {
@@ -293,17 +426,105 @@ AFRAME.registerComponent('space-game', {
     this.updateHud();
   },
 
+  // Mid-Session Gift Selection: Randomly picks 1 of 4 gifts (wings, engine, shield, pet)
+  awardMidSessionGift: function () {
+    const unearned = [];
+    if (!this.shipUpgrades.wings) unearned.push('wings');
+    if (!this.shipUpgrades.engine) unearned.push('engine');
+    if (!this.shipUpgrades.shield) unearned.push('shield');
+    if (!this.shipUpgrades.pet) unearned.push('pet');
+
+    if (unearned.length === 0) {
+      // All 4 gifts already active: grant bonus score surge
+      this.points += 250;
+      this.showUpgradeToast('MAX UPGRADES ACTIVE', '+250 Bonus Neuro Points Surge Awarded!');
+      return;
+    }
+
+    // Random choice among remaining gifts
+    const chosen = unearned[Math.floor(Math.random() * unearned.length)];
+    this.shipUpgrades[chosen] = true;
+
+    // Specific upgrade details based on ship variant
+    const variantNames = {
+      '1': {
+        wings: 'HIGH-AGILITY DELTA AEROFOILS',
+        engine: 'OVERDRIVE AFTERBURNER NOZZLES',
+        shield: 'NANO-COMPOSITE DEFLECTOR BOW'
+      },
+      '2': {
+        wings: 'HEAVY KINETIC WING STABILIZERS',
+        engine: 'FUSION CORE THRUSTER MANIFOLD',
+        shield: 'REACTIVE HEX-ARMOR BULKHEAD'
+      },
+      '3': {
+        wings: 'RADIANT PINK QUANTUM WING RAILS',
+        engine: 'HOT-PINK ION OVERDRIVE AFTERBURNERS',
+        shield: 'CRYSTALLINE PINK REFRACTION CREST'
+      }
+    };
+
+    const currentShipNames = variantNames[this.selectedShip] || variantNames['1'];
+
+    if (chosen === 'wings') {
+      this.ship.applyUpgrade('wings');
+      this.showUpgradeToast(
+        currentShipNames.wings,
+        'Aerofoil upgrades installed! Lateral agility & steering responsiveness boosted.'
+      );
+    } else if (chosen === 'engine') {
+      this.ship.applyUpgrade('engine');
+      this.showUpgradeToast(
+        currentShipNames.engine,
+        'Overdrive engine booster installed! Flight acceleration & plasma output enhanced.'
+      );
+    } else if (chosen === 'shield') {
+      this.ship.applyUpgrade('shield');
+      this.showUpgradeToast(
+        currentShipNames.shield,
+        'Reinforced core hull armor installed! Deflective barrier resistance active.'
+      );
+    } else if (chosen === 'pet') {
+      if (this.selectedPet === 'none') {
+        this.selectedPet = 'cat';
+        this.updatePetVisibility();
+        this.showUpgradeToast(
+          'ASTRO-CAT COMPANION AWAKENED',
+          'Holographic AI assistant deployed into cockpit to support focus!'
+        );
+      } else {
+        this.updatePetVisibility();
+        this.showUpgradeToast(
+          'SUPERCHARGED COMPANION AURA',
+          'Cockpit companion synchronized! Energy aura active in harmony with pilot flow.'
+        );
+      }
+    }
+
+    // Audio fanfare
+    this.sound.playUpgrade();
+    this.updateHud();
+  },
+
+  showUpgradeToast: function (titleText, descText) {
+    if (!this.upgradeToastBanner) return;
+    if (this.upgradeToastName) this.upgradeToastName.textContent = titleText;
+    if (this.upgradeToastDesc) this.upgradeToastDesc.textContent = descText;
+
+    this.upgradeToastBanner.hidden = false;
+    clearTimeout(this.upgradeBannerTimeout);
+    this.upgradeBannerTimeout = setTimeout(() => {
+      if (this.upgradeToastBanner) this.upgradeToastBanner.hidden = true;
+    }, 2800);
+  },
+
   levelUp: function () {
     this.level++;
     this.progress = Math.max(0, this.progress - 100);
     this.sound.playLevelUp();
 
-    // At Level 5: Unlock Cockpit Companion Pet as specified in design doc
-    if (this.level >= 5 && !this.petUnlocked) {
-      this.petUnlocked = true;
-      if (this.cockpitPet3D) this.cockpitPet3D.setAttribute('visible', true);
-      if (this.petIndicator) this.petIndicator.hidden = false;
-    }
+    // Reward player with a mid-session gift on reaching a new level
+    this.awardMidSessionGift();
   },
 
   onHit: function () {
@@ -328,8 +549,8 @@ AFRAME.registerComponent('space-game', {
     if (this.hits >= 3) {
       this.setState('gameover');
       this.title.textContent = 'Mission Complete';
-      this.description.textContent = `Completed flight with ${this.passed} asteroids avoided, reaching Level ${this.level} and earning ${this.points.toLocaleString()} neuro points. Press R to restart.`;
-      this.button.textContent = 'RESTART SIMULATION';
+      this.description.textContent = `Completed flight with ${this.passed} asteroids avoided, reaching Level ${this.level} and earning ${this.points.toLocaleString()} neuro points. Select a configuration or press R to launch again.`;
+      this.button.textContent = 'LAUNCH NEW MISSION';
       this.screen.hidden = false;
     }
     this.updateHud();
@@ -379,6 +600,12 @@ AFRAME.registerComponent('space-game', {
       this.multiplierBadge.classList.toggle('active', is2x);
       this.multiplierBadge.textContent = is2x ? '×2.0 FLOW ACTIVE' : '×1.0 STANDARD';
     }
+
+    // HUD Upgrade Chips
+    if (this.chipWings) this.chipWings.classList.toggle('unlocked', !!this.shipUpgrades.wings);
+    if (this.chipEngine) this.chipEngine.classList.toggle('unlocked', !!this.shipUpgrades.engine);
+    if (this.chipShield) this.chipShield.classList.toggle('unlocked', !!this.shipUpgrades.shield);
+    if (this.chipPet) this.chipPet.classList.toggle('unlocked', !!this.shipUpgrades.pet || this.selectedPet !== 'none');
   },
 
   tick: function (time, deltaMs) {
@@ -415,13 +642,16 @@ AFRAME.registerComponent('space-game', {
 
     // 3. Attention -> Harmonic Blue Thruster Plasma Flame
     const isFocused = attention >= 0.60;
-    const flameColor = isFocused ? '#55ecff' : '#ff9e42';
-    if (this.engineLeft) {
-      this.engineLeft.setAttribute('material', 'color', flameColor);
+    let flameColor = isFocused ? '#55ecff' : '#ff9e42';
+    if (this.selectedShip === '2') {
+      flameColor = isFocused ? '#22ff88' : '#e08833';
+    } else if (this.selectedShip === '3') {
+      flameColor = isFocused ? '#ff2a85' : '#ff80aa';
     }
-    if (this.engineRight) {
-      this.engineRight.setAttribute('material', 'color', flameColor);
-    }
+
+    if (this.engineLeft) this.engineLeft.setAttribute('material', 'color', flameColor);
+    if (this.engineRight) this.engineRight.setAttribute('material', 'color', flameColor);
+    if (this.engineCenter) this.engineCenter.setAttribute('material', 'color', flameColor);
 
     // 4. Safe Dock Timer & Recovery Mechanics
     if (this.safeDockActive) {
@@ -461,7 +691,7 @@ AFRAME.registerComponent('space-game', {
       }
     }
 
-    // 7. Asteroid Field with Workload-Mapped Modifiers
+    // 7. Asteroid Field with Workload-Mapped Modifiers & Anti-Camping Protection
     this.asteroids.update(
       dt,
       this.ship.ship.position,
@@ -470,22 +700,43 @@ AFRAME.registerComponent('space-game', {
       this.neuro.getObstacleModifiers()
     );
 
-    // 8. Dynamic Environment & Cockpit Pet Idle Animation
+    // 8. Dynamic Environment & Cockpit Companion Idle Animations
     this.environment.update(dt);
 
-    if (this.petUnlocked && this.cockpitPet3D) {
+    // Astro-Cat animation
+    if (this.cockpitPetCat && this.cockpitPetCat.getAttribute('visible') === 'true') {
       const hover = Math.sin(this.elapsed * 3.0) * 0.08;
-      this.cockpitPet3D.object3D.position.y = 0.55 + hover;
-      this.cockpitPet3D.object3D.rotation.y = Math.sin(this.elapsed * 1.5) * 0.2;
+      this.cockpitPetCat.object3D.position.y = 0.55 + hover;
+      this.cockpitPetCat.object3D.rotation.y = Math.sin(this.elapsed * 1.5) * 0.2;
+      if (this.petCatAura && this.petCatAura.getAttribute('visible') === 'true') {
+        this.petCatAura.object3D.rotation.z += dt * 1.6;
+      }
     }
 
-    // Engine flame pulsing
-    const pulse = 1.0 + 0.20 * Math.sin(this.elapsed * 18);
+    // Cyber-Drone animation
+    if (this.cockpitPetDrone && this.cockpitPetDrone.getAttribute('visible') === 'true') {
+      const hover = Math.sin(this.elapsed * 3.4) * 0.07;
+      this.cockpitPetDrone.object3D.position.y = 0.55 + hover;
+      this.cockpitPetDrone.object3D.rotation.y = Math.sin(this.elapsed * 2.0) * 0.25;
+      this.cockpitPetDrone.object3D.rotation.x = Math.sin(this.elapsed * 1.2) * 0.08;
+      if (this.petDroneAura && this.petDroneAura.getAttribute('visible') === 'true') {
+        this.petDroneAura.object3D.rotation.z += dt * 1.8;
+      }
+    }
+
+    // Engine flame pulsing (enhanced when engine upgrade is installed)
+    const basePulse = this.shipUpgrades.engine ? 1.35 : 1.0;
+    const pulseRange = this.shipUpgrades.engine ? 0.35 : 0.20;
+    const pulse = basePulse + pulseRange * Math.sin(this.elapsed * 18);
+
     if (this.engineLeft && this.engineLeft.object3D) {
       this.engineLeft.object3D.scale.setScalar(pulse);
     }
     if (this.engineRight && this.engineRight.object3D) {
       this.engineRight.object3D.scale.setScalar(pulse);
+    }
+    if (this.engineCenter && this.engineCenter.object3D) {
+      this.engineCenter.object3D.scale.setScalar(pulse * 0.9);
     }
 
     this.updateHud();
@@ -494,11 +745,9 @@ AFRAME.registerComponent('space-game', {
   remove: function () {
     this.button.removeEventListener('click', this.onStart);
     window.removeEventListener('keydown', this.onKeys, true);
-    if (this.shipModel) {
-      this.shipModel.removeEventListener('model-loaded', this.onModelLoaded);
-    }
     clearTimeout(this.flashTimeout);
     clearTimeout(this.shieldBannerTimeout);
+    clearTimeout(this.upgradeBannerTimeout);
     this.ship.destroy();
     this.asteroids.destroy();
     this.environment.destroy();

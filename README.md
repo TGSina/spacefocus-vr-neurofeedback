@@ -6,6 +6,42 @@ Designed specifically for ADHD cognitive rehabilitation, this prototype maps 5 c
 
 ---
 
+## What's New in Stage 3+
+
+1. **Pre-Flight Configuration & Selection Panel:**
+   - **3 Distinct Spaceship Models:**
+     - 🚀 **Aegis Interceptor:** Sleek tactical scout with agile delta wings and dual canards (high agility build).
+     - 🛸 **Vanguard Cruiser:** Heavy armored explorer with hexagonal bulkhead and reinforced stabilizers (armor build).
+     - ⚡ **Solaris Phantom:** Futuristic radiant neon-pink stealth dart with quantum rose blades and tri-vector thrust (high-contrast precision build).
+   - **3 Solar-System Style Cosmic Environments (Blue, Red, and Black/Purple — Distinct Shapes, Sizes & Positions):**
+     - 🌌 **Deep Cosmos (Blue):** Cobalt void (`#020514`), cool white & blue stars, faint sapphire/indigo nebulae. Features an upper-left **Neptune Ice Giant** ($r=13.5$), bottom-left **Europa Ice Moon** ($r=4.2$), center-right **Ringed Azure Planet** ($r=8.0$, ring $r=14.5$), and top-right **Blue-White Star** ($r=3.2$).
+     - 🪐 **Crimson Expanse (Red):** Warm deep mahogany void (`#0e0407`), golden amber & crimson stars, subtle rose/copper nebulae. Features a dominant center-right **Massive Banded Jupiter Giant** ($r=16.0$ with wide equatorial dust ring $r=24.5$), bottom-left **Mars Rust Planet** ($r=7.5$), top-mid **Volcanic Moon Io** ($r=3.8$), and far top-left **Solar Red Dwarf** ($r=2.8$).
+     - ✨ **Amethyst Void (Black & Purple):** Pitch black void (`#05010a`) with royal violet nebulae and electric purple stars. Features a majestic low-left **Saturn-style Giant** ($r=11.0$) with **Double Concentric Rings** ($r=17.0$ & $r=22.2$), high-right **Dark Obsidian Eclipse Planet** ($r=9.2$), top-mid **Lavender Moonlet** ($r=3.0$), and far bottom-right **Charcoal Shadow Satellite** ($r=4.6$).
+   - **Cockpit Companion System:**
+     - 🚫 **Solo Flight:** Clean minimalist cockpit with zero distractions.
+     - 🐱 **Astro-Cat (Whiskers):** Floating robotic feline companion with visor, collar, and bobbing animation.
+     - 🤖 **Cyber-Drone (Orby):** Aero-stabilized floating cyclops scan eye with gyro wings and pulse ring.
+   - **Live 3D Preview:** Selecting any ship, space, or pet in the panel updates the 3D scene in real-time before launch.
+
+2. **Modular 3-Part Ship Upgrades & Random Mid-Session Gifts:**
+   - Each spaceship features 3 dedicated 3D visual upgrades:
+     - **Wings:** High-Agility Swept Aerofoils / Kinetic Stabilizers / Quantum Blade Rails (+agility & steering responsiveness).
+     - **Engine:** Overdrive Afterburner Nozzles / Fusion Manifold / Dark-Matter Ion Plumes (+thrust flare & acceleration).
+     - **Shield / Hull:** Nano Deflector Armor / Reactive Hex Bulkheads / Prismatic Refraction Crest (+hull reinforcement).
+   - **Random Mid-Session Gifts:** On level-up milestones, the system randomly awards 1 of 4 mid-session gifts:
+     1. Wing Upgrade
+     2. Engine Upgrade
+     3. Shield/Hull Armor Upgrade
+     4. Cockpit Companion (unlocks pet if flying solo, or energizes active pet with a glowing harmonic aura).
+   - Supported by an animated celebratory toast banner, audio fanfare, and real-time HUD status chips (`WINGS`, `ENGINE`, `HULL`, `COMPANION`).
+
+3. **Full-Corridor Spawning & Top-Left Corner Bug Fix:**
+   - Fixed the issue where parking in the top-left corner avoided all obstacles.
+   - Obstacles now fully span the entire flight corridor: $X \in [-6.8, +6.8]$ and $Y \in [-3.6, +3.6]$.
+   - Integrated **Anti-Camping Sector Defense:** If a player lingers in extreme corners or outer edges (such as top-left), obstacles actively target and traverse that sector to maintain continuous focus engagement.
+
+---
+
 ## Quick Start (Run on Windows)
 
 1. Open a terminal in this project directory (`SpaceNeurofeedback_Stage3`).
@@ -15,8 +51,9 @@ Designed specifically for ADHD cognitive rehabilitation, this prototype maps 5 c
    ```
    *(or `py -m http.server 8000`)*
 3. Navigate to **http://localhost:8000** in Chrome, Edge, or Firefox.
-4. Click **BEGIN FLIGHT** to engage the simulation.
-5. Use the **Judge Neuro-Simulation Panel** on the right to manipulate cognitive variables in real-time.
+4. Select your **Spaceship**, **Cosmic Environment**, and **Cockpit Companion** in the Mission Setup panel.
+5. Click **BEGIN FLIGHT** to engage the simulation.
+6. Use the **Judge Neuro-Simulation Panel** on the right to manipulate cognitive variables in real-time.
 
 ---
 
@@ -90,10 +127,10 @@ The 2D overlay panel enables judges and clinicians to test every neurofeedback l
 ## Multi-Layered Gamified Reward System
 
 1. **Continuous Reward (In-Game Visuals):**
-   - Harmonic blue plasma engine flames and melodic dodge chimes generated procedurally via the Web Audio API.
+   - Harmonic plasma engine flames and melodic dodge chimes generated procedurally via the Web Audio API.
 2. **Cumulative Progression (Leveling & Companion Pet):**
    - Level progression bar fills with each avoided obstacle and survival milestone (accelerated by the 2x Relaxation multiplier).
-   - **Level 5 Milestone:** Unlocks the **3D Astronaut Companion Pet** in the ship's cockpit, fostering emotional engagement and continuity across therapy sessions.
+   - **Random Mid-Session Upgrades:** Leveling up awards unearned ship upgrades (Wings, Engine, Shield) or Companion activation/energization.
 3. **End-of-Session Customization:**
    - Summary statistics (asteroids avoided, neuro points, levels achieved) without disruptive mid-run popups.
 
@@ -111,12 +148,12 @@ For rapid evaluation, the panel includes 4 one-click scenario presets:
 
 ## File Architecture
 
-- `index.html` — A-Frame 3D WebXR scene, 2D Judge Simulation HUD, progression bar, and 2D peripheral noise overlay.
-- `style.css` — Sci-fi HUD aesthetics, dynamic cockpit fog, corner radar/scanlines, breathing pacer, and slider accents.
-- `js/ship.js` — Physical keyboard mapping, attention-mapped agility/inertia, and autopilot smooth cruise.
-- `js/asteroids.js` — 3D procedural obstacle field, cluster spawns, workload scaling, and shield wave disintegration.
+- `index.html` — A-Frame 3D WebXR scene, Pre-flight Selection Panel, 2D Judge Simulation HUD, progression bar, upgrade chips, and 2D peripheral noise overlay.
+- `style.css` — Sci-fi HUD aesthetics, dynamic cockpit fog, corner radar/scanlines, breathing pacer, selection card grids, upgrade toast banner, and slider accents.
+- `js/ship.js` — Physical keyboard mapping, 3 ship variants, 3-part modular upgrades, attention-mapped agility/inertia, and autopilot smooth cruise.
+- `js/asteroids.js` — 3D procedural obstacle field, full-corridor distribution, cluster spawns, anti-camping sector targeting, and shield wave disintegration.
 - `js/distractors.js` — Peripheral 3D distractors (Comets, Buoys, Shards), corridor exclusion enforcement, and 2D noise management.
-- `js/audio.js` — Zero-dependency Web Audio API procedural sound engine (chimes, sweeps, breathing chords, alerts).
-- `js/environment.js` — Multi-layered parallax starfields and procedural celestial nebulas.
+- `js/audio.js` — Zero-dependency Web Audio API procedural sound engine (chimes, sweeps, breathing chords, level up, upgrade fanfares).
+- `js/environment.js` — 3 ADHD-optimized cosmic environments (Deep Cosmos, Amber Nebula, Emerald Void), multi-layered parallax starfields, and procedural celestial nebulas.
 - `js/neurofeedback.js` — 5-variable cognitive signal engine, high-contrast modifiers, presets, and diagnostic outputs.
-- `js/game.js` — Central state machine, Level progression, Safe Dock sequence, and unified Shield Wave execution.
+- `js/game.js` — Central state machine, Pre-flight selection manager, random mid-session gift dispenser, Level progression, Safe Dock sequence, and unified Shield Wave execution.

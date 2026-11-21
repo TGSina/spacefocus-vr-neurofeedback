@@ -29,11 +29,13 @@ const vec = (x=0,y=0,z=0) => ({x,y,z,
   distanceTo(v) {return Math.hypot(this.x-v.x,this.y-v.y,this.z-v.z);}
 });
 const rot = () => ({x:0,y:0,z:0,set(a,b,c){this.x=a;this.y=b;this.z=c;return this;}});
-for(const id of ['ship','camera-rig','engine-left','engine-right','starfield','asteroid-field']){
+for(const id of ['ship','camera-rig','engine-left','engine-right','engine-center','starfield','asteroid-field']){
  const el=document.getElementById(id);
- el.object3D={position:vec(), rotation:rot(),scale:{setScalar(v){this.value=v;}},add(){},remove(){}};
+ if (el) el.object3D={position:vec(), rotation:rot(),scale:{setScalar(v){this.value=v;}},add(){},remove(){}};
 }
-window.SpaceEnvironment=class { constructor(){ } update(){} destroy(){} };
+window.SoundEffects=class { init(){} resume(){} toggleMute(){return false;} playAvoid(){} playShieldWave(){} playSafeDock(){} playImpact(){} playLevelUp(){} playUpgrade(){} };
+window.DistractorSystem=class { constructor(){} reset(){} update(){} triggerShieldWaveClear(){} destroy(){} };
+window.SpaceEnvironment=class { constructor(){ } update(){} destroy(){} setTheme(){} };
 window.AsteroidField=class {constructor() {this.lastModifiers=null;} reset(){} update(dt,pos,hit,avoided,modifiers){this.lastModifiers=modifiers;} destroy(){} };
 window.__game=Object.create(window.__components['space-game']);
 window.__game.init();
@@ -50,7 +52,7 @@ def main():
         page.set_content(html, wait_until='domcontentloaded')
         page.add_style_tag(content=(ROOT/'style.css').read_text())
         page.add_script_tag(content=STUB)
-        for name in ('ship.js','asteroids.js','environment.js','neurofeedback.js','game.js'):
+        for name in ('audio.js','ship.js','asteroids.js','distractors.js','environment.js','neurofeedback.js','game.js'):
             page.add_script_tag(content=(ROOT/'js'/name).read_text())
         page.evaluate(INIT)
         assert page.locator('#flight-status').inner_text()=='STANDBY'
