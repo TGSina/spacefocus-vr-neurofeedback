@@ -165,7 +165,7 @@
 | [js/environment.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/environment.js) | ویرایش | سوییچ میان ۳ محیط کیهانی با سیارات و حلقه‌های متمایز منظومه خورشیدی در طیف‌های آبی (Deep Cosmos)، قرمز (Crimson Expanse) و مشکی/بنفش (Amethyst Void). |
 | [js/asteroids.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/asteroids.js) | ویرایش | رفع باگ نقطه امن گوشه بالا-چپ، گسترش محدوده اسپاون به کل عرض و ارتفاع پروازی، و افزودن مکانیک ضد کمپینگ سکتورها. |
 | [js/audio.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/audio.js) | ویرایش | افزودن متد صوتی سنتز شده `playUpgrade` برای جشن ارتقای فضاپیما. |
-| [tools/test_improvements.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/tools/test_improvements.js) | ویرایش | تست‌های یکپارچه‌سازی خودکار برای رفع باگ بالا-چپ، تغییر فضاپیماها، ارتقاها، محیط‌ها، فاصله‌گذاری ۴ مرحله‌ای جوایز (TEST 4)، کلیدهای میانبر داوری (TEST 5) و رفع کامل تداخل مدهای بازی و ایزولاسیون Safe Dock (TEST 6). |
+| [tools/test_improvements.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/tools/test_improvements.js) | ویرایش | تست‌های یکپارچه‌سازی خودکار برای رفع باگ بالا-چپ، تغییر فضاپیماها، ارتقاها، محیط‌ها، فاصله‌گذاری ۴ مرحله‌ای جوایز (TEST 4)، کلیدهای میانبر داوری (TEST 5)، رفع کامل تداخل مدها (TEST 6)، مد آشنایی آغازین (TEST 7)، فریز پیشرفت برخورد (TEST 8) و ضد ایستایی و شکار فضاپیمای ساکن (TEST 9). |
 | [README.md](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/README.md) | ویرایش | به‌روزرسانی مستندات راهنما، بخش اختصاصی کلیدهای میانبر داوران، قوانین فاصله‌گذاری ۴ مرحله‌ای جوایز و معماری رفع تداخل مدها. |
 | [project_documentation_game_design.md](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/project_documentation_game_design.md) | ویرایش | به‌روزرسانی مستند جامع طراحی بازی، تشریح گام‌های ۴ مرحله‌ای هدایا و معماری حذف تداخل‌های اجرایی و دیداری. |
 | [CHANGELOG_NEUROFEEDBACK.md](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/CHANGELOG_NEUROFEEDBACK.md) | ویرایش | ثبت بخش ۸ پیرامون فاصله‌گذاری ۴ مرحله‌ای جوایز و ایزولاسیون حالت‌های گیم‌پلی. |
@@ -207,3 +207,24 @@
 - **بنر اطلاع‌رسانی با تایمر معکوس و کلید پرش سریع:** یک بنر شیک در بالای صفحه با پالس نوری و شمارشگر معکوس ثانیه‌ها (`ASTEROID CORRIDOR IN: 8s`) فعال می‌شود و امکان پرش فوری با فشردن کلید `Space` یا کلیک روی دکمه `SKIP` تعبیه شده است.
 - **آغاز طبیعی پرواز:** پس از پایان ۸ ثانیه (یا فشردن کلید پرش)، فاز آشنایی به اتمام رسیده، موانع از عمق دوردست تصویر وارد شده و پرواز با پیام صوتی و بنر `CORRIDOR ENGAGED` آغاز می‌گردد.
 - **تست خودکار:** عملکرد این مد با تست شماره ۷ در [tools/test_improvements.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/tools/test_improvements.js) به طور کامل تایید و اعتبارسنجی گردید.
+
+---
+
+## ۱۰. رفع باگ‌های پیشرفت در برخورد و سیستم ضد ایستایی (Hit Freeze & Anti-Idling)
+
+### الف) قفل پیشرفت در برخورد و پنجره فریز ۰.۴ ثانیه‌ای (Impact Progress Freeze 0.4s)
+- **شرح باگ:** پیش از این هنگام برخورد فضاپیما با شهاب‌سنگ، نوار پیشرفت به پر شدن پیوسته زمانی ادامه می‌داد. همچنین در صورتی که شهاب‌سنگ‌های مجاورِ یک خوشه در همان لحظه یا کسری از ثانیه بعد از سفینه عبور می‌کردند، متد `onAvoided` برای آن‌ها فعال شده و پیشرفت و امتیاز نورونی ثبت می‌کرد.
+- **راه‌حل پیاده‌سازی‌شده:**
+  1. تعریف متغیر `this.hitFreezeDuration = 0.4` و متد اعتبارسنجی `isHitFrozen() = (this.elapsed - this.lastImpact) < this.hitFreezeDuration`.
+  2. اعمال گارد مسدودکننده در `addProgress`: در صورت بروز برخورد، مقدار نوار پیشرفت دقیقاً فریز شده و هیچ افزایش مقداری را نمی‌پذیرد.
+  3. اعمال گارد در متد `onAvoided`: جلوگیری کامل از ثبت امتیاز یا پیشرفت ناشی از سنگ‌های نزدیک در بازه ۰.۴ ثانیه پس از اصابت.
+  4. اعمال گارد در متد `tick`: توقف انباشت تدریجی پیشرفت زمانی در طول پنجره ۰.۴ ثانیه‌ای برخورد.
+
+### ب) سیستم ضد بی‌حرکتی و شکار ایستایی بازیکنان (Anti-Idling & Stationary Targeting)
+- **شرح باگ:** اگر کاربر در یک نقطه ثابت (مثلاً مرکز صحنه یا هر مختصات امن دلخواه) بدون حرکت باقی می‌ماند، هیچ مکانیسمی او را مجبور به مانور نمی‌کرد و شهاب‌سنگ‌های تصادفی به دلیل پهنای وسیع کانال از کنار وی رد شده و برای بازی تنبلانه امتیاز و پیشرفت ثبت می‌کردند.
+- **راه‌حل پیاده‌سازی‌شده:**
+  1. پیاده‌سازی متغیرهای `this.isStationary` و `this.stationaryDuration` و مقایسه پیوسته بردار تغییر مکان (`distMoved`) و ورودی‌های کنترلی خلبان (`hasMoveInput`, `isGliding`).
+  2. در صورت توقف بیش از ۱.۰ ثانیه، وضعیت ایستایی (`isStationary = true`) فعال شده و متدهای `onAvoided` و انباشت پیشرفت در `tick` مسدود می‌شوند (توقف ۱۰۰٪ امتیازدهی به بازیکن ساکن).
+  3. ارسال پرچم `isStationary` به ماژول مدیریت موانع (`asteroids.js`)؛ سیستم بلافاصله با کاهش شتاب‌زده فاصله اسپاون موانع به $\le 0.65$ ثانیه، شهاب‌سنگ را مستقیماً به مختصات دقیق فضاپیمای ساکن ($X_{ship} \pm 0.2, Y_{ship} \pm 0.175$) پرتاب می‌کند تا کاربر وادار به جابجایی و واکنش فعالانه شود.
+  4. با اعمال اولین فرمان حرکتی و جابجایی سفینه، فلگ ایستایی صفر شده و سیستم به حالت عادی بازمی‌گردد.
+- **تست خودکار:** هر دو مکانیک با موفقیت در تست‌های شماره ۸ و ۹ در [tools/test_improvements.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/tools/test_improvements.js) اعتبارسنجی و تایید گردیدند.

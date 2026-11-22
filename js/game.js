@@ -89,6 +89,13 @@ AFRAME.registerComponent('space-game', {
     this.levelsPerGift = 4;
     this.levelUpgradesCount = 0;
 
+    // Hit freeze & Anti-idling state
+    this.hitFreezeDuration = 0.4; // 0.4s freeze window after any impact to prevent points/progress
+    this.stationaryDuration = 0;
+    this.isStationary = false;
+    this.lastShipX = 0;
+    this.lastShipY = 0;
+
     // Getting Familiar Warmup Phase (5 to 10 seconds calibration at start of session)
     this.familiarDuration = 8.0;
     this.familiarTimeRemaining = 0;
@@ -471,6 +478,10 @@ AFRAME.registerComponent('space-game', {
     this.safeDockActive = false;
     this.safeDockTimeRemaining = 0;
     this.shieldWaveActive = false;
+    this.stationaryDuration = 0;
+    this.isStationary = false;
+    this.lastShipX = 0;
+    this.lastShipY = 0;
 
     // Reset upgrades
     this.shipUpgrades = { wings: false, engine: false, shield: false, pet: false };
@@ -726,8 +737,12 @@ AFRAME.registerComponent('space-game', {
     }
   },
 
+  isHitFrozen: function () {
+    return (this.elapsed - this.lastImpact) < this.hitFreezeDuration;
+  },
+
   addProgress: function (amount) {
-    if (this.state !== 'playing' || this.safeDockActive) return;
+    if (this.state !== 'playing' || this.safeDockActive || this.isHitFrozen()) return;
     this.progress += amount;
     if (this.progress >= 100) {
       this.levelUp();
@@ -870,7 +885,7 @@ AFRAME.registerComponent('space-game', {
   },
 
   onAvoided: function () {
-    if (this.state !== 'playing' || this.safeDockActive) return;
+    if (this.state !== 'playing' || this.safeDockActive || this.isHitFrozen() || this.isStationary) return;
     this.passed++;
     
     // Neuro points
@@ -929,9 +944,9 @@ AFRAME.registerComponent('space-game', {
     const dt = Math.min(deltaMs / 1000, 0.05);
     this.elapsed += dt;
 
-    // Continuous progress trickling during flight (boosted by Relaxation 2x, inactive in warmup)
+    // Continuous progress trickling during flight (boosted by Relaxation 2x, inactive in warmup, during hit freeze, or when stationary)
     const multiplier = this.neuro.getRewardMultiplier();
-    if (!this.safeDockActive && !this.familiarActive) {
+    if (!this.safeDockActive && !this.familiarActive && !this.isHitFrozen() && !this.isStationary) {
       this.addProgress(dt * 0.75 * multiplier);
     }
 
@@ -945,6 +960,29 @@ AFRAME.registerComponent('space-game', {
 
     // 1. Attention -> Steering Agility & Sluggishness
     this.ship.update(dt, attention);
+
+    // 1.5. Anti-Idling & Stationary Detection:
+    // Prohibit users from staying frozen in a single position and collecting passive points
+    const shipPos = this.ship.ship.position;
+    const distMoved = Math.hypot(shipPos.x - this.lastShipX, shipPos.y - this.lastShipY);
+    const hasMoveInput = this.ship.keys && (this.ship.keys.size > 0 || (typeof this.ship.keys.has === 'function' && (
+      this.ship.keys.has('KeyW') || this.ship.keys.has('KeyA') || this.ship.keys.has('KeyS') || this.ship.keys.has('KeyD') ||
+      this.ship.keys.has('ArrowUp') || this.ship.keys.has('ArrowLeft') || this.ship.keys.has('ArrowDown') || this.ship.keys.has('ArrowRight')
+    )));
+    const isGliding = Math.hypot(this.ship.vx || 0, this.ship.vy || 0) > 0.20;
+    const isMoving = hasMoveInput || isGliding || (distMoved > 0.10 * dt);
+
+    if (!isMoving && !this.safeDockActive && !this.familiarActive) {
+      this.stationaryDuration += dt;
+      if (this.stationaryDuration >= 1.0) {
+        this.isStationary = true;
+      }
+    } else {
+      this.stationaryDuration = 0;
+      this.isStationary = false;
+    }
+    this.lastShipX = shipPos.x;
+    this.lastShipY = shipPos.y;
 
     // 2. Attention -> Cockpit Clarity / Fog Effect
     if (this.cockpitFog) {
@@ -1020,10 +1058,12 @@ AFRAME.registerComponent('space-game', {
       }
     }
 
-    // 7. Asteroid Field with Workload-Mapped Modifiers & Anti-Camping Protection (inactive during Getting Familiar)
+    // 7. Asteroid Field with Workload-Mapped Modifiers, Anti-Idling & Anti-Camping Protection (inactive during Getting Familiar)
     const obstacleMods = this.neuro.getObstacleModifiers();
     obstacleMods.safeDock = this.safeDockActive;
     obstacleMods.gettingFamiliar = this.familiarActive;
+    obstacleMods.isStationary = this.isStationary;
+    obstacleMods.stationaryDuration = this.stationaryDuration;
     if (!this.familiarActive) {
       this.asteroids.update(
         dt,

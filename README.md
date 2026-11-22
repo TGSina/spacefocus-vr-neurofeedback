@@ -43,6 +43,10 @@ Adjustable live via the right-hand **Judge Simulation HUD** (sliders or keyboard
   - 🛡️ **Core Hull Armor** (+deflective resistance)
   - 🐱 **Companion Aura** (energizes cockpit companion with a harmonic light ring)
 
+### 4. Fair Play & Anti-Exploit Mechanics
+- **Impact Progress Freeze (0.4s Window):** When an obstacle collision occurs, the progress bar stays frozen at its exact value. A 0.4-second freeze window prevents nearby obstacles in a cluster from erroneously awarding neuro points or progress.
+- **Anti-Idling & Stationary Targeting:** Prohibits passive score farming. If a player sits idle in a single position for > 1.0s, continuous progress is suspended, and incoming obstacles are actively spawned directly on the ship's coordinates to compel active spatial dodging.
+
 ---
 
 ## Keyboard Controls & Shortkeys
@@ -92,7 +96,7 @@ All controls use layout-independent physical keycodes (compatible with English, 
 | [js/distractors.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/distractors.js) | Peripheral 3D distractors (comets, buoys, shards) and 2D HUD interference management |
 | [js/environment.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/environment.js) | 3 cosmic themes (Deep Cosmos, Crimson Expanse, Amethyst Void) and Solar-System planets |
 | [js/audio.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/audio.js) | Procedural Web Audio API sound synthesis (pentatonic chimes, 432 Hz breathing chords) |
-| [tools/test_improvements.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/tools/test_improvements.js) | Automated regression & integration test suite (7 comprehensive test suites) |
+| [tools/test_improvements.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/tools/test_improvements.js) | Automated regression & integration test suite (9 comprehensive test suites) |
 
 ---
 
@@ -102,4 +106,4 @@ Run the automated test suite with Node.js:
 ```bash
 node tools/test_improvements.js
 ```
-Verifies anti-camping defense, 3 ship variants, modular upgrades, celestial environments, 4-level gift spacing, judge shortcuts, mode overlap elimination, and the 8-second Getting Familiar warmup mode.
+Verifies anti-camping defense, 3 ship variants, modular upgrades, celestial environments, 4-level gift spacing, judge shortcuts, mode overlap elimination, 8-second Getting Familiar warmup mode, 0.4s hit freeze, and anti-idling stationary targeting.

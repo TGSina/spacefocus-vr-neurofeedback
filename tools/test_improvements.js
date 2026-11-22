@@ -615,6 +615,138 @@ if (famGame.asteroids.asteroids.length === 0) {
 }
 console.log('PASS: Skipping warmup via Space key immediately activates flight corridor');
 
+console.log('\n--- TEST 8: HIT FREEZE (NO PROGRESS ON IMPACT & 0.4s NEURO POINT FREEZE) ---');
+const hitGame = Object.create(global.__component);
+hitGame.init();
+hitGame.setState('playing');
+hitGame.familiarActive = false; // exit warmup
+
+// Add some baseline progress
+hitGame.addProgress(30.0);
+const progressBeforeHit = hitGame.progress;
+if (progressBeforeHit !== 30.0) throw new Error(`FAIL: Initial progress should be 30.0, got ${progressBeforeHit}`);
+
+// 1. Trigger collision / hit
+hitGame.onHit();
+
+// Verify progress did NOT fill and stayed exactly at the point it was
+if (hitGame.progress !== progressBeforeHit) {
+  throw new Error(`FAIL: Progress bar must stay at previous point on hit! Was ${progressBeforeHit}, now ${hitGame.progress}`);
+}
+if (!hitGame.isHitFrozen()) {
+  throw new Error('FAIL: isHitFrozen() should be true immediately after a hit');
+}
+console.log('PASS: Progress bar stayed frozen at exact point upon obstacle impact');
+
+// 2. Verify 0.4s timing freeze: no progress, no neuro points, no passed counter
+const hitInitialPoints = hitGame.points;
+const hitInitialPassed = hitGame.passed;
+
+// Attempt to add progress during freeze window
+hitGame.addProgress(15.0);
+if (hitGame.progress !== progressBeforeHit) {
+  throw new Error('FAIL: addProgress must be blocked during 0.4s hit freeze');
+}
+
+// Attempt to pass an obstacle right after hit (e.g. cluster neighbor)
+hitGame.onAvoided();
+if (hitGame.points !== hitInitialPoints || hitGame.passed !== hitInitialPassed || hitGame.progress !== progressBeforeHit) {
+  throw new Error('FAIL: onAvoided must not award points or progress during 0.4s hit freeze');
+}
+
+// Tick game for 0.2s: continuous progress must not trickle
+hitGame.tick(200, 200);
+if (hitGame.progress !== progressBeforeHit) {
+  throw new Error('FAIL: Continuous progress must not trickle during hit freeze');
+}
+console.log('PASS: 0.4s hit freeze successfully blocked all progress and neuro point acquisition from nearby obstacles');
+
+// 3. Advance past 0.4s freeze window -> normal progress resumes
+hitGame.elapsed += 0.45;
+if (hitGame.isHitFrozen()) {
+  throw new Error('FAIL: isHitFrozen() should be false after 0.4s elapsed');
+}
+
+// Ensure active movement so avoiding is permitted
+hitGame.stationaryDuration = 0;
+hitGame.isStationary = false;
+hitGame.ship.keys.add('KeyD');
+
+hitGame.onAvoided();
+if (hitGame.points <= hitInitialPoints || hitGame.passed <= hitInitialPassed || hitGame.progress <= progressBeforeHit) {
+  throw new Error('FAIL: Normal progress & neuro points should resume after 0.4s freeze window');
+}
+console.log('PASS: Normal progress and neuro points resumed cleanly after 0.4s hit freeze expired');
+
+console.log('\n--- TEST 9: ANTI-IDLING & STATIONARY TARGETING (PROHIBIT LAZY PLAY) ---');
+const idleGame = Object.create(global.__component);
+idleGame.init();
+idleGame.setState('playing');
+idleGame.familiarActive = false; // exit warmup
+idleGame.ship.keys.clear();
+idleGame.ship.vx = 0;
+idleGame.ship.vy = 0;
+
+// 1. Tick for 1.2s without moving
+for (let i = 0; i < 25; i++) {
+  idleGame.tick(i * 50, 50); // 25 * 0.05s = 1.25s
+}
+if (!idleGame.isStationary) {
+  throw new Error('FAIL: Ship should be detected as stationary after idling for > 1.0s');
+}
+console.log('PASS: Idle / stationary state correctly detected when user does not move');
+
+// 2. Prohibit lazy scoring: continuous progress and onAvoided are blocked while stationary
+const idleProgress = idleGame.progress;
+const idlePoints = idleGame.points;
+idleGame.onAvoided();
+if (idleGame.points !== idlePoints || idleGame.progress !== idleProgress) {
+  throw new Error('FAIL: Lazy user must not receive points or progress while stationary/idle');
+}
+
+idleGame.tick(1300, 50);
+if (idleGame.progress !== idleProgress) {
+  throw new Error('FAIL: Continuous progress must not trickle while stationary');
+}
+console.log('PASS: Lazy point acquisition and progress trickling strictly blocked while stationary');
+
+// 3. Verify obstacles actively target the stationary ship position
+idleGame.asteroids.resetEmpty();
+idleGame.asteroids.spawnClock = 0; // force spawn
+idleGame.ship.ship.position.set(1.5, -0.8, 0); // ship parked at (1.5, -0.8)
+
+idleGame.asteroids.update(
+  0.05,
+  idleGame.ship.ship.position,
+  () => {},
+  () => {},
+  { speedScale: 1, intervalScale: 1, density: 1, isStationary: true }
+);
+
+if (idleGame.asteroids.asteroids.length === 0) {
+  throw new Error('FAIL: Obstacle should have spawned to target stationary ship');
+}
+
+const targetedAsteroid = idleGame.asteroids.asteroids[0];
+const targetPos = targetedAsteroid.element.object3D.position;
+const deltaX = Math.abs(targetPos.x - 1.5);
+const deltaY = Math.abs(targetPos.y - (-0.8));
+
+if (deltaX > 0.45 || deltaY > 0.40) {
+  throw new Error(`FAIL: Spawned asteroid did not accurately target stationary ship! deltaX: ${deltaX}, deltaY: ${deltaY}`);
+}
+console.log(`PASS: Obstacle spawned directly on target coordinates (deltaX: ${deltaX.toFixed(2)}, deltaY: ${deltaY.toFixed(2)}) to force movement!`);
+
+// 4. Moving clears stationary state and restores scoring
+idleGame.ship.keys.add('KeyA');
+idleGame.ship.update(0.1, 0.7);
+idleGame.tick(1400, 50);
+
+if (idleGame.isStationary) {
+  throw new Error('FAIL: Moving the ship should immediately clear stationary state');
+}
+console.log('PASS: Steering input immediately clears stationary state and restores normal gameplay');
+
 console.log('\n=======================================');
 console.log('ALL TESTS PASSED SUCCESSFULLY!');
 console.log('=======================================');
