@@ -143,7 +143,12 @@ global.THREE = {
     lerp(a, b, t) { return a + (b - a) * t; }
   },
   BufferGeometry: class {
-    setAttribute() {}
+    constructor() {
+      this.attributes = { position: { needsUpdate: false } };
+    }
+    setAttribute(name, attr) {
+      this.attributes[name] = attr || { needsUpdate: false };
+    }
     dispose() {}
   },
   BufferAttribute: class {},
@@ -268,27 +273,54 @@ if (JSON.stringify(bluePositions) === JSON.stringify(redPositions) ||
 
 console.log('PASS: All 3 environments have distinct celestial shapes, sizes, positions and ring formations!');
 
-console.log('\n--- TEST 4: MID-SESSION GIFT REWARDS & PETS ---');
+console.log('\n--- TEST 4: MID-SESSION GIFT REWARDS & 4-LEVEL UPGRADE SPACING ---');
 const game = Object.create(global.__component);
 game.init();
+game.setState('playing');
 
 // Verify initial state
 if (game.level !== 1) throw new Error('Initial level should be 1');
-if (game.shipUpgrades.wings || game.shipUpgrades.engine || game.shipUpgrades.shield) {
+if (game.levelUpgradesCount !== 0) throw new Error('Initial levelUpgradesCount should be 0');
+if (game.shipUpgrades.wings || game.shipUpgrades.engine || game.shipUpgrades.shield || game.shipUpgrades.pet) {
   throw new Error('Initial upgrades should be false');
 }
 
-// Award gifts one by one
-const awardedGifts = [];
-for (let i = 0; i < 4; i++) {
-  game.awardMidSessionGift();
-}
+// Level up 1 time (reaching Level 2) -> upgrade count 1 -> NO GIFT
+game.levelUp();
+if (game.level !== 2 || game.levelUpgradesCount !== 1) throw new Error('Level should be 2, upgrade count 1');
+let activeGiftsCount = Object.values(game.shipUpgrades).filter(Boolean).length;
+if (activeGiftsCount !== 0) throw new Error('FAIL: Reaching Level 2 should not award a gift (must wait for 4 upgrades)');
 
-console.log('Upgrades status after 4 gifts:', game.shipUpgrades);
-if (!game.shipUpgrades.wings || !game.shipUpgrades.engine || !game.shipUpgrades.shield || !game.shipUpgrades.pet) {
-  throw new Error('All 4 random gifts should be unlocked after 4 awards');
+// Level up 2 more times (reaching Level 4) -> upgrade count 3 -> NO GIFT
+game.levelUp(); // Level 3, count 2
+game.levelUp(); // Level 4, count 3
+activeGiftsCount = Object.values(game.shipUpgrades).filter(Boolean).length;
+if (activeGiftsCount !== 0) throw new Error('FAIL: Reaching Level 4 should not award a gift yet');
+
+// Level up 4th time (reaching Level 5) -> upgrade count 4 -> EXACTLY 1 GIFT!
+game.levelUp(); // Level 5, count 4 (4 % 4 === 0)
+activeGiftsCount = Object.values(game.shipUpgrades).filter(Boolean).length;
+if (activeGiftsCount !== 1) throw new Error(`FAIL: After 4 upgrades, exactly 1 gift should be awarded, got ${activeGiftsCount}`);
+console.log('PASS: Reached Level 5 (4 upgrades) -> First gift awarded successfully!');
+
+// Level up another 4 times (reaching Level 9) -> upgrade count 8 -> EXACTLY 2 GIFTS!
+game.levelUp(); // Level 6, count 5
+game.levelUp(); // Level 7, count 6
+game.levelUp(); // Level 8, count 7
+if (Object.values(game.shipUpgrades).filter(Boolean).length !== 1) throw new Error('FAIL: No new gift should be awarded at levels 6-8');
+
+game.levelUp(); // Level 9, count 8 (8 % 4 === 0)
+activeGiftsCount = Object.values(game.shipUpgrades).filter(Boolean).length;
+if (activeGiftsCount !== 2) throw new Error(`FAIL: After 8 upgrades, exactly 2 gifts should be awarded, got ${activeGiftsCount}`);
+console.log('PASS: Reached Level 9 (8 upgrades) -> Second gift awarded successfully!');
+
+// Level up to 16 upgrades -> all 4 gifts awarded!
+for (let i = 0; i < 8; i++) {
+  game.levelUp();
 }
-console.log('PASS: Random mid-session gifts (Wings, Engine, Shield, Pet) successfully awarded!');
+activeGiftsCount = Object.values(game.shipUpgrades).filter(Boolean).length;
+if (activeGiftsCount !== 4) throw new Error(`FAIL: After 16 upgrades, all 4 gifts should be awarded, got ${activeGiftsCount}`);
+console.log('PASS: All 4 mid-session gifts unlocked with strict 4-level spacing rule!');
 
 console.log('\n--- TEST 5: JUDGE KEYBOARD SHORTKEYS (TOGGLE, 5-PARAM TUNING & PRESETS) ---');
 // 1. Verify default state is strictly OFF
@@ -357,6 +389,22 @@ if (Math.abs(testGame.neuro.values.distractionLevel - 0.40) > 0.001) {
   throw new Error(`FAIL: Distraction level should increase to 0.40, got ${testGame.neuro.values.distractionLevel}`);
 }
 console.log('PASS: All 5 neurofeedback parameters increased and decreased with 0.1 step');
+
+// 4.5. Test Closed-Loop Cognitive Load Biological Adaptation:
+// High Load (0.90) -> Relieve the pilot: density = 1, slower speed, wider interval
+testGame.neuro.values.cognitiveLoad = 0.90;
+const highLoadMods = testGame.neuro.getObstacleModifiers();
+if (highLoadMods.density !== 1 || highLoadMods.speedScale > 1.0 || highLoadMods.intervalScale < 1.4) {
+  throw new Error(`FAIL: High Cognitive Load must reduce density and speed to relieve the user! Got density: ${highLoadMods.density}, speed: ${highLoadMods.speedScale}`);
+}
+
+// Low Load (0.10) -> Challenge the pilot: density = 3, faster speed, tighter interval
+testGame.neuro.values.cognitiveLoad = 0.10;
+const lowLoadMods = testGame.neuro.getObstacleModifiers();
+if (lowLoadMods.density !== 3 || lowLoadMods.speedScale < 1.4 || lowLoadMods.intervalScale > 0.7) {
+  throw new Error(`FAIL: Low Cognitive Load must increase density and speed to challenge the user! Got density: ${lowLoadMods.density}, speed: ${lowLoadMods.speedScale}`);
+}
+console.log('PASS: Closed-loop Cognitive Load correctly reduces density/speed at high load and increases at low load');
 
 // 5. Active parameter stepping with + and - keys
 // Active param is distractionLevel from last step -> '+' should make it 0.50
@@ -430,6 +478,142 @@ if (testGame.state !== 'playing') {
   throw new Error('FAIL: KeyP should resume the game when paused');
 }
 console.log('PASS: No conflict with movement keys or pause/restart commands');
+
+console.log('\n--- TEST 6: MODE OVERLAP ELIMINATION & SAFE DOCK ISOLATION ---');
+const overlapGame = Object.create(global.__component);
+overlapGame.init();
+overlapGame.setState('playing');
+
+// 1. Verify Shield Wave cannot trigger during Safe Dock
+overlapGame.triggerSafeDock('Test Safe Dock');
+if (!overlapGame.safeDockActive) throw new Error('FAIL: Safe Dock should be active');
+
+const initialProgress = overlapGame.progress;
+const initialShieldState = overlapGame.shieldWaveActive;
+overlapGame.triggerShieldWave();
+if (overlapGame.shieldWaveActive !== false || overlapGame.progress !== initialProgress) {
+  throw new Error('FAIL: Shield Wave must not trigger while in Safe Dock');
+}
+console.log('PASS: Shield Wave trigger rejected during Safe Dock');
+
+// 2. Verify onAvoided() does not award points, progress, or level ups during Safe Dock
+const initialPassed = overlapGame.passed;
+const initialPoints = overlapGame.points;
+overlapGame.onAvoided();
+if (overlapGame.passed !== initialPassed || overlapGame.points !== initialPoints || overlapGame.progress !== initialProgress) {
+  throw new Error('FAIL: onAvoided must award 0 points and 0 progress during Safe Dock');
+}
+console.log('PASS: Point acquisition & progress advancement blocked during Safe Dock');
+
+// 3. Verify addProgress and levelUp are blocked during Safe Dock
+overlapGame.addProgress(200);
+if (overlapGame.progress !== initialProgress || overlapGame.level !== 1) {
+  throw new Error('FAIL: addProgress and levelUp must be blocked during Safe Dock');
+}
+console.log('PASS: Level upgrades strictly blocked during Safe Dock');
+
+// 4. Verify distractors are suppressed during Safe Dock
+overlapGame.distractors.distractors.push({ el: { parentNode: { removeChild() {} } }, type: 'comet' });
+overlapGame.distractors.update(0.016, 0.9, 0.7, () => {});
+if (overlapGame.distractors.distractors.length > 0) {
+  throw new Error('FAIL: Distractors must be suppressed during Safe Dock');
+}
+console.log('PASS: Distractors suppressed and cleared during Safe Dock');
+
+// 5. Verify ship steering input is locked while in Autopilot
+overlapGame.ship.keys = new Set();
+const dummyEvent = { key: 'ArrowLeft', code: 'ArrowLeft', preventDefault() {} };
+overlapGame.ship.onKeyDown(dummyEvent);
+if (overlapGame.ship.keys.has('ArrowLeft')) {
+  throw new Error('FAIL: Manual steering must be locked out during Safe Dock autopilot');
+}
+console.log('PASS: Manual steering locked out during Safe Dock autopilot');
+
+// 6. Verify clean switching between modes: switching preset or resetting exits Safe Dock cleanly
+overlapGame.handlePresetApplied('distractor_storm');
+if (overlapGame.safeDockActive !== false) {
+  throw new Error('FAIL: Applying distractor_storm preset should cleanly end Safe Dock');
+}
+if (overlapGame.distractors.safeDockSuppressed !== false) {
+  throw new Error('FAIL: Distractors should no longer be suppressed after Safe Dock ends');
+}
+console.log('PASS: Preset switching cleanly terminates Safe Dock with zero mode conflict');
+
+// 7. Verify Safe Dock immediately halts an ongoing Shield Wave if invoked
+overlapGame.triggerShieldWave();
+if (!overlapGame.shieldWaveActive) throw new Error('FAIL: Shield Wave should be active');
+overlapGame.triggerSafeDock('Fatigue interrupt');
+if (overlapGame.shieldWaveActive !== false) {
+  throw new Error('FAIL: Safe Dock must abort active Shield Wave to eliminate mode overlap');
+}
+console.log('PASS: Triggering Safe Dock cleanly halts Shield Wave');
+
+console.log('\n--- TEST 7: GETTING FAMILIAR MODE (WARMUP & FREE MOVEMENT WITHOUT OBSTACLES) ---');
+const famGame = Object.create(global.__component);
+famGame.init();
+
+// 1. Verify fresh start launches Getting Familiar warmup mode
+famGame.startFresh();
+if (famGame.state !== 'playing') throw new Error('FAIL: State should be playing');
+if (!famGame.familiarActive) throw new Error('FAIL: familiarActive should be true on launch');
+if (famGame.familiarDuration < 5.0 || famGame.familiarDuration > 10.0) {
+  throw new Error(`FAIL: familiarDuration should be between 5 and 10s, got ${famGame.familiarDuration}`);
+}
+if (Math.abs(famGame.familiarTimeRemaining - famGame.familiarDuration) > 0.001) {
+  throw new Error('FAIL: familiarTimeRemaining not initialized correctly');
+}
+if (famGame.asteroids.asteroids.length !== 0) {
+  throw new Error(`FAIL: Zero obstacles must be present during Getting Familiar mode, found ${famGame.asteroids.asteroids.length}`);
+}
+if (famGame.distractors.distractors.length !== 0) {
+  throw new Error('FAIL: Distractors must not spawn during Getting Familiar mode');
+}
+console.log(`PASS: Getting Familiar mode active on launch with ${famGame.familiarDuration}s duration and 0 obstacles`);
+
+// 2. Verify free movement steering without collisions or obstacles
+famGame.ship.keys.add('KeyA');
+famGame.ship.update(0.1, 0.7);
+if (famGame.ship.ship.position.x >= 0) {
+  throw new Error('FAIL: Spaceship should respond freely to steering keys');
+}
+famGame.ship.keys.clear();
+
+// Tick during familiarization: no obstacles should spawn or hit
+for (let i = 0; i < 40; i++) {
+  famGame.tick(i * 50, 50); // 40 * 0.05s = 2.0s
+}
+if (famGame.asteroids.asteroids.length !== 0) {
+  throw new Error('FAIL: Obstacles must not spawn while in Getting Familiar mode');
+}
+if (famGame.hits !== 0 || famGame.points !== 0) {
+  throw new Error('FAIL: Hits and points should remain 0 during warmup');
+}
+console.log('PASS: Free spaceship movement verified without any obstacle generation or collision');
+
+// 3. Verify timer countdown and transition to active flight corridor with obstacles
+const remainingSteps = Math.ceil((famGame.familiarTimeRemaining + 0.5) / 0.05);
+for (let i = 0; i < remainingSteps; i++) {
+  famGame.tick(2000 + i * 50, 50);
+}
+if (famGame.familiarActive !== false) {
+  throw new Error('FAIL: Getting Familiar mode should conclude after countdown elapses');
+}
+if (famGame.asteroids.asteroids.length === 0) {
+  throw new Error('FAIL: Obstacles should begin arriving after Getting Familiar mode ends');
+}
+console.log('PASS: Getting Familiar mode cleanly concludes after countdown and spawns incoming obstacles');
+
+// 4. Verify skip shortcut (Space key or button)
+famGame.startFresh();
+if (!famGame.familiarActive) throw new Error('FAIL: familiarActive should be true after fresh start');
+famGame.onKeys({ code: 'Space', key: ' ', preventDefault() {} });
+if (famGame.familiarActive !== false) {
+  throw new Error('FAIL: Space key should immediately skip Getting Familiar mode');
+}
+if (famGame.asteroids.asteroids.length === 0) {
+  throw new Error('FAIL: Obstacles should spawn immediately when warmup is skipped');
+}
+console.log('PASS: Skipping warmup via Space key immediately activates flight corridor');
 
 console.log('\n=======================================');
 console.log('ALL TESTS PASSED SUCCESSFULLY!');

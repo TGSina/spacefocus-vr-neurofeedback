@@ -58,7 +58,15 @@ class AsteroidField {
     return clearedCount;
   }
 
-  update(dt, shipPosition, onHit, onAvoided, modifiers = { speedScale: 1, intervalScale: 1, density: 1, safeDock: false }) {
+  update(dt, shipPosition, onHit, onAvoided, modifiers = { speedScale: 1, intervalScale: 1, density: 1, safeDock: false, gettingFamiliar: false }) {
+    // If in Getting Familiar warmup mode, completely suppress spawning and clear any obstacles
+    if (modifiers.gettingFamiliar) {
+      if (this.asteroids.length > 0) {
+        this.resetEmpty();
+      }
+      return;
+    }
+
     // If in Safe Dock autopilot, suppress new spawns or slow down dramatically
     if (modifiers.safeDock) {
       for (let i = this.asteroids.length - 1; i >= 0; i--) {

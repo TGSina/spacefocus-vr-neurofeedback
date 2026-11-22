@@ -157,6 +157,9 @@ class NeurofeedbackSimulator {
       if (output) output.textContent = val.toFixed(2);
     }
     this.render();
+    if (typeof this.onPresetApplied === 'function') {
+      this.onPresetApplied(name);
+    }
   }
 
   // Attention -> Lateral Agility factor (0.35 to 1.35)
@@ -199,14 +202,16 @@ class NeurofeedbackSimulator {
   }
 
   // Cognitive Workload -> dynamic obstacle density & speed
+  // Closed-loop adaptive neurofeedback (Biocybernetic Loop):
+  // When Cognitive Load is HIGH (user over-taxed / high mental strain):
+  //   Relieve the user -> reduce speed (down to 0.75x), widen spawn interval (up to 1.80x, ~2.25s), sparse density (1 asteroid)
+  // When Cognitive Load is LOW (user under-loaded / surplus cognitive capacity):
+  //   Gradually increase challenge -> increase speed (up to 1.65x), tighten spawn interval (down to 0.40x, ~0.50s), cluster density (2 to 3 asteroids)
   getObstacleModifiers() {
     const load = this.values.cognitiveLoad;
-    // High-contrast scaling so judges and players clearly feel workload changes:
-    // Low load (0.0): 0.75x speed, 1.8x interval (~2.3s), 1 asteroid
-    // High load (1.0): 1.65x speed, 0.40x interval (~0.5s), 2-3 asteroids simultaneously in lanes
-    const speedScale = 0.75 + 0.90 * load;
-    const intervalScale = Math.max(0.38, 1.80 - 1.40 * load);
-    const density = load >= 0.80 ? 3 : load >= 0.50 ? 2 : 1;
+    const speedScale = 1.65 - 0.90 * load;
+    const intervalScale = Math.min(1.85, Math.max(0.40, 0.40 + 1.40 * load));
+    const density = load >= 0.70 ? 1 : load <= 0.30 ? 3 : 2;
 
     return {
       speedScale,
@@ -282,6 +287,9 @@ class NeurofeedbackSimulator {
       }
     }
     this.resetTracking();
+    if (typeof this.onResetApplied === 'function') {
+      this.onResetApplied();
+    }
   }
 
   render() {
@@ -300,9 +308,9 @@ class NeurofeedbackSimulator {
 
     if (this.difficultyEl) {
       const load = this.values.cognitiveLoad;
-      this.difficultyEl.textContent = load >= 0.70 ? 'HIGH DENSITY' :
-        load <= 0.30 ? 'LIGHT CRUISE' : 'MODERATE';
-      this.difficultyEl.classList.toggle('easing', load <= 0.30);
+      this.difficultyEl.textContent = load >= 0.70 ? 'SPARSE (RELIEF)' :
+        load <= 0.30 ? 'HIGH DENSITY (CHALLENGE)' : 'MODERATE';
+      this.difficultyEl.classList.toggle('easing', load >= 0.70);
     }
 
     if (this.fatigueStatusEl) {

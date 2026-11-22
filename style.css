@@ -520,6 +520,50 @@ body.impact #impact-flash { opacity: 1; }
   100% { transform: scale(1); filter: brightness(1); }
 }
 
+/* Getting Familiar Warmup Notification Banner */
+.familiar-banner {
+  position: fixed; top: 110px; left: 50%; transform: translateX(-50%);
+  z-index: 12; display: flex; align-items: center; gap: 16px;
+  background: linear-gradient(135deg, #07223df2, #0d3b66f2);
+  border: 1.5px solid #45c4ff; border-radius: 16px; padding: 14px 26px;
+  box-shadow: 0 12px 50px #000c, 0 0 35px #45c4ff55;
+  backdrop-filter: blur(12px); color: #eaf6ff; pointer-events: auto;
+  animation: familiarFade 350ms ease-out;
+}
+.familiar-banner[hidden] { display: none !important; }
+@keyframes familiarFade {
+  from { opacity: 0; transform: translate(-50%, -14px) scale(0.96); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+.familiar-pulse-ring {
+  width: 28px; height: 28px; border-radius: 50%;
+  border: 2px solid #58d8ff;
+  box-shadow: 0 0 16px #58d8ff;
+  animation: familiarRingPulse 1.4s infinite ease-in-out;
+  flex-shrink: 0;
+}
+@keyframes familiarRingPulse {
+  0% { transform: scale(0.85); opacity: 0.6; box-shadow: 0 0 8px #58d8ff; }
+  50% { transform: scale(1.15); opacity: 1; box-shadow: 0 0 22px #58d8ff; }
+  100% { transform: scale(0.85); opacity: 0.6; box-shadow: 0 0 8px #58d8ff; }
+}
+.familiar-content { display: flex; flex-direction: column; gap: 3px; }
+.familiar-title { font-size: 13.5px; font-weight: 900; letter-spacing: .14em; color: #7fe4ff; }
+.familiar-sub { font-size: 11px; color: #cbe9ff; letter-spacing: .05em; line-height: 1.4; }
+.familiar-sub strong { color: #ffffff; background: #0a437388; padding: 1px 5px; border-radius: 4px; border: 1px solid #45c4ff55; }
+.familiar-footer { display: flex; align-items: center; gap: 16px; margin-top: 5px; }
+.familiar-countdown { font-size: 11.5px; font-weight: 700; color: #ffd166; letter-spacing: .08em; }
+.familiar-countdown strong { font-size: 14px; color: #ffe399; text-shadow: 0 0 10px #ffd166; }
+.skip-familiar-badge {
+  background: linear-gradient(135deg, #114a78, #1a6b9e);
+  border: 1px solid #73dcff; border-radius: 8px;
+  color: #f0faff; font-size: 10px; font-weight: 800; letter-spacing: .08em;
+  padding: 4px 10px; cursor: pointer; transition: all 180ms ease;
+}
+.skip-familiar-badge:hover {
+  background: #258ac7; box-shadow: 0 0 12px #58d8ff99; transform: scale(1.05);
+}
+
 /* Safe Dock Autopilot Notification Banner */
 .safe-dock-banner {
   position: fixed; top: 120px; left: 50%; transform: translateX(-50%);
@@ -574,7 +618,7 @@ body.impact #impact-flash { opacity: 1; }
 
 /* Mid-Session Upgrade Toast Notification Banner */
 .upgrade-toast-banner {
-  position: fixed; top: 120px; left: 50%; transform: translateX(-50%);
+  position: fixed; top: 195px; left: 50%; transform: translateX(-50%);
   z-index: 11; text-align: center;
   background: linear-gradient(135deg, #0e2947f0, #0c4333f0);
   border: 1.5px solid #4df8be; border-radius: 16px; padding: 16px 32px;

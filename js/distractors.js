@@ -35,6 +35,7 @@ class DistractorSystem {
     this.distractorActive = false;
     this.activeWarningDuration = 0;
     this.shieldCalmSuppression = 0;
+    this.safeDockSuppressed = false;
   }
 
   reset() {
@@ -44,8 +45,21 @@ class DistractorSystem {
     this.distractorActive = false;
     this.activeWarningDuration = 0;
     this.shieldCalmSuppression = 0;
+    this.safeDockSuppressed = false;
     if (this.overlayEl) {
       this.overlayEl.style.opacity = '0';
+    }
+  }
+
+  suppressSafeDock(active) {
+    this.safeDockSuppressed = !!active;
+    if (active) {
+      this.clearAll();
+      this.sustainedFocusTimer = 0;
+      this.activeWarningDuration = 0;
+      if (this.overlayEl) {
+        this.overlayEl.style.opacity = '0';
+      }
     }
   }
 
@@ -317,6 +331,14 @@ class DistractorSystem {
   }
 
   update(dt, distractionLevel, attention, onShieldWaveTrigger) {
+    // Mode overlap protection: completely suppress distractors during Safe Dock
+    if (this.safeDockSuppressed) {
+      if (this.overlayEl) this.overlayEl.style.opacity = '0';
+      this.sustainedFocusTimer = 0;
+      if (this.distractors.length > 0) this.clearAll();
+      return;
+    }
+
     if (this.shieldCalmSuppression > 0) {
       this.shieldCalmSuppression -= dt;
     }

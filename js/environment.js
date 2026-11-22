@@ -347,7 +347,9 @@ class SpaceEnvironment {
         array[i] += system.speed * dt;
         if (array[i] > 12) array[i] = -200;
       }
-      system.geometry.attributes.position.needsUpdate = true;
+      if (system.geometry && system.geometry.attributes && system.geometry.attributes.position) {
+        system.geometry.attributes.position.needsUpdate = true;
+      }
     }
   }
 

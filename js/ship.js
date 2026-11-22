@@ -126,7 +126,7 @@ class ShipController {
       return;
     }
 
-    if (event.ctrlKey || event.altKey || event.metaKey) return;
+    if (event.ctrlKey || event.altKey || event.metaKey || this.inAutopilot) return;
     const target = event.target;
     const isEditable = target && target.closest &&
       target.closest('textarea, select, [contenteditable="true"], input:not([type="range"])');
@@ -142,7 +142,9 @@ class ShipController {
   setAutopilot(enabled) {
     this.inAutopilot = enabled;
     if (enabled) {
-      this.keys.clear();
+      if (this.keys && typeof this.keys.clear === 'function') {
+        this.keys.clear();
+      }
       this.vx = 0;
       this.vy = 0;
     }

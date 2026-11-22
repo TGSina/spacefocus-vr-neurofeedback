@@ -83,9 +83,26 @@ AFRAME.registerComponent('space-game', {
     this.shieldWaveAnimTime = 0;
     this.shieldWaveActive = false;
 
-    // Cumulative Progression
+    // Cumulative Progression & Gift Milestone Spacing (Every 4 level upgrades)
     this.level = 1;
     this.progress = 0;
+    this.levelsPerGift = 4;
+    this.levelUpgradesCount = 0;
+
+    // Getting Familiar Warmup Phase (5 to 10 seconds calibration at start of session)
+    this.familiarDuration = 8.0;
+    this.familiarTimeRemaining = 0;
+    this.familiarActive = false;
+    this.familiarBanner = document.getElementById('familiar-banner');
+    this.familiarCountdownSec = document.getElementById('familiar-countdown-sec');
+    this.skipFamiliarBtn = document.getElementById('skip-familiar-btn');
+
+    if (this.skipFamiliarBtn) {
+      this.skipFamiliarBtn.addEventListener('click', (e) => {
+        if (e && e.stopPropagation) e.stopPropagation();
+        this.skipGettingFamiliar();
+      });
+    }
 
     // Judge Shortcuts State & Controls (Default: OFF)
     this.judgeShortcutsEnabled = false;
@@ -94,6 +111,10 @@ AFRAME.registerComponent('space-game', {
     this.judgeShortcutsActive = document.getElementById('judge-shortcuts-active');
     this.shortcutsStateTag = document.getElementById('shortcuts-state-tag');
     this.helpJudgeKeys = document.getElementById('help-judge-keys');
+
+    // Neuro Preset & Reset handlers for clean mode switching
+    this.neuro.onPresetApplied = (presetName) => this.handlePresetApplied(presetName);
+    this.neuro.onResetApplied = () => this.handleResetApplied();
 
     // Initialize Selection Listeners
     this.setupSelectionListeners();
@@ -130,6 +151,10 @@ AFRAME.registerComponent('space-game', {
       } else if (code === 'KeyP') {
         if (event.preventDefault) event.preventDefault();
         this.togglePause();
+      } else if (code === 'Space' && this.state === 'playing' && this.familiarActive) {
+        if (event.preventDefault) event.preventDefault();
+        this.skipGettingFamiliar();
+        return;
       } else if (code === 'Enter' && this.state !== 'playing' &&
                  !(event.target && event.target.matches && event.target.matches('button, input'))) {
         if (event.preventDefault) event.preventDefault();
@@ -420,7 +445,7 @@ AFRAME.registerComponent('space-game', {
 
     const labels = {
       ready: 'STANDBY',
-      playing: this.safeDockActive ? 'AUTOPILOT (SAFE DOCK)' : 'IN FLIGHT',
+      playing: this.safeDockActive ? 'AUTOPILOT (SAFE DOCK)' : (this.familiarActive ? 'GETTING FAMILIAR' : 'IN FLIGHT'),
       paused: 'PAUSED',
       gameover: 'FLIGHT COMPLETED'
     };
@@ -440,6 +465,9 @@ AFRAME.registerComponent('space-game', {
     this.lastImpact = -100;
     this.level = 1;
     this.progress = 0;
+    this.levelUpgradesCount = 0;
+    this.familiarActive = false;
+    this.familiarTimeRemaining = 0;
     this.safeDockActive = false;
     this.safeDockTimeRemaining = 0;
     this.shieldWaveActive = false;
@@ -449,6 +477,7 @@ AFRAME.registerComponent('space-game', {
     this.ship.resetUpgrades();
     this.updatePetVisibility();
 
+    if (this.familiarBanner) this.familiarBanner.hidden = true;
     if (this.safeDockShield3D) this.safeDockShield3D.setAttribute('visible', false);
     if (this.shieldWave3D) this.shieldWave3D.setAttribute('visible', false);
     if (this.safeDockBanner) this.safeDockBanner.hidden = true;
@@ -480,6 +509,58 @@ AFRAME.registerComponent('space-game', {
     this.setState('playing');
     this.screen.hidden = true;
     this.button.blur();
+    this.startGettingFamiliar();
+  },
+
+  // Getting Familiar Warmup Mechanic (5 to 10 seconds at session start)
+  startGettingFamiliar: function () {
+    this.familiarActive = true;
+    this.familiarTimeRemaining = this.familiarDuration;
+
+    // Clear any existing obstacles and distractors so the corridor is completely free
+    this.asteroids.resetEmpty();
+    if (this.distractors) {
+      this.distractors.clearAll();
+      if (this.distractors.overlayEl) this.distractors.overlayEl.style.opacity = '0';
+    }
+
+    if (this.familiarBanner) {
+      this.familiarBanner.hidden = false;
+    }
+    if (this.familiarCountdownSec) {
+      this.familiarCountdownSec.textContent = `${Math.ceil(this.familiarTimeRemaining)}s`;
+    }
+
+    this.sound.playAvoid(1.0);
+    this.setState('playing');
+    this.updateHud();
+  },
+
+  skipGettingFamiliar: function () {
+    if (this.familiarActive) {
+      this.endGettingFamiliar(true);
+    }
+  },
+
+  endGettingFamiliar: function (skipped = false) {
+    if (!this.familiarActive) return;
+    this.familiarActive = false;
+    this.familiarTimeRemaining = 0;
+
+    if (this.familiarBanner) {
+      this.familiarBanner.hidden = true;
+    }
+
+    // Spawn first wave of obstacles smoothly in distance
+    this.asteroids.spawnClock = 1.0;
+    this.asteroids.spawn(-65, (Math.random() - 0.5) * 8.0, (Math.random() - 0.5) * 4.0);
+
+    // Audio cue and visual notification
+    this.sound.playLevelUp();
+    this.showUpgradeToast('CORRIDOR ENGAGED', 'Getting familiar complete! Asteroid obstacles now incoming.');
+
+    this.setState('playing');
+    this.updateHud();
   },
 
   startOrResume: function () {
@@ -504,12 +585,67 @@ AFRAME.registerComponent('space-game', {
     }
   },
 
+  handlePresetApplied: function (presetName) {
+    if (presetName === 'high_fatigue') {
+      if (this.state === 'playing' && !this.safeDockActive) {
+        this.triggerSafeDock('Judge Fatigue Preset');
+      }
+    } else {
+      // Switching to any other preset cleanly terminates Safe Dock so modes never overlap
+      if (this.safeDockActive) {
+        this.endSafeDock();
+      }
+      if (presetName !== 'distractor_storm' && this.distractors) {
+        this.distractors.clearAll();
+      }
+    }
+  },
+
+  handleResetApplied: function () {
+    if (this.safeDockActive) {
+      this.endSafeDock();
+    }
+    if (this.shieldWaveActive) {
+      this.shieldWaveActive = false;
+      if (this.shieldWave3D) this.shieldWave3D.setAttribute('visible', false);
+      if (this.shieldWaveBanner) this.shieldWaveBanner.hidden = true;
+      clearTimeout(this.shieldBannerTimeout);
+    }
+    if (this.distractors) {
+      this.distractors.clearAll();
+      if (this.distractors.overlayEl) this.distractors.overlayEl.style.opacity = '0';
+    }
+  },
+
   // Workload & Fatigue Recovery Mechanic: Autopilot / Safe Dock
   triggerSafeDock: function (reason = 'Consecutive collisions detected') {
     if (this.safeDockActive || this.state !== 'playing') return;
 
     this.safeDockActive = true;
     this.safeDockTimeRemaining = 12.0; // 12 seconds recovery period
+
+    // Mode Overlap Protection: Immediately abort any active Shield Wave or Upgrade banner
+    if (this.familiarActive) {
+      this.familiarActive = false;
+      this.familiarTimeRemaining = 0;
+      if (this.familiarBanner) this.familiarBanner.hidden = true;
+    }
+    if (this.shieldWaveActive) {
+      this.shieldWaveActive = false;
+      if (this.shieldWave3D) this.shieldWave3D.setAttribute('visible', false);
+      if (this.shieldWaveBanner) this.shieldWaveBanner.hidden = true;
+      clearTimeout(this.shieldBannerTimeout);
+    }
+    if (this.upgradeToastBanner) {
+      this.upgradeToastBanner.hidden = true;
+      clearTimeout(this.upgradeBannerTimeout);
+    }
+
+    // Suppress distractors and impulse control accumulation during Safe Dock
+    if (this.distractors) {
+      this.distractors.suppressSafeDock(true);
+    }
+
     this.setState('playing');
     this.ship.setAutopilot(true);
     this.neuro.setSafeDock(true);
@@ -544,12 +680,20 @@ AFRAME.registerComponent('space-game', {
       this.safeDockShield3D.setAttribute('visible', false);
     }
 
+    // Unsuppress distractors
+    if (this.distractors) {
+      this.distractors.suppressSafeDock(false);
+    }
+
     this.setState('playing');
     this.updateHud();
   },
 
   // Impulse Control Reward Mechanic: Shield Wave
   triggerShieldWave: function () {
+    // Mode overlap protection: cannot trigger during Safe Dock or if already animating
+    if (this.safeDockActive || this.state !== 'playing' || this.shieldWaveActive) return;
+
     this.shieldWaveActive = true;
     this.shieldWaveAnimTime = 0;
 
@@ -583,6 +727,7 @@ AFRAME.registerComponent('space-game', {
   },
 
   addProgress: function (amount) {
+    if (this.state !== 'playing' || this.safeDockActive) return;
     this.progress += amount;
     if (this.progress >= 100) {
       this.levelUp();
@@ -671,7 +816,7 @@ AFRAME.registerComponent('space-game', {
   },
 
   showUpgradeToast: function (titleText, descText) {
-    if (!this.upgradeToastBanner) return;
+    if (!this.upgradeToastBanner || this.safeDockActive) return;
     if (this.upgradeToastName) this.upgradeToastName.textContent = titleText;
     if (this.upgradeToastDesc) this.upgradeToastDesc.textContent = descText;
 
@@ -683,12 +828,16 @@ AFRAME.registerComponent('space-game', {
   },
 
   levelUp: function () {
+    if (this.state !== 'playing' || this.safeDockActive) return;
     this.level++;
+    this.levelUpgradesCount++;
     this.progress = Math.max(0, this.progress - 100);
     this.sound.playLevelUp();
 
-    // Reward player with a mid-session gift on reaching a new level
-    this.awardMidSessionGift();
+    // Reward player with a mid-session gift every 4 level upgrades
+    if (this.levelUpgradesCount % this.levelsPerGift === 0) {
+      this.awardMidSessionGift();
+    }
   },
 
   onHit: function () {
@@ -721,7 +870,7 @@ AFRAME.registerComponent('space-game', {
   },
 
   onAvoided: function () {
-    if (this.state !== 'playing') return;
+    if (this.state !== 'playing' || this.safeDockActive) return;
     this.passed++;
     
     // Neuro points
@@ -738,7 +887,10 @@ AFRAME.registerComponent('space-game', {
   updateHud: function () {
     if (this.passedEl) this.passedEl.textContent = this.passed.toLocaleString('en-US');
     if (this.hitsEl) {
-      this.hitsEl.textContent = this.safeDockActive ? 'SAFE DOCK' : `${this.hits} / 3`;
+      this.hitsEl.textContent = this.safeDockActive ? 'SAFE DOCK' : (this.familiarActive ? 'CALIBRATING' : `${this.hits} / 3`);
+    }
+    if (this.statusEl && this.state === 'playing') {
+      this.statusEl.textContent = this.safeDockActive ? 'AUTOPILOT (SAFE DOCK)' : (this.familiarActive ? 'GETTING FAMILIAR' : 'IN FLIGHT');
     }
     if (this.pointsEl) this.pointsEl.textContent = this.points.toLocaleString('en-US');
     
@@ -777,9 +929,9 @@ AFRAME.registerComponent('space-game', {
     const dt = Math.min(deltaMs / 1000, 0.05);
     this.elapsed += dt;
 
-    // Continuous progress trickling during flight (boosted by Relaxation 2x)
+    // Continuous progress trickling during flight (boosted by Relaxation 2x, inactive in warmup)
     const multiplier = this.neuro.getRewardMultiplier();
-    if (!this.safeDockActive) {
+    if (!this.safeDockActive && !this.familiarActive) {
       this.addProgress(dt * 0.75 * multiplier);
     }
 
@@ -817,6 +969,17 @@ AFRAME.registerComponent('space-game', {
     if (this.engineRight) this.engineRight.setAttribute('material', 'color', flameColor);
     if (this.engineCenter) this.engineCenter.setAttribute('material', 'color', flameColor);
 
+    // 3.5. Getting Familiar Warmup Timer & Countdown
+    if (this.familiarActive) {
+      this.familiarTimeRemaining -= dt;
+      if (this.familiarCountdownSec) {
+        this.familiarCountdownSec.textContent = `${Math.ceil(Math.max(0, this.familiarTimeRemaining))}s`;
+      }
+      if (this.familiarTimeRemaining <= 0) {
+        this.endGettingFamiliar();
+      }
+    }
+
     // 4. Safe Dock Timer & Recovery Mechanics
     if (this.safeDockActive) {
       this.safeDockTimeRemaining -= dt;
@@ -832,13 +995,15 @@ AFRAME.registerComponent('space-game', {
       }
     }
 
-    // 5. Environmental Distractors & Impulse Control
-    this.distractors.update(
-      dt,
-      this.neuro.getDistractionLevel(),
-      attention,
-      () => this.triggerShieldWave()
-    );
+    // 5. Environmental Distractors & Impulse Control (suppressed during Safe Dock & Getting Familiar)
+    if (!this.safeDockActive && !this.familiarActive) {
+      this.distractors.update(
+        dt,
+        this.neuro.getDistractionLevel(),
+        attention,
+        () => this.triggerShieldWave()
+      );
+    }
 
     // 6. Shield Wave Animation in 3D
     if (this.shieldWaveActive && this.shieldWave3D) {
@@ -855,14 +1020,19 @@ AFRAME.registerComponent('space-game', {
       }
     }
 
-    // 7. Asteroid Field with Workload-Mapped Modifiers & Anti-Camping Protection
-    this.asteroids.update(
-      dt,
-      this.ship.ship.position,
-      () => this.onHit(),
-      () => this.onAvoided(),
-      this.neuro.getObstacleModifiers()
-    );
+    // 7. Asteroid Field with Workload-Mapped Modifiers & Anti-Camping Protection (inactive during Getting Familiar)
+    const obstacleMods = this.neuro.getObstacleModifiers();
+    obstacleMods.safeDock = this.safeDockActive;
+    obstacleMods.gettingFamiliar = this.familiarActive;
+    if (!this.familiarActive) {
+      this.asteroids.update(
+        dt,
+        this.ship.ship.position,
+        () => this.onHit(),
+        () => this.onAvoided(),
+        obstacleMods
+      );
+    }
 
     // 8. Dynamic Environment & Cockpit Companion Idle Animations
     this.environment.update(dt);
