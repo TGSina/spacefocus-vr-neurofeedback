@@ -1,0 +1,671 @@
+/* Stage 3+: Space Focus Orchestrator
+ * Thin scene and game-state coordinator connecting three decoupled subsystems:
+ * 1. Neurofeedback Subsystem (`js/neuro/*`): EEG/Signal acquisition, parameter effects, & Judge UI
+ * 2. 3D/VR World Subsystem (`js/vr/*`): Ship physics, 3D asteroids, distractors, environments, & audio
+ * 3. Presentation UI Subsystem (`js/game/ui-hud.js`): 2D overlays, HUD stats, banners, & menus
+ *
+ * Preserves all closed-loop neurofeedback rules while allowing independent parallel
+ * development of Live EEG Acquisition and 3D-to-True-VR conversion in separate branches. */
+AFRAME.registerComponent('space-game', {
+  init: function () {
+    // 1. Audio & 3D/VR Subsystems
+    this.sound = new window.SoundEffects();
+    this.ship = new window.ShipController(
+      document.getElementById('ship'),
+      document.getElementById('camera-rig')
+    );
+    this.cockpitFx = new window.CockpitEffects3D();
+    this.asteroids = new window.AsteroidField(document.getElementById('asteroid-field'));
+    this.environment = new window.SpaceEnvironment(document.getElementById('starfield'));
+    this.distractors = new window.DistractorSystem(
+      document.getElementById('distractor-field'),
+      this.sound
+    );
+
+    // 2. EEG / Neurofeedback Subsystem (Signal Acquisition + Mapping Effects + Judge Panel)
+    this.neuro = new window.NeurofeedbackSimulator();
+    this.judgeShortcutsEnabled = this.neuro.isShortcutsEnabled();
+    this.toggleJudgeShortcuts = this.neuro.panel.toggleJudgeShortcuts;
+
+    this.neuro.onShortcutsToggled = (enabled) => {
+      this.judgeShortcutsEnabled = !!enabled;
+    };
+    this.neuro.onPresetApplied = (presetName) => this.handlePresetApplied(presetName);
+    this.neuro.onResetApplied = () => this.handleResetApplied();
+
+    // 3. Pre-Flight & Gameplay Configuration
+    this.selectedShip = '1';
+    this.selectedSpace = 'deep-cosmos';
+    this.selectedPet = 'cat';
+    this.shipUpgrades = { wings: false, engine: false, shield: false, pet: false };
+
+    // 4. 2D HUD & UI Overlay Controller
+    this.ui = new window.GameHudUI({
+      onStart: () => {
+        this.sound.init();
+        this.sound.resume();
+        this.startOrResume();
+      },
+      onToggleAudio: () => {
+        this.sound.init();
+        return this.sound.toggleMute();
+      },
+      onSkipFamiliar: () => this.skipGettingFamiliar(),
+      onSelectShip: (shipId) => {
+        this.selectedShip = shipId;
+        this.ship.setVariant(this.selectedShip);
+      },
+      onSelectSpace: (spaceId) => {
+        this.selectedSpace = spaceId;
+        this.environment.setTheme(this.selectedSpace);
+      },
+      onSelectPet: (petId) => {
+        this.selectedPet = petId;
+        this.updatePetVisibility();
+      }
+    });
+
+    // Core Gameplay State
+    this.state = 'ready';
+    this.safeDockActive = false;
+    this.safeDockTimeRemaining = 0;
+    this.shieldWaveAnimTime = 0;
+    this.shieldWaveActive = false;
+
+    // Cumulative Progression & Gift Milestone Spacing (Every 4 level upgrades)
+    this.level = 1;
+    this.progress = 0;
+    this.levelsPerGift = 4;
+    this.levelUpgradesCount = 0;
+
+    // Fair Play: 0.4s Hit Freeze & Anti-Idling Stationary Tracking
+    this.hitFreezeDuration = 0.4;
+    this.stationaryDuration = 0;
+    this.isStationary = false;
+    this.lastShipX = 0;
+    this.lastShipY = 0;
+
+    // Getting Familiar Warmup Phase (5 to 10 seconds calibration at session start)
+    this.familiarDuration = 8.0;
+    this.familiarTimeRemaining = 0;
+    this.familiarActive = false;
+
+    // Global Keyboard Router (Flight Lifecycle Keys + Delegated Judge Shortcuts)
+    this.onKeys = (event) => {
+      if (event.ctrlKey || event.altKey || event.metaKey || event.repeat) return;
+      const code = event.code || this.fallbackCode(event.key);
+      const labels = {
+        KeyW: 'W', KeyA: 'A', KeyS: 'S', KeyD: 'D',
+        ArrowUp: 'UP', ArrowDown: 'DOWN', ArrowLeft: 'LEFT', ArrowRight: 'RIGHT',
+        KeyP: 'P', KeyR: 'R'
+      };
+      if (labels[code]) this.ui.setLastKey(labels[code]);
+
+      if (code === 'KeyR') {
+        if (event.preventDefault) event.preventDefault();
+        this.startFresh();
+      } else if (code === 'KeyP') {
+        if (event.preventDefault) event.preventDefault();
+        this.togglePause();
+      } else if (code === 'Space' && this.state === 'playing' && this.familiarActive) {
+        if (event.preventDefault) event.preventDefault();
+        this.skipGettingFamiliar();
+        return;
+      } else if (code === 'Enter' && this.state !== 'playing' &&
+                 !(event.target && event.target.matches && event.target.matches('button, input'))) {
+        if (event.preventDefault) event.preventDefault();
+        this.startOrResume();
+      } else if (this.judgeShortcutsEnabled || this.neuro.isShortcutsEnabled()) {
+        const feedback = this.neuro.handleKeyboardEvent(event, code);
+        if (feedback) {
+          this.ui.setLastKey(feedback);
+        }
+      }
+    };
+
+    window.addEventListener('keydown', this.onKeys, true);
+
+    // Apply initial selection to 3D preview & initialize session
+    this.ship.setVariant(this.selectedShip);
+    this.environment.setTheme(this.selectedSpace);
+    this.updatePetVisibility();
+    this.reset();
+  },
+
+  fallbackCode: function (key) {
+    const mapping = {
+      r: 'KeyR', p: 'KeyP', w: 'KeyW', a: 'KeyA',
+      s: 'KeyS', d: 'KeyD', enter: 'Enter',
+      z: 'KeyZ', x: 'KeyX', c: 'KeyC', v: 'KeyV', b: 'KeyB',
+      '1': 'Digit1', '!': 'Digit1',
+      '2': 'Digit2', '@': 'Digit2',
+      '3': 'Digit3', '#': 'Digit3',
+      '4': 'Digit4', '$': 'Digit4',
+      '5': 'Digit5', '%': 'Digit5',
+      '+': 'Equal', '=': 'Equal',
+      '-': 'Minus', '_': 'Minus',
+      '[': 'BracketLeft', '{': 'BracketLeft',
+      ']': 'BracketRight', '}': 'BracketRight',
+      '`': 'Backquote', '~': 'Backquote'
+    };
+    return mapping[(key || '').toLowerCase()] || mapping[key] || key || '';
+  },
+
+  updatePetVisibility: function () {
+    this.cockpitFx.updatePetVisuals(this.selectedPet, !!this.shipUpgrades.pet);
+    this.ui.updatePetBadge(this.selectedPet, !!this.shipUpgrades.pet);
+  },
+
+  setState: function (state) {
+    this.state = state;
+    this.ui.setStatePresentation(state, {
+      safeDockActive: this.safeDockActive,
+      familiarActive: this.familiarActive
+    });
+    if (state !== 'playing') this.ship.keys.clear();
+  },
+
+  reset: function () {
+    this.passed = 0;
+    this.hits = 0;
+    this.points = 0;
+    this.elapsed = 0;
+    this.lastImpact = -100;
+    this.level = 1;
+    this.progress = 0;
+    this.levelUpgradesCount = 0;
+    this.familiarActive = false;
+    this.familiarTimeRemaining = 0;
+    this.safeDockActive = false;
+    this.safeDockTimeRemaining = 0;
+    this.shieldWaveActive = false;
+    this.stationaryDuration = 0;
+    this.isStationary = false;
+    this.lastShipX = 0;
+    this.lastShipY = 0;
+
+    // Reset upgrades
+    this.shipUpgrades = { wings: false, engine: false, shield: false, pet: false };
+    this.ship.resetUpgrades();
+    this.updatePetVisibility();
+
+    this.cockpitFx.setSafeDockShieldVisible(false);
+    this.cockpitFx.setShieldWaveVisible(false);
+    this.ui.resetAllBanners();
+
+    this.setState('ready');
+    this.ship.reset();
+    this.ship.setVariant(this.selectedShip);
+    this.environment.setTheme(this.selectedSpace);
+    this.asteroids.reset();
+    this.distractors.reset();
+    this.neuro.resetTracking();
+    this.updateHud();
+
+    this.ui.showOverlay({
+      title: 'Mission Setup & Calibration',
+      description: 'Configure your spaceship model, cosmic atmosphere, and cockpit companion before launch. Real-time cognitive parameters alter agility and rewards dynamically.',
+      buttonText: 'BEGIN FLIGHT'
+    });
+  },
+
+  startFresh: function () {
+    this.reset();
+    this.setState('playing');
+    this.ui.hideOverlay();
+    this.startGettingFamiliar();
+  },
+
+  startGettingFamiliar: function () {
+    this.familiarActive = true;
+    this.familiarTimeRemaining = this.familiarDuration;
+
+    this.asteroids.resetEmpty();
+    if (this.distractors) {
+      this.distractors.clearAll();
+      if (this.distractors.overlayEl) this.distractors.overlayEl.style.opacity = '0';
+    }
+
+    this.ui.showFamiliarBanner(this.familiarTimeRemaining);
+    this.sound.playAvoid(1.0);
+    this.setState('playing');
+    this.updateHud();
+  },
+
+  skipGettingFamiliar: function () {
+    if (this.familiarActive) {
+      this.endGettingFamiliar(true);
+    }
+  },
+
+  endGettingFamiliar: function () {
+    if (!this.familiarActive) return;
+    this.familiarActive = false;
+    this.familiarTimeRemaining = 0;
+    this.ui.hideFamiliarBanner();
+
+    // Dispatch first wave of obstacles from deep distance
+    this.asteroids.spawnClock = 1.0;
+    this.asteroids.spawn(-65, (Math.random() - 0.5) * 8.0, (Math.random() - 0.5) * 4.0);
+
+    this.sound.playLevelUp();
+    this.showUpgradeToast('CORRIDOR ENGAGED', 'Getting familiar complete! Asteroid obstacles now incoming.');
+
+    this.setState('playing');
+    this.updateHud();
+  },
+
+  startOrResume: function () {
+    if (this.state === 'paused') {
+      this.setState('playing');
+      this.ui.hideOverlay();
+    } else {
+      this.startFresh();
+    }
+  },
+
+  togglePause: function () {
+    if (this.state === 'playing') {
+      this.setState('paused');
+      this.ui.showOverlay({
+        title: 'Flight Paused',
+        description: 'Neurofeedback signals holding state. Press P or click Resume to continue.',
+        buttonText: 'RESUME FLIGHT'
+      });
+    } else if (this.state === 'paused') {
+      this.startOrResume();
+    }
+  },
+
+  handlePresetApplied: function (presetName) {
+    if (presetName === 'high_fatigue') {
+      if (this.state === 'playing' && !this.safeDockActive) {
+        this.triggerSafeDock('Judge Fatigue Preset');
+      }
+    } else {
+      if (this.safeDockActive) {
+        this.endSafeDock();
+      }
+      if (presetName !== 'distractor_storm' && this.distractors) {
+        this.distractors.clearAll();
+      }
+    }
+  },
+
+  handleResetApplied: function () {
+    if (this.safeDockActive) {
+      this.endSafeDock();
+    }
+    if (this.shieldWaveActive) {
+      this.shieldWaveActive = false;
+      this.cockpitFx.setShieldWaveVisible(false);
+      this.ui.hideShieldWaveBanner();
+    }
+    if (this.distractors) {
+      this.distractors.clearAll();
+      if (this.distractors.overlayEl) this.distractors.overlayEl.style.opacity = '0';
+    }
+  },
+
+  // Restorative Recovery Mechanic: Autopilot / Safe Dock
+  triggerSafeDock: function () {
+    if (this.safeDockActive || this.state !== 'playing') return;
+
+    this.safeDockActive = true;
+    this.safeDockTimeRemaining = 12.0;
+
+    // Mode Overlap Protection
+    if (this.familiarActive) {
+      this.familiarActive = false;
+      this.familiarTimeRemaining = 0;
+      this.ui.hideFamiliarBanner();
+    }
+    if (this.shieldWaveActive) {
+      this.shieldWaveActive = false;
+      this.cockpitFx.setShieldWaveVisible(false);
+      this.ui.hideShieldWaveBanner();
+    }
+    this.ui.hideUpgradeToast();
+
+    if (this.distractors) {
+      this.distractors.suppressSafeDock(true);
+    }
+
+    this.setState('playing');
+    this.ship.setAutopilot(true);
+    this.neuro.setSafeDock(true);
+
+    // Non-punitive restorative care: repair 1 hit point
+    if (this.hits > 0) {
+      this.hits--;
+    }
+
+    this.ui.showSafeDockBanner();
+    this.cockpitFx.setSafeDockShieldVisible(true);
+    this.sound.playSafeDock();
+    this.updateHud();
+  },
+
+  endSafeDock: function () {
+    this.safeDockActive = false;
+    this.safeDockTimeRemaining = 0;
+    this.ship.setAutopilot(false);
+    this.neuro.recoverFromSafeDock();
+
+    this.ui.hideSafeDockBanner();
+    this.cockpitFx.setSafeDockShieldVisible(false);
+
+    if (this.distractors) {
+      this.distractors.suppressSafeDock(false);
+    }
+
+    this.setState('playing');
+    this.updateHud();
+  },
+
+  // Impulse Control Reward Mechanic: Shield Wave
+  triggerShieldWave: function () {
+    if (this.safeDockActive || this.state !== 'playing' || this.shieldWaveActive) return;
+
+    this.shieldWaveActive = true;
+    this.shieldWaveAnimTime = 0;
+
+    this.asteroids.clearAllInFront();
+
+    if (this.distractors && this.distractors.triggerShieldWaveClear) {
+      this.distractors.triggerShieldWaveClear();
+    }
+    this.neuro.onShieldWaveDischarged();
+
+    this.addProgress(this.neuro.getShieldWaveProgressBoost());
+    this.sound.playShieldWave();
+    this.ui.showShieldWaveBanner();
+    this.cockpitFx.setShieldWaveVisible(true);
+  },
+
+  isHitFrozen: function () {
+    return (this.elapsed - this.lastImpact) < this.hitFreezeDuration;
+  },
+
+  addProgress: function (amount) {
+    if (this.state !== 'playing' || this.safeDockActive || this.isHitFrozen()) return;
+    this.progress += amount;
+    if (this.progress >= 100) {
+      this.levelUp();
+    }
+    this.updateHud();
+  },
+
+  // Mid-Session Gift Selection (awarded every 4 level upgrades)
+  awardMidSessionGift: function () {
+    const unearned = [];
+    if (!this.shipUpgrades.wings) unearned.push('wings');
+    if (!this.shipUpgrades.engine) unearned.push('engine');
+    if (!this.shipUpgrades.shield) unearned.push('shield');
+    if (!this.shipUpgrades.pet) unearned.push('pet');
+
+    if (unearned.length === 0) {
+      this.points += 250;
+      this.showUpgradeToast('MAX UPGRADES ACTIVE', '+250 Bonus Neuro Points Surge Awarded!');
+      return;
+    }
+
+    const chosen = unearned[Math.floor(Math.random() * unearned.length)];
+    this.shipUpgrades[chosen] = true;
+
+    const variantNames = {
+      '1': {
+        wings: 'HIGH-AGILITY DELTA AEROFOILS',
+        engine: 'OVERDRIVE AFTERBURNER NOZZLES',
+        shield: 'NANO-COMPOSITE DEFLECTOR BOW'
+      },
+      '2': {
+        wings: 'HEAVY KINETIC WING STABILIZERS',
+        engine: 'FUSION CORE THRUSTER MANIFOLD',
+        shield: 'REACTIVE HEX-ARMOR BULKHEAD'
+      },
+      '3': {
+        wings: 'RADIANT PINK QUANTUM WING RAILS',
+        engine: 'HOT-PINK ION OVERDRIVE AFTERBURNERS',
+        shield: 'CRYSTALLINE PINK REFRACTION CREST'
+      }
+    };
+
+    const currentShipNames = variantNames[this.selectedShip] || variantNames['1'];
+
+    if (chosen === 'wings') {
+      this.ship.applyUpgrade('wings');
+      this.showUpgradeToast(
+        currentShipNames.wings,
+        'Aerofoil upgrades installed! Lateral agility & steering responsiveness boosted.'
+      );
+    } else if (chosen === 'engine') {
+      this.ship.applyUpgrade('engine');
+      this.showUpgradeToast(
+        currentShipNames.engine,
+        'Overdrive engine booster installed! Flight acceleration & plasma output enhanced.'
+      );
+    } else if (chosen === 'shield') {
+      this.ship.applyUpgrade('shield');
+      this.showUpgradeToast(
+        currentShipNames.shield,
+        'Reinforced core hull armor installed! Deflective barrier resistance active.'
+      );
+    } else if (chosen === 'pet') {
+      if (this.selectedPet === 'none') {
+        this.selectedPet = 'cat';
+        this.updatePetVisibility();
+        this.showUpgradeToast(
+          'ASTRO-CAT COMPANION AWAKENED',
+          'Holographic AI assistant deployed into cockpit to support focus!'
+        );
+      } else {
+        this.updatePetVisibility();
+        this.showUpgradeToast(
+          'SUPERCHARGED COMPANION AURA',
+          'Cockpit companion synchronized! Energy aura active in harmony with pilot flow.'
+        );
+      }
+    }
+
+    this.sound.playUpgrade();
+    this.updateHud();
+  },
+
+  showUpgradeToast: function (titleText, descText) {
+    this.ui.showUpgradeToast(titleText, descText, this.safeDockActive);
+  },
+
+  levelUp: function () {
+    if (this.state !== 'playing' || this.safeDockActive) return;
+    this.level++;
+    this.levelUpgradesCount++;
+    this.progress = Math.max(0, this.progress - 100);
+    this.sound.playLevelUp();
+
+    if (this.levelUpgradesCount % this.levelsPerGift === 0) {
+      this.awardMidSessionGift();
+    }
+  },
+
+  onHit: function () {
+    if (this.state !== 'playing' || this.safeDockActive) return;
+    if (this.elapsed - this.lastImpact < 0.65) return;
+
+    this.lastImpact = this.elapsed;
+    this.hits++;
+    this.sound.playImpact();
+    this.ui.triggerImpactFlash();
+
+    // Check if fatigue or consecutive hits trigger Safe Dock
+    const shouldSafeDock = this.neuro.registerCollision(this.elapsed);
+    if (shouldSafeDock && this.hits < 3) {
+      this.triggerSafeDock('Fatigue overload / consecutive impacts');
+      return;
+    }
+
+    if (this.hits >= 3) {
+      this.setState('gameover');
+      this.ui.showOverlay({
+        title: 'Mission Complete',
+        description: `Completed flight with ${this.passed} asteroids avoided, reaching Level ${this.level} and earning ${this.points.toLocaleString()} neuro points. Select a configuration or press R to launch again.`,
+        buttonText: 'LAUNCH NEW MISSION'
+      });
+    }
+    this.updateHud();
+  },
+
+  onAvoided: function () {
+    if (this.state !== 'playing' || this.safeDockActive || this.isHitFrozen() || this.isStationary) return;
+    this.passed++;
+
+    const reward = this.neuro.evaluateAvoidanceReward();
+    this.points += reward.points;
+    this.addProgress(reward.progressAmount);
+    this.sound.playAvoid(reward.multiplier);
+  },
+
+  updateHud: function () {
+    this.ui.syncHudState({
+      state: this.state,
+      passed: this.passed,
+      hits: this.hits,
+      elapsed: this.elapsed,
+      points: this.points,
+      level: this.level,
+      progress: this.progress,
+      is2xMultiplier: this.neuro.getRewardMultiplier() >= 2.0,
+      safeDockActive: this.safeDockActive,
+      familiarActive: this.familiarActive,
+      shipUpgrades: this.shipUpgrades,
+      selectedPet: this.selectedPet
+    });
+  },
+
+  tick: function (time, deltaMs) {
+    if (this.state !== 'playing' || !deltaMs) return;
+    const dt = Math.min(deltaMs / 1000, 0.05);
+    this.elapsed += dt;
+
+    // 1. Acquire Signals & Compute All Neurofeedback Directives
+    const directives = this.neuro.step(dt, {
+      safeDockActive: this.safeDockActive,
+      gettingFamiliar: this.familiarActive
+    });
+
+    // Continuous progress trickling (inactive in warmup, safe dock, 0.4s hit freeze, or stationary idle)
+    if (!this.safeDockActive && !this.familiarActive && !this.isHitFrozen() && !this.isStationary) {
+      this.addProgress(dt * directives.progression.continuousProgressRate);
+    }
+
+    // Check if fatigue crossed critical threshold
+    if (directives.triggerSafeDock && !this.safeDockActive) {
+      this.triggerSafeDock('Judge Fatigue Override');
+    }
+
+    // 2. Apply Flight Kinematics Directives to 3D Ship
+    this.ship.update(dt, directives.flight);
+
+    // 3. Anti-Idling & Stationary Detection
+    const shipPos = this.ship.ship.position;
+    const distMoved = Math.hypot(shipPos.x - this.lastShipX, shipPos.y - this.lastShipY);
+    const hasMoveInput = this.ship.isMovingInputActive();
+    const isGliding = Math.hypot(this.ship.vx || 0, this.ship.vy || 0) > 0.20;
+    const isMoving = hasMoveInput || isGliding || (distMoved > 0.10 * dt);
+
+    if (!isMoving && !this.safeDockActive && !this.familiarActive) {
+      this.stationaryDuration += dt;
+      if (this.stationaryDuration >= 1.0) {
+        this.isStationary = true;
+      }
+    } else {
+      this.stationaryDuration = 0;
+      this.isStationary = false;
+    }
+    this.lastShipX = shipPos.x;
+    this.lastShipY = shipPos.y;
+
+    // 4. Apply Visual Directives (Cockpit Fog & Engine Plasma Focus State)
+    this.ui.setCockpitFog(directives.visuals.cockpitFogOpacity);
+    this.cockpitFx.updateEnginePlasma(
+      this.elapsed,
+      this.selectedShip,
+      directives.visuals.isHighFocus,
+      this.shipUpgrades.engine
+    );
+
+    // 5. Getting Familiar Warmup Timer & Countdown
+    if (this.familiarActive) {
+      this.familiarTimeRemaining -= dt;
+      this.ui.updateFamiliarCountdown(this.familiarTimeRemaining);
+      if (this.familiarTimeRemaining <= 0) {
+        this.endGettingFamiliar();
+      }
+    }
+
+    // 6. Safe Dock Timer & 3D Shield Animation
+    if (this.safeDockActive) {
+      this.safeDockTimeRemaining -= dt;
+      this.ui.updateSafeDockTimer(this.safeDockTimeRemaining);
+      if (this.safeDockTimeRemaining <= 0) {
+        this.endSafeDock();
+      }
+      this.cockpitFx.updateSafeDockShieldRotation(dt);
+    }
+
+    // 7. Environmental Distractors & Impulse Control Evaluation
+    if (!this.safeDockActive && !this.familiarActive) {
+      this.distractors.updateWithDirectives(dt, directives.distractors);
+      const hasActiveDistractors = this.distractors.distractors.length > 0;
+      if (this.neuro.stepImpulseControl(dt, hasActiveDistractors, {
+        safeDockActive: this.safeDockActive,
+        gettingFamiliar: this.familiarActive
+      })) {
+        this.triggerShieldWave();
+      }
+    }
+
+    // 8. Shield Wave 3D Ripple Animation
+    if (this.shieldWaveActive) {
+      this.shieldWaveAnimTime += dt;
+      this.shieldWaveActive = this.cockpitFx.updateShieldWaveRipple(
+        this.shieldWaveAnimTime,
+        this.ship.ship.position
+      );
+    }
+
+    // 9. Asteroid Field with Workload-Mapped Modifiers & Stationary Targeting
+    const obstacleMods = {
+      ...directives.obstacles,
+      safeDock: this.safeDockActive,
+      gettingFamiliar: this.familiarActive,
+      isStationary: this.isStationary,
+      stationaryDuration: this.stationaryDuration
+    };
+    if (!this.familiarActive) {
+      this.asteroids.update(
+        dt,
+        this.ship.ship.position,
+        () => this.onHit(),
+        () => this.onAvoided(),
+        obstacleMods
+      );
+    }
+
+    // 10. 3D Cosmic Environment & Cockpit Companion Animations
+    this.environment.update(dt);
+    this.cockpitFx.updateCompanions(dt, this.elapsed);
+
+    this.updateHud();
+  },
+
+  remove: function () {
+    window.removeEventListener('keydown', this.onKeys, true);
+    this.ui.destroy();
+    this.ship.destroy();
+    this.asteroids.destroy();
+    this.environment.destroy();
+    this.distractors.destroy();
+    this.neuro.destroy();
+  }
+});

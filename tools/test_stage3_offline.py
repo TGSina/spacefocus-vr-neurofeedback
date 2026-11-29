@@ -52,7 +52,20 @@ def main():
         page.set_content(html, wait_until='domcontentloaded')
         page.add_style_tag(content=(ROOT/'style.css').read_text())
         page.add_script_tag(content=STUB)
-        for name in ('audio.js','ship.js','asteroids.js','distractors.js','environment.js','neurofeedback.js','game.js'):
+        for name in (
+            'neuro/signal-acquisition.js',
+            'neuro/neuro-effects.js',
+            'neuro/neuro-panel.js',
+            'neuro/neurofeedback.js',
+            'vr/audio.js',
+            'vr/ship.js',
+            'vr/cockpit-fx.js',
+            'vr/asteroids.js',
+            'vr/distractors.js',
+            'vr/environment.js',
+            'game/ui-hud.js',
+            'game/game.js',
+        ):
             page.add_script_tag(content=(ROOT/'js'/name).read_text())
         page.evaluate(INIT)
         assert page.locator('#flight-status').inner_text()=='STANDBY'

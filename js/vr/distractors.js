@@ -330,51 +330,8 @@ class DistractorSystem {
     if (this.audio) this.audio.playDistractor();
   }
 
-  update(dt, distractionLevel, attention, onShieldWaveTrigger) {
-    // Mode overlap protection: completely suppress distractors during Safe Dock
-    if (this.safeDockSuppressed) {
-      if (this.overlayEl) this.overlayEl.style.opacity = '0';
-      this.sustainedFocusTimer = 0;
-      if (this.distractors.length > 0) this.clearAll();
-      return;
-    }
-
-    if (this.shieldCalmSuppression > 0) {
-      this.shieldCalmSuppression -= dt;
-    }
-
-    if (this.activeWarningDuration > 0) {
-      this.activeWarningDuration -= dt;
-      if (this.activeWarningDuration <= 0 && this.distractors.length === 0) {
-        this.distractorActive = false;
-      }
-    }
-
-    // Dynamic 2D Screen-Edge Peripheral Interference Overlay
-    if (this.overlayEl) {
-      if (this.shieldCalmSuppression > 0 || distractionLevel <= 0.15) {
-        this.overlayEl.style.opacity = '0';
-      } else {
-        // Opacity strictly modulates between 0.18 and 0.85
-        const targetOpacity = (0.20 + (distractionLevel - 0.15) * 0.75).toFixed(2);
-        this.overlayEl.style.opacity = String(targetOpacity);
-      }
-    }
-
-    // Spawn logic scaled smoothly by Distraction Level
-    if (distractionLevel > 0.15 && this.shieldCalmSuppression <= 0) {
-      this.spawnTimer -= dt;
-      // Spawn interval: 4.0s (low distraction) down to 1.1s (chaotic peripheral clutter)
-      const spawnInterval = THREE.MathUtils.lerp(4.0, 1.1, distractionLevel);
-      if (this.spawnTimer <= 0) {
-        this.spawnPeripheralDistractor(distractionLevel);
-        this.spawnTimer = spawnInterval * (0.85 + Math.random() * 0.3);
-      }
-    } else {
-      this.sustainedFocusTimer = 0;
-    }
-
-    // Animate and update active 3D peripheral distractors
+  // Animate, move, enforce exclusion corridor, and cull active 3D distractors
+  animateDistractors(dt) {
     for (let i = this.distractors.length - 1; i >= 0; i--) {
       const d = this.distractors[i];
       const pos = d.el.object3D.position;
@@ -431,10 +388,94 @@ class DistractorSystem {
         this.distractors.splice(i, 1);
       }
     }
+  }
 
-    // Impulse Control Mechanic:
-    // If peripheral distractors are present OR distraction level is high,
-    // and user sustains high attention (>= 0.70) without getting distracted:
+  // Preferred decoupled update driven strictly by NeuroEffectEngine directives (no EEG math here)
+  updateWithDirectives(dt, directives) {
+    if (this.safeDockSuppressed || directives.suppressed) {
+      if (this.overlayEl) this.overlayEl.style.opacity = '0';
+      if (this.distractors.length > 0) this.clearAll();
+      return;
+    }
+
+    this.shieldCalmSuppression = directives.shieldCalmSuppression || 0;
+
+    if (this.activeWarningDuration > 0) {
+      this.activeWarningDuration -= dt;
+      if (this.activeWarningDuration <= 0 && this.distractors.length === 0) {
+        this.distractorActive = false;
+      }
+    }
+
+    if (this.overlayEl) {
+      this.overlayEl.style.opacity = directives.noiseOpacity ?? '0';
+    }
+
+    if (directives.spawnEnabled) {
+      this.spawnTimer -= dt;
+      const spawnInterval = directives.spawnInterval ?? 4.0;
+      if (this.spawnTimer <= 0) {
+        this.spawnPeripheralDistractor(directives.level ?? 0.3);
+        this.spawnTimer = spawnInterval * (0.85 + Math.random() * 0.3);
+      }
+    }
+
+    this.animateDistractors(dt);
+  }
+
+  // Supports both directives object or legacy scalar (distractionLevel, attention, onShieldWaveTrigger)
+  update(dt, distractionInput, attention, onShieldWaveTrigger) {
+    if (distractionInput && typeof distractionInput === 'object') {
+      this.updateWithDirectives(dt, distractionInput);
+      return;
+    }
+
+    const distractionLevel = distractionInput;
+
+    // Mode overlap protection: completely suppress distractors during Safe Dock
+    if (this.safeDockSuppressed) {
+      if (this.overlayEl) this.overlayEl.style.opacity = '0';
+      this.sustainedFocusTimer = 0;
+      if (this.distractors.length > 0) this.clearAll();
+      return;
+    }
+
+    if (this.shieldCalmSuppression > 0) {
+      this.shieldCalmSuppression -= dt;
+    }
+
+    if (this.activeWarningDuration > 0) {
+      this.activeWarningDuration -= dt;
+      if (this.activeWarningDuration <= 0 && this.distractors.length === 0) {
+        this.distractorActive = false;
+      }
+    }
+
+    // Dynamic 2D Screen-Edge Peripheral Interference Overlay
+    if (this.overlayEl) {
+      if (this.shieldCalmSuppression > 0 || distractionLevel <= 0.15) {
+        this.overlayEl.style.opacity = '0';
+      } else {
+        const targetOpacity = (0.20 + (distractionLevel - 0.15) * 0.75).toFixed(2);
+        this.overlayEl.style.opacity = String(targetOpacity);
+      }
+    }
+
+    // Spawn logic scaled smoothly by Distraction Level
+    if (distractionLevel > 0.15 && this.shieldCalmSuppression <= 0) {
+      this.spawnTimer -= dt;
+      const spawnInterval = THREE.MathUtils.lerp(4.0, 1.1, distractionLevel);
+      if (this.spawnTimer <= 0) {
+        this.spawnPeripheralDistractor(distractionLevel);
+        this.spawnTimer = spawnInterval * (0.85 + Math.random() * 0.3);
+      }
+    } else {
+      this.sustainedFocusTimer = 0;
+    }
+
+    this.animateDistractors(dt);
+
+    // Legacy direct-call Impulse Control evaluation (for standalone DistractorSystem callers)
     const isChallenging = this.distractors.length > 0 || distractionLevel >= 0.35;
     if (isChallenging && attention >= 0.70 && this.shieldCalmSuppression <= 0) {
       this.sustainedFocusTimer += dt;
@@ -445,7 +486,6 @@ class DistractorSystem {
         }
       }
     } else if (attention < 0.60) {
-      // Attention drop resets or rapidly drains charge
       this.sustainedFocusTimer = Math.max(0, this.sustainedFocusTimer - dt * 2.0);
     }
   }

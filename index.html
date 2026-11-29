@@ -7,13 +7,32 @@
   <title>Space Focus | WebXR Neurofeedback for ADHD</title>
   <link rel="stylesheet" href="style.css" />
   <script src="https://aframe.io/releases/1.8.0/aframe.min.js"></script>
-  <script src="js/audio.js"></script>
-  <script src="js/ship.js"></script>
-  <script src="js/asteroids.js"></script>
-  <script src="js/distractors.js"></script>
-  <script src="js/environment.js"></script>
-  <script src="js/neurofeedback.js"></script>
-  <script src="js/game.js"></script>
+
+  <!-- ===================================================================
+       MODULE GROUP 1: NEUROFEEDBACK & EEG SUBSYSTEM (EEG Branch Boundary)
+       Signal Acquisition, Biocybernetic Effects & Judge Simulation HUD
+       =================================================================== -->
+  <script src="js/neuro/signal-acquisition.js"></script>
+  <script src="js/neuro/neuro-effects.js"></script>
+  <script src="js/neuro/neuro-panel.js"></script>
+  <script src="js/neuro/neurofeedback.js"></script>
+
+  <!-- ===================================================================
+       MODULE GROUP 2: 3D WEBXR & VR WORLD SUBSYSTEM (True-VR Branch Boundary)
+       Audio Synthesizer, 3D Ship, Obstacles, Distractors,FX & Environment
+       =================================================================== -->
+  <script src="js/vr/audio.js"></script>
+  <script src="js/vr/ship.js"></script>
+  <script src="js/vr/cockpit-fx.js"></script>
+  <script src="js/vr/asteroids.js"></script>
+  <script src="js/vr/distractors.js"></script>
+  <script src="js/vr/environment.js"></script>
+
+  <!-- ===================================================================
+       MODULE GROUP 3: CORE GAME ORCHESTRATOR & 2D HUD PRESENTATION
+       =================================================================== -->
+  <script src="js/game/ui-hud.js"></script>
+  <script src="js/game/game.js"></script>
 </head>
 <body>
   <!-- Dynamic Cockpit Attention Fog (milky blur when Attention drops) -->

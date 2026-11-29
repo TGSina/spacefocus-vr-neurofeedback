@@ -83,20 +83,27 @@ All controls use layout-independent physical keycodes (compatible with English, 
 
 ---
 
-## File Architecture
+## File Architecture (Modular Branch-Ready Layout)
 
-| File | Purpose |
-|---|---|
-| [index.html](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/index.html) | A-Frame 3D WebXR scene, pre-flight selection modal, and 2D Judge Simulation HUD |
-| [style.css](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/style.css) | Sci-fi HUD styling, responsive glassmorphism, banners, and peripheral overlays |
-| [js/game.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/game.js) | Main state machine, warmup manager, upgrade dispenser, and banner coordination |
-| [js/ship.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/ship.js) | Spaceship flight kinematics, attention-scaled agility/inertia, 3 ship variants & 3D upgrades |
-| [js/neurofeedback.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/neurofeedback.js) | 5-variable cognitive signal engine, adaptive workload modifiers, presets, and diagnostics |
-| [js/asteroids.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/asteroids.js) | Procedural 3D obstacle field, full-corridor distribution, and anti-camping sector targeting |
-| [js/distractors.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/distractors.js) | Peripheral 3D distractors (comets, buoys, shards) and 2D HUD interference management |
-| [js/environment.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/environment.js) | 3 cosmic themes (Deep Cosmos, Crimson Expanse, Amethyst Void) and Solar-System planets |
-| [js/audio.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/audio.js) | Procedural Web Audio API sound synthesis (pentatonic chimes, 432 Hz breathing chords) |
-| [tools/test_improvements.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/tools/test_improvements.js) | Automated regression & integration test suite (9 comprehensive test suites) |
+The codebase cleanly separates **EEG/Signal Acquisition & Cognitive Effects (`js/neuro/`)** from **3D/WebXR Components (`js/vr/`)** and **Core Game Orchestration & 2D HUD (`js/game/`)** so parallel feature branches can evolve and merge cleanly:
+
+| Module / File | Domain | Purpose |
+|---|---|---|
+| [index.html](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/index.html) | Entry / Scene | A-Frame 3D WebXR scene, pre-flight selection modal, and Judge Simulation HUD |
+| [style.css](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/style.css) | Styling | Sci-fi HUD styling, glassmorphism, banners, and peripheral overlays |
+| [js/neuro/signal-acquisition.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/neuro/signal-acquisition.js) | `neuro` (EEG) | Raw cognitive signals store, simulator presets, fatigue tracking & external EEG stream API |
+| [js/neuro/neuro-effects.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/neuro/neuro-effects.js) | `neuro` (EEG) | Closed-loop EEG-to-gameplay directives (agility, fog, 2x flow, workload scaling, impulse Shield Wave) |
+| [js/neuro/neuro-panel.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/neuro/neuro-panel.js) | `neuro` (EEG) | Judge Simulation HUD controls, diagnostic readouts, presets, and keyboard shortcuts |
+| [js/neuro/neurofeedback.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/neuro/neurofeedback.js) | `neuro` (Bridge) | Coordinator facade exposing unified directives (`step()`) and stream ingestion hooks |
+| [js/vr/ship.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/vr/ship.js) | `vr` (3D/XR) | Spaceship flight kinematics, 3 ship variants, 3D upgrades & autopilot cruise |
+| [js/vr/cockpit-fx.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/vr/cockpit-fx.js) | `vr` (3D/XR) | 3D cockpit companion animations, thruster plasma flames, Safe Dock & Shield Wave 3D FX |
+| [js/vr/asteroids.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/vr/asteroids.js) | `vr` (3D/XR) | Procedural 3D obstacle field, full-corridor distribution, and anti-camping/idling targeting |
+| [js/vr/distractors.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/vr/distractors.js) | `vr` (3D/XR) | Peripheral 3D distractors (comets, buoys, shards) & corridor exclusion enforcement |
+| [js/vr/environment.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/vr/environment.js) | `vr` (3D/XR) | 3 cosmic themes (Deep Cosmos, Crimson Expanse, Amethyst Void) & Solar-System planets |
+| [js/vr/audio.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/vr/audio.js) | `vr` (3D/XR) | Procedural Web Audio API sound synthesis (pentatonic chimes, 432 Hz breathing chords) |
+| [js/game/ui-hud.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/game/ui-hud.js) | `game` (UI) | 2D HUD metrics, pre-flight cards, warmup/recovery/upgrade banners, and fog overlay |
+| [js/game/game.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/game/game.js) | `game` (Core) | Thin A-Frame orchestrator connecting `neuro` directives to `vr` & `ui-hud` |
+| [tools/test_improvements.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/tools/test_improvements.js) | Tests | Automated regression & integration test suite (10 comprehensive test suites) |
 
 ---
 
@@ -106,4 +113,4 @@ Run the automated test suite with Node.js:
 ```bash
 node tools/test_improvements.js
 ```
-Verifies anti-camping defense, 3 ship variants, modular upgrades, celestial environments, 4-level gift spacing, judge shortcuts, mode overlap elimination, 8-second Getting Familiar warmup mode, 0.4s hit freeze, and anti-idling stationary targeting.
+Verifies anti-camping defense, 3 ship variants, modular upgrades, celestial environments, 4-level gift spacing, judge shortcuts, mode overlap elimination, 8-second Getting Familiar warmup mode, 0.4s hit freeze, anti-idling stationary targeting, and the modular EEG/VR architecture contract.

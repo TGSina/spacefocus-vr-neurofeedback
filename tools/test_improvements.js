@@ -168,14 +168,19 @@ global.AFRAME = {
   }
 };
 
-// Load code files
-require('../js/audio.js');
-require('../js/ship.js');
-require('../js/asteroids.js');
-require('../js/environment.js');
-require('../js/neurofeedback.js');
-require('../js/distractors.js');
-require('../js/game.js');
+// Load modularized subsystem files
+require('../js/neuro/signal-acquisition.js');
+require('../js/neuro/neuro-effects.js');
+require('../js/neuro/neuro-panel.js');
+require('../js/neuro/neurofeedback.js');
+require('../js/vr/audio.js');
+require('../js/vr/ship.js');
+require('../js/vr/cockpit-fx.js');
+require('../js/vr/asteroids.js');
+require('../js/vr/environment.js');
+require('../js/vr/distractors.js');
+require('../js/game/ui-hud.js');
+require('../js/game/game.js');
 
 console.log('--- TEST 1: TOP-LEFT CORNER ANTI-CAMPING BUG FIX ---');
 const container = document.getElementById('asteroid-field');
@@ -746,6 +751,68 @@ if (idleGame.isStationary) {
   throw new Error('FAIL: Moving the ship should immediately clear stationary state');
 }
 console.log('PASS: Steering input immediately clears stationary state and restores normal gameplay');
+
+console.log('\n--- TEST 10: MODULAR ARCHITECTURE & EEG / VR BOUNDARY CONTRACT ---');
+// 1. Standalone SignalAcquisition + NeuroEffectEngine (Zero DOM / Three.js dependency)
+const standaloneAcq = new SignalAcquisition();
+const standaloneFx = new NeuroEffectEngine();
+standaloneAcq.ingestExternalSample({ attention: 0.20, relaxation: 0.65, cognitiveLoad: 0.85, fatigue: 0.10, distractionLevel: 0.80 });
+const standaloneDir = standaloneFx.computeDirectives(0.05, standaloneAcq.getSignals(), false, {});
+if (standaloneDir.visuals.cockpitFogOpacity !== '0.510') {
+  throw new Error(`FAIL: Standalone effect fog opacity mismatch: expected 0.510, got ${standaloneDir.visuals.cockpitFogOpacity}`);
+}
+if (standaloneDir.obstacles.density !== 1 || standaloneDir.obstacles.speedScale > 1.0) {
+  throw new Error('FAIL: High workload directive mismatch in standalone NeuroEffectEngine');
+}
+console.log('PASS: Standalone SignalAcquisition & NeuroEffectEngine verified with zero 3D/DOM dependencies');
+
+// 2. Pluggable External EEG Stream Provider end-to-end inside Game loop
+const modGame = Object.create(global.__component);
+modGame.init();
+modGame.setState('playing');
+modGame.familiarActive = false;
+
+let eegFeedActive = false;
+modGame.neuro.setSignalProvider({
+  sample(dt) {
+    eegFeedActive = true;
+    return { attention: 0.25, relaxation: 0.40, cognitiveLoad: 0.15, distractionLevel: 0.90 };
+  }
+});
+
+modGame.ship.keys.add('KeyD');
+modGame.tick(50, 50);
+
+if (!eegFeedActive) throw new Error('FAIL: External EEG signal provider was not sampled during tick');
+if (Math.abs(modGame.neuro.getAttention() - 0.25) > 0.001) {
+  throw new Error(`FAIL: Game did not ingest streamed attention sample (got ${modGame.neuro.getAttention()})`);
+}
+if (modGame.ui.cockpitFog.style.opacity !== '0.425') {
+  throw new Error(`FAIL: Cockpit fog overlay did not reflect streamed attention=0.25 (got ${modGame.ui.cockpitFog.style.opacity})`);
+}
+console.log('PASS: External EEG stream provider cleanly drives 3D game & HUD directives without modifying VR modules');
+
+// 3. Shield Wave triggered via decoupled NeuroEffectEngine impulse control loop
+modGame.neuro.setSignalProvider({
+  sample() {
+    return { attention: 0.85, relaxation: 0.70, cognitiveLoad: 0.40, distractionLevel: 0.85 };
+  }
+});
+// Advance enough frames (3.5s / 0.05s = 70 frames) to trigger Shield Wave
+let waveFired = false;
+for (let i = 0; i < 80; i++) {
+  modGame.ship.keys.add('KeyA');
+  modGame.tick(100 + i * 50, 50);
+  if (modGame.shieldWaveActive) {
+    waveFired = true;
+    break;
+  }
+}
+if (!waveFired) {
+  throw new Error('FAIL: Decoupled NeuroEffectEngine impulse control did not trigger Shield Wave under sustained focus');
+}
+console.log('PASS: Decoupled impulse control (NeuroEffectEngine -> Game -> Shield Wave) triggers cleanly');
+modGame.neuro.setSignalProvider(null);
 
 console.log('\n=======================================');
 console.log('ALL TESTS PASSED SUCCESSFULLY!');

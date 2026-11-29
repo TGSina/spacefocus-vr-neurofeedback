@@ -144,12 +144,18 @@ Strict spatial separation prevents users from misinterpreting distractors as tar
 |---|---|---|
 | [index.html](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/index.html) | Modified | Pre-flight selection modal, `#neuro-panel` simulation controls, shortcut pills, and A-Frame 3D WebXR scene |
 | [style.css](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/style.css) | Modified | Toggle switches, shortcut key pills, `.shortcut-active-pulse` feedback, banners, and responsive styles |
-| [js/neurofeedback.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/neurofeedback.js) | Modified | `adjustParameter(key, delta)`, closed-loop workload scaling, preset/reset lifecycle hooks |
-| [js/game.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/game.js) | Modified | Main orchestrator, shortcuts handling, warmup phase, 4-level gift spacing, hit freeze & anti-idling |
-| [js/ship.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/ship.js) | Modified | Ship variants, modular 3D upgrades, attention-scaled agility/inertia, autopilot cruise |
-| [js/environment.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/environment.js) | Modified | 3 Solar-System cosmic themes (`deep-cosmos`, `crimson-nebula`, `amethyst-void`) |
-| [js/asteroids.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/asteroids.js) | Modified | Full-corridor spawning, anti-camping defense, and stationary ship targeting |
-| [js/audio.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/audio.js) | Modified | Procedural Web Audio chimes, Safe Dock chords, and `playUpgrade()` fanfare |
+| [js/neuro/signal-acquisition.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/neuro/signal-acquisition.js) | Created | Raw cognitive/EEG signal store, presets, fatigue collision tracking & live stream provider API |
+| [js/neuro/neuro-effects.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/neuro/neuro-effects.js) | Created | Closed-loop cognitive biomarker -> gameplay directives mapping engine (zero 3D/DOM dependencies) |
+| [js/neuro/neuro-panel.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/neuro/neuro-panel.js) | Created | Judge HUD slider/preset DOM controls, diagnostics output, and conflict-free shortcuts |
+| [js/neuro/neurofeedback.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/neuro/neurofeedback.js) | Refactored | Modular coordinator facade bridging acquisition, effect directives, and panel UI |
+| [js/game/ui-hud.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/game/ui-hud.js) | Created | 2D HUD metrics, pre-flight selection UI, overlays, banners, and cockpit fog presentation |
+| [js/game/game.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/game/game.js) | Refactored | Thin scene/state orchestrator connecting `neuro` directives with `vr` & `ui-hud` |
+| [js/vr/cockpit-fx.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/vr/cockpit-fx.js) | Created | 3D cockpit companion animations, thruster plasma colors, Safe Dock & Shield Wave 3D FX |
+| [js/vr/ship.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/vr/ship.js) | Refactored | Ship variants, modular 3D upgrades, autopilot cruise & directive-driven kinematics |
+| [js/vr/distractors.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/vr/distractors.js) | Refactored | Peripheral 3D distractors consuming precomputed directives without embedded EEG thresholds |
+| [js/vr/environment.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/vr/environment.js) | Moved | 3 Solar-System cosmic themes (`deep-cosmos`, `crimson-nebula`, `amethyst-void`) |
+| [js/vr/asteroids.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/vr/asteroids.js) | Moved | Full-corridor spawning, anti-camping defense, and stationary ship targeting |
+| [js/vr/audio.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/vr/audio.js) | Moved | Procedural Web Audio chimes, Safe Dock chords, and `playUpgrade()` fanfare |
 | [tools/test_improvements.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/tools/test_improvements.js) | Modified | Automated integration test suite covering all 9 test scenarios |
 | [README.md](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/README.md) | Modified | Minimal quick-start guide, mechanics reference, and keyboard controls |
 | [project_documentation_game_design.md](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/project_documentation_game_design.md) | Modified | Full English game design and biocybernetic specification document |
@@ -193,6 +199,29 @@ Strict spatial separation prevents users from misinterpreting distractors as tar
 - **Fix:**
   1. Added continuous movement/input tracking (`hasMoveInput`, `isGliding`, `distMoved > 0.10 * dt`). Idling for $\ge 1.0$s activates `isStationary = true`.
   2. Blocked both `onAvoided()` and continuous progress trickling while `isStationary` is active.
-  3. Propagated `isStationary` to [asteroids.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/asteroids.js), clamping next spawn cooldown to $\le 0.65$s and aiming oncoming asteroids directly at $(X_{ship} \pm 0.2, Y_{ship} \pm 0.175)$ with capped repeat intervals ($\le 0.75$s) to force active dodging.
+  3. Propagated `isStationary` to [js/vr/asteroids.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/vr/asteroids.js), clamping next spawn cooldown to $\le 0.65$s and aiming oncoming asteroids directly at $(X_{ship} \pm 0.2, Y_{ship} \pm 0.175)$ with capped repeat intervals ($\le 0.75$s) to force active dodging.
   4. Steering input immediately clears `isStationary` and restores normal play.
 - **Verification:** Validated in TEST 8 and TEST 9 of [tools/test_improvements.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/tools/test_improvements.js).
+
+---
+
+## 11. Branch-Ready Modular Architecture (EEG Acquisition vs. 3D-to-True-VR)
+
+To enable parallel development and conflict-free merging between two future workstreams (**EEG Signal Acquisition & Effects** vs. **3D Environment-to-True-VR**), all logic and presentation layers were decoupled without modifying any gameplay rules:
+
+1. **Neurofeedback & EEG Domain (`js/neuro/`):**
+   - [signal-acquisition.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/neuro/signal-acquisition.js): Manages normalized cognitive biomarker states `[0.00, 1.00]`, presets, impact fatigue inference, and a pluggable `setExternalProvider(provider)` / `ingestExternalSample(sample)` stream interface for live EEG hardware adapters.
+   - [neuro-effects.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/neuro/neuro-effects.js): Pure effect-mapping engine (zero DOM/3D dependencies) translating raw cognitive signals into high-level gameplay directives (`flight`, `visuals`, `progression`, `obstacles`, `distractors`, and `triggerSafeDock` / `stepImpulseControl`).
+   - [neuro-panel.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/neuro/neuro-panel.js): Owns Judge HUD DOM bindings, diagnostic readouts, presets, and keyboard shortcut controls.
+   - [neurofeedback.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/neuro/neurofeedback.js): Coordinator facade (`NeurofeedbackSimulator`) exposing `step()` and maintaining full backwards compatibility.
+
+2. **3D WebXR & True-VR World Domain (`js/vr/`):**
+   - [ship.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/vr/ship.js): Consumes `flight` directives directly without embedded EEG formulas.
+   - [distractors.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/vr/distractors.js): Consumes `distractors` visual directives cleanly without embedded attention thresholds.
+   - [cockpit-fx.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/vr/cockpit-fx.js): Dedicated 3D FX controller for companion animations, engine plasma, Safe Dock sphere, and Shield Wave ripple.
+   - [environment.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/vr/environment.js), [asteroids.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/vr/asteroids.js), and [audio.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/vr/audio.js): Pure 3D scene and Web Audio synthesis modules.
+
+3. **Game Loop & 2D Presentation UI (`js/game/`):**
+   - [ui-hud.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/game/ui-hud.js): Encapsulates all 2D HUD DOM updates, menus, banners, and cockpit fog opacity.
+   - [game.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/game/game.js): Thin orchestrator wiring `neuro` directives into `vr` and `ui-hud`.
+- **Verification:** Architecture contract and external EEG stream injection verified in TEST 10 of [tools/test_improvements.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/tools/test_improvements.js).

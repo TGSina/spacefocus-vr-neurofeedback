@@ -161,7 +161,16 @@ class ShipController {
     this.camera.position.set(0, 0, 14);
   }
 
-  update(dt, attentionValue = 0.7) {
+  isMovingInputActive() {
+    if (!this.keys) return false;
+    if (this.keys.size > 0) return true;
+    return typeof this.keys.has === 'function' && (
+      this.keys.has('KeyW') || this.keys.has('KeyA') || this.keys.has('KeyS') || this.keys.has('KeyD') ||
+      this.keys.has('ArrowUp') || this.keys.has('ArrowLeft') || this.keys.has('ArrowDown') || this.keys.has('ArrowRight')
+    );
+  }
+
+  update(dt, flightInput = 0.7) {
     // Autopilot / Safe Dock recovery cruise
     if (this.inAutopilot) {
       this.autopilotTimer += dt;
@@ -177,6 +186,21 @@ class ShipController {
       return;
     }
 
+    // Consume precomputed flight directives from NeuroEffectEngine (or numeric attention fallback)
+    const isDirectives = flightInput && typeof flightInput === 'object';
+    const attentionValue = isDirectives
+      ? (flightInput.attention ?? 0.7)
+      : (typeof flightInput === 'number' && !Number.isNaN(flightInput) ? flightInput : 0.7);
+    const baseSpeedFactor = isDirectives && flightInput.speedFactor !== undefined
+      ? flightInput.speedFactor
+      : (0.35 + 1.00 * attentionValue);
+    const baseResponsiveness = isDirectives && flightInput.responsiveness !== undefined
+      ? flightInput.responsiveness
+      : (3.2 + 18.8 * attentionValue);
+    const tiltRate = isDirectives && flightInput.tiltSmoothingRate !== undefined
+      ? flightInput.tiltSmoothingRate
+      : (4.0 + 8.0 * attentionValue);
+
     // Normal flight steering
     let inputX = Number(this.keys.has('KeyD') || this.keys.has('ArrowRight')) -
                  Number(this.keys.has('KeyA') || this.keys.has('ArrowLeft'));
@@ -188,14 +212,12 @@ class ShipController {
     // Wing upgrade grants +10% agility boost
     const wingBonus = this.upgrades.wings ? 1.10 : 1.0;
 
-    // Attention directly maps to max speed factor: 35% (low attention) to 135% (peak attention)
-    const speedFactor = (0.35 + 1.00 * attentionValue) * wingBonus;
+    // Max speed factor modulated by cognitive directives and wing upgrades
+    const speedFactor = baseSpeedFactor * wingBonus;
     const targetSpeed = this.baseSpeed * speedFactor;
 
-    // Attention also maps to steering responsiveness (delay/inertia):
-    // High attention (1.0) = instant reaction (acceleration rate 22/s)
-    // Low attention (0.1) = sluggish inertia (acceleration rate 3.2/s -> noticeable delayed dodge)
-    const responsiveness = (3.2 + 18.8 * attentionValue) * (this.upgrades.wings ? 1.15 : 1.0);
+    // Steering responsiveness (acceleration / inertial delay) modulated by directives
+    const responsiveness = baseResponsiveness * (this.upgrades.wings ? 1.15 : 1.0);
     const targetVx = inputX * targetSpeed;
     const targetVy = inputY * targetSpeed;
 
@@ -205,8 +227,8 @@ class ShipController {
     this.ship.position.x = THREE.MathUtils.clamp(this.ship.position.x + this.vx * dt, -6.5, 6.5);
     this.ship.position.y = THREE.MathUtils.clamp(this.ship.position.y + this.vy * dt, -3.5, 3.5);
 
-    // Dynamic banking based on actual velocity & attention responsiveness
-    const tiltSmoothing = Math.min(1, dt * (4.0 + 8.0 * attentionValue));
+    // Dynamic banking based on actual velocity & tilt smoothing directive
+    const tiltSmoothing = Math.min(1, dt * tiltRate);
     this.ship.rotation.z = THREE.MathUtils.lerp(this.ship.rotation.z, -(this.vx / this.baseSpeed) * 0.28, tiltSmoothing);
     this.ship.rotation.x = THREE.MathUtils.lerp(this.ship.rotation.x, (this.vy / this.baseSpeed) * 0.16, tiltSmoothing);
 
