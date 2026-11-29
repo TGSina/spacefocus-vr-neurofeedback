@@ -1,0 +1,151 @@
+# Space Focus — Multi-Step Shipping Roadmap (Android Mobile $\rightarrow$ Meta Quest 3 True-VR $\rightarrow$ Full 360° EEG Workflow)
+
+This roadmap guides step-by-step development from the current Desktop/initial Android prototype toward a polished **Android Mobile** version, a minimal usable **Meta Quest 3 True-VR** version, a **True 360° Starfield & Narrow Flight Corridor** experience (shared by Quest 3 VR and Android), and finally **full Meta Quest 3 Touch Plus controllers & end-to-end EEG Neurofeedback integration**.
+
+---
+
+## 0. Non-Negotiable Architecture Rules & Branching Workflow
+
+### Strict Zero-Regression Rule on EEG & Neurofeedback Logic
+* **Do NOT modify `js/neuro/` during UI/UX, Android, or Quest 3 VR phases:**
+  * [js/neuro/signal-acquisition.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/neuro/signal-acquisition.js)
+  * [js/neuro/neuro-effects.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/neuro/neuro-effects.js)
+  * [js/neuro/neuro-panel.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/neuro/neuro-panel.js)
+  * [js/neuro/neurofeedback.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/neuro/neurofeedback.js)
+* All 3D, VR, and UI layers must continue reading normalized `NeuroDirectives` (`flight`, `visuals`, `progression`, `obstacles`, `distractors`, `triggerSafeDock`) and reporting game events back via `neuro.registerCollision()`, `neuro.recoverFromSafeDock()`, and `neuro.stepImpulseControl()`.
+* **Mandatory check after every milestone:** `git diff master -- js/neuro/` must stay completely empty, and all tests in [tools/test_improvements.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/tools/test_improvements.js) must pass 100%.
+
+### Hybrid Branching + Single Runtime Detector Strategy
+Because GitHub Pages deploys **one branch per URL** and Meta Quest 3's browser (`OculusBrowser`) also includes `Android` in its User-Agent string:
+1. **Runtime:** A single shared detector (`PlatformProfile`) classifies the active device cleanly at runtime into `'desktop'`, `'android-mobile'`, or `'quest3'`, plus tracks live `isXRActive` (`enter-vr` / `exit-vr`).
+2. **Git Branches:**
+   * **`android-mobile-compatible`**: Stabilize Milestone 1 (Android UI/UX fixes) first so the live GitHub Pages phone demo is rock-solid.
+   * **`quest3-compatible-true-vr`** (branched on top of `android-mobile-compatible`): Implement Milestones 2, 3, and 4 safely without destabilizing the phone demo, then fast-forward merge back into `android-mobile-compatible` and `master`.
+   * **Parallel EEG Branch** (branched from `master`): Modifies only `js/neuro/`, guaranteeing trivial conflict-free merging with `quest3-compatible-true-vr`.
+
+---
+
+## Milestone 1: Minimal Usable Android Mobile Version (`android-mobile-compatible`)
+
+**Goal:** Resolve every visual/touch layout issue observed in the initial Android Chrome/Firefox screenshots so vertical (Portrait) and horizontal (Landscape) mobile gameplay is clean, unobstructed, and responsive.
+
+### Issues Identified in Mobile Screenshots & Exact Fixes
+
+| # | Observed Bug in Screenshots | Root Cause | Exact Fix | Target Files |
+|---|---|---|---|---|
+| 1 | **`#neuro-panel` covers the Touch D-Pad `▶` (Right) button** | In portrait `@media (max-width: 670px)`, `#neuro-panel` (`width: min(290px, ...)` at `bottom: 82px; right: 8px`) extends horizontally over the bottom-left D-Pad area. | On `body.android-device`, dock the collapsed `#neuro-panel` header safely above the D-Pad (`bottom: 205px` in portrait or compact pill on top-right below `#hud`) and constrain open height so `#touch-dpad` (`▲ ◀ ▶ ▼`) and `#android-pause-btn` are 100% uncovered at all times. | [style.css](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/style.css) |
+| 2 | **White `VR` button collides directly behind `⏸ PAUSE`** | [index.html](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/index.html) uses deprecated `vr-mode-ui="enabled: false"`, which A-Frame 1.8.0 ignores (`xr-mode-ui` replaced `vr-mode-ui`), causing A-Frame's default VR button to render at bottom-right. | Update `<a-scene>` to `xr-mode-ui="enabled: false"` by default (and hide `.a-enter-vr` / `.a-enter-ar` on `body.android-device` unless Quest/XR mode is explicitly active). | [index.html](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/index.html), [style.css](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/style.css) |
+| 3 | **`#shield-wave-banner` overlaps `#hud` stats & progression bar** | Wrapped stats + progression rows push `#hud` down to `~210px` on portrait phones while banners sit hardcoded at `top: 110–130px`. | Redesign mobile portrait `#hud` into a compact 4-column slim bar (`< 115px` total height) and move mobile banners (`familiar-banner`, `safe-dock-banner`, `shield-wave-banner`, `upgrade-toast-banner`) cleanly below `#hud` (e.g., `top: 155px+` / compact padding). | [style.css](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/style.css) |
+| 4 | **3D `#shield-wave` looks like a flat cyan floor disc cutting space** | `<a-ring rotation="-90 0 0">` expands flat on the XZ plane at `y = 0`, appearing as a giant teal ground plane with a black hole in 3rd-person view. | Replace flat XZ disc scaling with a forward-oriented vertical shockwave torus/ring + soft translucent pulse sphere (`rotation="0 0 0"` expanding forward along `-Z` with fade-out) so it reads cleanly as an energy wave in both 3rd-person and 1st-person views. | [index.html](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/index.html), [js/vr/cockpit-fx.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/vr/cockpit-fx.js) |
+
+### Milestone 1 Tests & Checks
+* **Automated Node Suite:** `node tools/test_improvements.js` — add assertions verifying `#shield-wave` forward Z-wave scaling and zero JS errors.
+* **DOM Layout / Non-Overlap Check:** Verify computed positions at `390×844` (Portrait) and `844×390` (Landscape) confirm zero bounding-box intersection between `#touch-dpad`, `#neuro-panel`, `#android-pause-btn`, and `#hud` vs. banners.
+* **Neuro Isolation Check:** `git diff master -- js/neuro/` returns empty.
+* **Device Check:** Push to `android-mobile-compatible` and verify on Android Chrome & Android Firefox via GitHub Pages (`https://tgsina.github.io/SpaceShip/`).
+
+---
+
+## Milestone 2: Minimal Usable Meta Quest 3 Version (`quest3-compatible-true-vr`)
+
+**Goal:** Branch `quest3-compatible-true-vr` from `android-mobile-compatible` so opening the exact same GitHub Pages URL inside **Meta Quest 3 Browser (`OculusBrowser`)** detects the headset, presents `ENTER VR`, transitions into a comfortable 1st-person cockpit on `enter-vr`, and renders core HUD + bio-feedback visuals inside stereo eyes.
+
+### Implementation Steps
+1. **Platform & WebXR Capability Detector (`js/vr/platform-detector.js`):**
+   * Classify `PlatformProfile.mode`:
+     * `'quest3'`: `/OculusBrowser|Quest/i.test(ua)` (checked **strictly before** generic `/Android/i`)
+     * `'android-mobile'`: `/Android/i.test(ua)` when not Quest/OculusBrowser
+     * `'desktop'`: fallback
+   * Probe `navigator.xr?.isSessionSupported('immersive-vr')` asynchronously and attach `'enter-vr'` / `'exit-vr'` listeners on `#scene` to track `isXRActive`.
+   * Expose body classes (`platform-quest3`, `platform-android-mobile`, `platform-desktop`, `xr-active`) and integrate cleanly with [js/game/ui-hud.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/game/ui-hud.js) so Android Touch D-Pad never appears on Quest 3.
+   * Enable `<a-scene xr-mode-ui="enabled: true">` automatically when `quest3` or `immersive-vr` is supported.
+2. **1st-Person Cockpit Camera Transition (`js/vr/ship.js` + `js/vr/cockpit-fx.js`):**
+   * Keep current 3rd-person chase rig (`camera-rig` at `0 0 14`) while browsing the 2D Quest Browser page before entering VR.
+   * On `'enter-vr'`: move `#camera-rig` smoothly inside the cockpit seat (offset behind nose cone, looking forward along `-Z`), enable `look-controls="enabled: true"` for natural 6DoF head rotation, and position `Astro-Cat` / `Cyber-Drone` visibly on the right co-pilot dash console.
+   * On `'exit-vr'`: restore `0 0 14` chase rig and `look-controls="enabled: false"`.
+3. **Minimal Diegetic 3D Cockpit HUD & 3D Bio-Visors (`js/vr/vr-cockpit-hud.js`):**
+   * Render a crisp curved 3D cockpit console attached to `#ship` (visible only when `isXRActive === true`), synced passively whenever `GameHudUI.syncHudState(...)` runs:
+     * Telemetry text: **Dodged**, **Hull Integrity (`x / 3`)**, **Time**, **Neuro Points**, **Level + 3D Progress Bar**, **`×2.0 FLOW` indicator**.
+     * Mode / Banner indicators in 3D: **Getting Familiar countdown**, **Safe Dock (`BREATHE IN... BREATHE OUT...`)**, **Shield Wave alert**, **Upgrade unlocked toast**.
+   * Render a translucent 3D **VR Windshield Fog** plane inside the cockpit driven by `directives.visuals.cockpitFogOpacity` (`js/neuro/` untouched!).
+   * Render subtle **3D Peripheral VR Visor Glow** bars at wide cockpit edges driven by `directives.distractors.noiseOpacity`.
+
+### Milestone 2 Tests & Checks
+* **Automated Node Suite:** Mock `OculusBrowser` UA vs Android Phone UA vs Desktop UA in `tools/test_improvements.js`:
+  * Confirm `Quest` UA sets `mode === 'quest3'` and keeps `#android-controls` hidden.
+  * Simulate `'enter-vr'` and `'exit-vr'` events; confirm camera rig switches cleanly between cockpit (`isXRActive === true`) and chase (`0 0 14`), `vrCockpitHud` updates text/bars, and 3D windshield fog matches `cockpitFogOpacity`.
+* **Neuro Isolation Check:** `git diff master -- js/neuro/` remains empty.
+* **Headset Check:** Open GitHub Pages link on Meta Quest 3 Browser, tap `ENTER VR`, verify stereoscopic depth clarity, HUD readability inside headset, and clean return on `exit-vr`.
+
+---
+
+## Milestone 3: True 360° Cosmic Starfield & Guided Narrow VR Flight Corridor (Quest 3 + Android)
+
+**Goal:** Upgrade the 3D space environment from a flat forward-facing backdrop into a **true 360° spherical cosmos** surrounding the pilot in all directions—paired with a **crisp, narrow playable flight corridor** and subtle cockpit canopy framing for zero motion sickness in Quest 3 and Android browsers.
+
+### Implementation Steps
+1. **360° Spherical Starfield & Surround Celestial Bodies (`js/vr/environment.js`):**
+   * Replace front-only box distribution (`z ∈ [-210, -20]`) with **full spherical 360° star shell layers** surrounding the camera (`r ∈ [45, 220]`, full azimuth `0..2π` and elevation `-π/2..+π/2`), recycling stars smoothly along `+Z` (or wrapping cleanly behind-to-front) so looking left, right, up, down, or behind in Quest 3 VR (or gyro/Cardboard on Android!) reveals seamless deep-space parallax everywhere.
+   * Distribute Solar-System planets, rings, and additive nebulae across wide lateral and overhead/underneath celestial coordinates across all 3 themes (`Deep Cosmos`, `Crimson Expanse`, `Amethyst Void`), maintaining calm ADHD sensory hygiene.
+   * **Optional Android Enhancement:** Enable clean A-Frame `look-controls` gyroscopic look option or Cardboard stereo view button strictly as an opt-in mobile toggle when `vr-cockpit-hud` is ready, so Android users also experience the 360° starfield cleanly!
+2. **Guided Narrow Corridor Rails & 3D Cockpit Frame (`js/vr/corridor-rails.js` + `js/vr/cockpit-fx.js`):**
+   * Render subtle, low-opacity holographic boundary rails / depth chevrons framing the playable tunnel (`X ∈ [-6.5, +6.5]`, `Y ∈ [-3.5, +3.5]`) extending along `-Z`, helping VR depth judgment for incoming asteroids without cluttering the center view.
+   * Enforce strict `PLAYABLE_EXCLUSION_ZONE` (`|X| <= 9.5, |Y| <= 4.8`) so peripheral 3D distractors stay outside the narrow rails in the pilot's periphery.
+   * Add a lightweight minimalist 3D cockpit canopy struts geometry (resting frame around FOV) during `isXRActive` to anchor vestibular balance and eliminate simulator sickness.
+
+### Milestone 3 Tests & Checks
+* **Automated Node Suite:**
+  * Verify `SpaceEnvironment.makeStars()` generates points distributed across all 6 spatial octants/hemispheres (`+X, -X, +Y, -Y, +Z, -Z`) rather than solely `-Z`.
+  * Verify corridor boundary guides align accurately to `±6.5` (X) and `±3.5` (Y) and never block asteroid ray/collision zones.
+  * Confirm `DistractorSystem` spatial exclusion continues rejecting spawns inside `PLAYABLE_EXCLUSION_ZONE`.
+* **Performance Check:** Confirm draw calls and star particle count maintain smooth frame pacing (`>= 60 FPS` on Android mobile, `>= 72–90 FPS` on Quest 3).
+
+---
+
+## Milestone 4: Full Meta Quest 3 Controllers, VR Menus & Final EEG-Ready Workflow
+
+**Goal:** Deliver complete hands-on **Meta Quest 3 Touch Plus controller** gameplay, in-VR menus, haptics, and verify the end-to-end **True-VR EEG Neurofeedback workflow** ready for Muse 2.0 / Emotiv Insight 1.0 integration.
+
+### Implementation Steps
+1. **Meta Quest 3 Controller Driver (`js/vr/xr-input.js`) + Analog Steering (`js/vr/ship.js`):**
+   * Attach `<a-entity id="left-hand" oculus-touch-controls="hand: left">` and `<a-entity id="right-hand" oculus-touch-controls="hand: right">` with `laser-controls` (visible in menus/pause).
+   * Map **Thumbsticks (Left or Right, 0.12 deadzone)** to `ShipController.setAnalogInput(ax, ay)`:
+     * Uses continuous `[-1, 1]` axes fed directly through `NeuroEffectEngine`'s exact `speedFactor`, `responsiveness`, and `tiltSmoothingRate` formulas.
+     * Registers seamlessly with `ShipController.isMovingInputActive()` so active VR thumbstick flight satisfies the anti-idling check cleanly.
+   * Map **Controller Buttons:**
+     * `A` / `Trigger`: Start mission, Resume from pause, or Skip `Getting Familiar` warmup (`[Space]` equivalent).
+     * `B` / `Y` / `Grip`: Pause / Continue toggle (`[P]` equivalent).
+     * `X`: Recenter headset horizon / toggle subtle Head-Tilt Assist mode (optional tilt steering when thumbsticks are idle).
+   * **Haptic Feedback:** Trigger `gamepad.hapticActuators[0].pulse(intensity, durationMs)` on asteroid impact (`onHit`), Shield Wave blast, and mid-session 3D upgrade gifts.
+2. **In-VR Interactive Pre-Flight, Pause & EEG Status Panel (`js/vr/vr-cockpit-hud.js`):**
+   * Add raycaster-clickable 3D UI cards inside VR for Pre-Flight configuration (**Ship**, **Environment**, **Companion**, **BEGIN FLIGHT**), **Pause / Resume / Restart**, and an **In-VR EEG Telemetry Strip** displaying read-only live status (`SIMULATOR` vs `LIVE EEG STREAM`) + live Attention/Relaxation/Workload/Fatigue/Distraction bars read purely from `neuro.step()`.
+3. **Final End-to-End EEG + Quest 3 Workflow Verification:**
+   * Verify attaching an external signal provider (`gameComp.neuro.setSignalProvider(...)` or `ingestExternalSignals(...)` as documented in [EEG_ARCHITECTURE_INTEGRATION.md](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/EEG_ARCHITECTURE_INTEGRATION.md) and [EEG_DEVICE_GUIDES_MUSE2_EMOTIV_INSIGHT.md](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/EEG_DEVICE_GUIDES_MUSE2_EMOTIV_INSIGHT.md)) smoothly drives:
+     * VR analog thumbstick responsiveness & cockpit fog opacity (`attention`)
+     * VR `2.0x` Flow progress bar acceleration (`relaxation`)
+     * Dynamic corridor asteroid speed & density (`cognitiveLoad`)
+     * 12s Restorative Safe Dock autopilot + 432 Hz chords + hull repair (`fatigue`)
+     * Peripheral neon distractor storms & haptic Shield Wave purge (`distractionLevel` + sustained `attention`)
+4. **Fast-Forward Merge & Deployment:**
+   * Merge `quest3-compatible-true-vr` cleanly into `android-mobile-compatible` and `master`, push to GitHub, and verify all 3 target platforms (**Desktop**, **Android Phone**, **Meta Quest 3**) from the single GitHub Pages URL.
+
+### Milestone 4 Tests & Checks
+* **Automated Node Suite:**
+  * Analog thumbstick input (`ax`, `ay`), deadzone filtering (`< 0.12`), attention-scaled responsiveness parity, and `isMovingInputActive()` anti-idling clearing.
+  * Controller button events triggering Warmup Skip, Pause/Continue, and Restart cleanly.
+  * Haptic pulse mock invocation on `onHit()` and `triggerShieldWave()`.
+  * Full End-to-End Workflow Test: external EEG stream provider (`setSignalProvider`) driving Quest 3 `isXRActive === true` cockpit HUD + analog controller steering + Safe Dock + Shield Wave + 4-level gift spacing simultaneously.
+* **Final Cleanliness Check:** `git diff master -- js/neuro/` stays empty; all `node tools/test_improvements.js` suites pass 100%; clean fast-forward merge tested before pushing.
+
+---
+
+## 5. Implementation & Concepts Quick Reference
+
+### Key Engineering Concepts Used Across Milestones
+1. **A-Frame 1.8.0 `xr-mode-ui` vs. Deprecated `vr-mode-ui`:** A-Frame 1.8+ binds the Enter VR button UI to `xr-mode-ui`; keeping `xr-mode-ui="enabled: false"` on Android phone prevents the bottom-right VR button collision, while toggling `enabled: true` on `quest3` cleanly exposes WebXR entry.
+2. **2D DOM vs. Diegetic 3D HUD Mirroring:** HTML/CSS overlays cannot render inside WebXR stereoscopic layers. Keeping `GameHudUI` as a presentation adapter that forwards `syncHudState(...)` updates to `VRCockpitHUD` whenever `isXRActive` is true ensures zero duplicate game-state logic.
+3. **Vestibular Comfort & Cognitive Hygiene in VR (ADHD Safety):** A fixed subtle cockpit canopy frame reduces vection/motion sickness during 6DoF flight, while keeping central corridor star density balanced and non-punitive feedback smooth (3D gradual fog & emerald Safe Dock shield instead of jarring flashes) preserves clinical safety.
+4. **Decoupled File Ownership for Parallel Merging:**
+   * **EEG Branch owns:** `js/neuro/*`
+   * **Android + Quest 3 True-VR Branch owns:** `js/vr/*`, `js/game/ui-hud.js`, `#android-controls` / `#scene` in `index.html`, `style.css`
+   * **Shared thin bridge:** `js/game/game.js` (strictly wiring `neuro` directives $\leftrightarrow$ `vr` + `ui-hud`)
