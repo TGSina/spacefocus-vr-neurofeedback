@@ -114,3 +114,10 @@ Run the automated test suite with Node.js:
 node tools/test_improvements.js
 ```
 Verifies anti-camping defense, 3 ship variants, modular upgrades, celestial environments, 4-level gift spacing, judge shortcuts, mode overlap elimination, 8-second Getting Familiar warmup mode, 0.4s hit freeze, anti-idling stationary targeting, and the modular EEG/VR architecture contract.
+
+---
+
+## EEG Hardware Setup Guides
+
+* [EEG_ARCHITECTURE_INTEGRATION.md](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/EEG_ARCHITECTURE_INTEGRATION.md) — Subsystem isolation overview & `SignalAcquisition` streaming API (`setSignalProvider` / `ingestExternalSignals`).
+* [EEG_DEVICE_GUIDES_MUSE2_EMOTIV_INSIGHT.md](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/EEG_DEVICE_GUIDES_MUSE2_EMOTIV_INSIGHT.md) — Step-by-step developer guides for **Muse 2.0** (Web Bluetooth `muse-js` / BrainFlow) and **Emotiv Insight 1.0** (Cortex API WebSocket `wss://localhost:6868`).
