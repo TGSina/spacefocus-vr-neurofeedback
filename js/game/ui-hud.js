@@ -47,13 +47,48 @@ class GameHudUI {
     this.familiarCountdownSec = document.getElementById('familiar-countdown-sec');
     this.skipFamiliarBtn = document.getElementById('skip-familiar-btn');
 
+    // Android-Only Mobile Touch Controls (UI-only; no neuro/EEG changes)
+    this.androidControls = document.getElementById('android-controls');
+    this.touchDpad = document.getElementById('touch-dpad');
+    this.androidPauseBtn = document.getElementById('android-pause-btn');
+    this.touchDirButtons = [
+      { el: document.getElementById('touch-up'), dir: 'ArrowUp' },
+      { el: document.getElementById('touch-down'), dir: 'ArrowDown' },
+      { el: document.getElementById('touch-left'), dir: 'ArrowLeft' },
+      { el: document.getElementById('touch-right'), dir: 'ArrowRight' }
+    ];
+    this.isAndroid = false;
+
     // Banner / flash timers
     this.flashTimeout = null;
     this.upgradeBannerTimeout = null;
     this.shieldBannerTimeout = null;
 
     this.boundListeners = [];
+    this.refreshPlatformState();
     this.bindEvents();
+  }
+
+  detectAndroidDevice() {
+    if (typeof navigator === 'undefined') return false;
+    const ua = navigator.userAgent || '';
+    const uaDataPlatform = navigator.userAgentData && navigator.userAgentData.platform;
+    return /Android/i.test(ua) || uaDataPlatform === 'Android';
+  }
+
+  refreshPlatformState() {
+    this.isAndroid = this.detectAndroidDevice();
+    if (document.body && document.body.classList) {
+      document.body.classList.toggle('android-device', this.isAndroid);
+    }
+    // Collapse #neuro-panel accordion initially on Android phones so the flight corridor isn't covered
+    if (this.isAndroid && typeof document.querySelector === 'function') {
+      const neuroDetails = document.querySelector('#neuro-panel details');
+      if (neuroDetails && typeof neuroDetails.removeAttribute === 'function') {
+        neuroDetails.removeAttribute('open');
+        neuroDetails.open = false;
+      }
+    }
   }
 
   addDomListener(el, type, handler) {
@@ -89,6 +124,69 @@ class GameHudUI {
     this.bindCardGroup('#pet-selector .selection-card', 'pet', (val) => {
       if (typeof this.callbacks.onSelectPet === 'function') this.callbacks.onSelectPet(val);
     });
+
+    this.bindAndroidTouchControls();
+  }
+
+  bindAndroidTouchControls() {
+    if (this.androidPauseBtn) {
+      this.addDomListener(this.androidPauseBtn, 'click', (e) => {
+        if (e && e.stopPropagation) e.stopPropagation();
+        if (typeof this.callbacks.onTogglePause === 'function') {
+          this.callbacks.onTogglePause();
+        }
+      });
+    }
+
+    const dirLabels = {
+      ArrowUp: 'UP',
+      ArrowDown: 'DOWN',
+      ArrowLeft: 'LEFT',
+      ArrowRight: 'RIGHT'
+    };
+
+    for (const item of this.touchDirButtons) {
+      const btn = item.el;
+      const dir = item.dir;
+      if (!btn) continue;
+
+      const press = (e) => {
+        if (e && e.preventDefault) e.preventDefault();
+        if (btn.setPointerCapture && e && e.pointerId !== undefined) {
+          try { btn.setPointerCapture(e.pointerId); } catch (_) {}
+        }
+        if (btn.classList) btn.classList.add('pressed');
+        this.setLastKey(dirLabels[dir] || dir);
+        if (typeof this.callbacks.onTouchDirection === 'function') {
+          this.callbacks.onTouchDirection(dir, true);
+        }
+      };
+
+      const release = (e) => {
+        if (e && e.preventDefault) e.preventDefault();
+        if (btn.classList) btn.classList.remove('pressed');
+        if (typeof this.callbacks.onTouchDirection === 'function') {
+          this.callbacks.onTouchDirection(dir, false);
+        }
+      };
+
+      this.addDomListener(btn, 'pointerdown', press);
+      this.addDomListener(btn, 'pointerup', release);
+      this.addDomListener(btn, 'pointercancel', release);
+      this.addDomListener(btn, 'pointerleave', release);
+      this.addDomListener(btn, 'lostpointercapture', release);
+      this.addDomListener(btn, 'contextmenu', (e) => {
+        if (e && e.preventDefault) e.preventDefault();
+      });
+    }
+  }
+
+  clearTouchButtonStates() {
+    for (const item of this.touchDirButtons) {
+      if (item.el && item.el.classList) {
+        item.el.classList.remove('pressed');
+      }
+    }
   }
 
   bindCardGroup(selector, dataAttr, onSelect) {
@@ -140,6 +238,7 @@ class GameHudUI {
 
   setStatePresentation(state, { safeDockActive, familiarActive }) {
     document.body.classList.toggle('playing', state === 'playing');
+    document.body.classList.toggle('paused', state === 'paused');
     document.body.classList.toggle('gameover', state === 'gameover');
     document.body.classList.toggle('safedock', safeDockActive);
 
@@ -154,6 +253,22 @@ class GameHudUI {
     }
     if (this.preflightSelection) {
       this.preflightSelection.hidden = (state === 'paused');
+    }
+
+    // Android-only controls visibility & Pause/Continue state
+    const showAndroidControls = this.isAndroid && (state === 'playing' || state === 'paused');
+    if (this.androidControls) {
+      this.androidControls.hidden = !showAndroidControls;
+    }
+    if (this.touchDpad) {
+      this.touchDpad.hidden = (state !== 'playing');
+    }
+    if (this.androidPauseBtn) {
+      this.androidPauseBtn.hidden = !showAndroidControls;
+      this.androidPauseBtn.textContent = state === 'paused' ? '▶ CONTINUE' : '⏸ PAUSE';
+    }
+    if (state !== 'playing' || safeDockActive) {
+      this.clearTouchButtonStates();
     }
   }
 

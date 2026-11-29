@@ -62,6 +62,20 @@ AFRAME.registerComponent('space-game', {
       onSelectPet: (petId) => {
         this.selectedPet = petId;
         this.updatePetVisibility();
+      },
+      onTouchDirection: (dir, pressed) => {
+        if (pressed) {
+          this.sound.init();
+          this.sound.resume();
+        }
+        if (this.state === 'playing' || !pressed) {
+          this.ship.setTouchKey(dir, pressed);
+        }
+      },
+      onTogglePause: () => {
+        this.sound.init();
+        this.sound.resume();
+        this.togglePause();
       }
     });
 
@@ -162,7 +176,10 @@ AFRAME.registerComponent('space-game', {
       safeDockActive: this.safeDockActive,
       familiarActive: this.familiarActive
     });
-    if (state !== 'playing') this.ship.keys.clear();
+    if (state !== 'playing') {
+      this.ship.keys.clear();
+      if (this.ship.clearTouchKeys) this.ship.clearTouchKeys();
+    }
   },
 
   reset: function () {

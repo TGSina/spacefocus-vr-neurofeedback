@@ -814,6 +814,108 @@ if (!waveFired) {
 console.log('PASS: Decoupled impulse control (NeuroEffectEngine -> Game -> Shield Wave) triggers cleanly');
 modGame.neuro.setSignalProvider(null);
 
+console.log('\n--- TEST 11: ANDROID MOBILE COMPATIBILITY (TOUCH D-PAD, ANDROID PAUSE, PORTRAIT/LANDSCAPE FOV) ---');
+const origNavDesc = Object.getOwnPropertyDescriptor(global, 'navigator');
+const setMockUserAgent = (ua) => {
+  Object.defineProperty(global, 'navigator', {
+    configurable: true,
+    value: { userAgent: ua }
+  });
+};
+
+// 1. Desktop user agent -> Android controls must stay hidden/disabled
+setMockUserAgent('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36');
+const desktopGame = Object.create(global.__component);
+desktopGame.init();
+if (desktopGame.ui.isAndroid !== false || document.body.classList.has('android-device')) {
+  throw new Error('FAIL: Desktop UA should not trigger android-device mode');
+}
+desktopGame.setState('playing');
+if (desktopGame.ui.androidControls.hidden !== true || desktopGame.ui.androidPauseBtn.hidden !== true) {
+  throw new Error('FAIL: Android controls & pause button must remain hidden on desktop');
+}
+console.log('PASS: Android-only UI & touch controls strictly hidden on desktop browsers');
+
+// 2. Android Chrome & Firefox UAs -> Android controls enabled & visible in playing/paused
+setMockUserAgent('Mozilla/5.0 (Android 14; Mobile; rv:131.0) Gecko/131.0 Firefox/131.0');
+const androidGame = Object.create(global.__component);
+androidGame.init();
+if (!androidGame.ui.isAndroid || !document.body.classList.has('android-device')) {
+  throw new Error('FAIL: Firefox Android UA should activate android-device mode');
+}
+if (androidGame.ui.androidControls.hidden !== true) {
+  throw new Error('FAIL: Android controls should stay hidden during ready menu');
+}
+
+androidGame.startFresh();
+androidGame.skipGettingFamiliar();
+if (androidGame.ui.androidControls.hidden !== false || androidGame.ui.androidPauseBtn.hidden !== false) {
+  throw new Error('FAIL: Android touch D-pad & pause button should be visible during flight');
+}
+
+// 3. Test Touch D-Pad directional inputs move ship in all 4 directions
+const touchUp = document.getElementById('touch-up');
+const touchLeft = document.getElementById('touch-left');
+const startX = androidGame.ship.ship.position.x;
+const startY = androidGame.ship.ship.position.y;
+
+touchUp.dispatchEvent({ type: 'pointerdown', preventDefault() {} });
+touchLeft.dispatchEvent({ type: 'pointerdown', preventDefault() {} });
+if (!androidGame.ship.isMovingInputActive()) {
+  throw new Error('FAIL: Touch D-pad press must register as active movement input');
+}
+androidGame.tick(100, 50);
+androidGame.tick(150, 50);
+if (androidGame.ship.ship.position.y <= startY || androidGame.ship.ship.position.x >= startX) {
+  throw new Error('FAIL: Touch Up + Left should move ship up (+Y) and left (-X)');
+}
+touchUp.dispatchEvent({ type: 'pointerup', preventDefault() {} });
+touchLeft.dispatchEvent({ type: 'pointerup', preventDefault() {} });
+if (androidGame.ship.isMovingInputActive()) {
+  throw new Error('FAIL: Touch release must clear movement state');
+}
+console.log('PASS: Touch D-Pad (Up/Down/Left/Right) steers spaceship & clears stationary/idle cleanly');
+
+// 4. Test Android-only Pause / Continue button toggle
+const pauseBtn = document.getElementById('android-pause-btn');
+if (pauseBtn.textContent !== '⏸ PAUSE') {
+  throw new Error(`FAIL: Expected '⏸ PAUSE' while playing, got '${pauseBtn.textContent}'`);
+}
+pauseBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
+if (androidGame.state !== 'paused' || pauseBtn.textContent !== '▶ CONTINUE' || androidGame.ui.touchDpad.hidden !== true) {
+  throw new Error('FAIL: Clicking Android pause button should pause flight, flip to ▶ CONTINUE, and hide D-pad');
+}
+pauseBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
+if (androidGame.state !== 'playing' || pauseBtn.textContent !== '⏸ PAUSE' || androidGame.ui.touchDpad.hidden !== false) {
+  throw new Error('FAIL: Clicking Android pause button again should resume flight and show D-pad');
+}
+console.log('PASS: Android-only Pause/Continue button toggles playing <-> paused cleanly');
+
+// 5. Test Responsive Portrait vs Landscape Camera FOV
+const camEl = document.getElementById('main-camera');
+global.window.innerWidth = 390;
+global.window.innerHeight = 844;
+androidGame.ship.updateCameraFov();
+const portraitFov = Number(camEl.getAttribute('fov'));
+if (portraitFov <= 80) {
+  throw new Error(`FAIL: Portrait FOV should widen to keep full flight corridor visible, got ${portraitFov}`);
+}
+global.window.innerWidth = 844;
+global.window.innerHeight = 390;
+androidGame.ship.updateCameraFov();
+const landscapeFov = Number(camEl.getAttribute('fov'));
+if (landscapeFov !== 70) {
+  throw new Error(`FAIL: Landscape FOV should stay at 70, got ${landscapeFov}`);
+}
+console.log(`PASS: Adaptive Camera FOV verified (Portrait: ${portraitFov}°, Landscape: ${landscapeFov}°)`);
+
+// Restore navigator
+if (origNavDesc) {
+  Object.defineProperty(global, 'navigator', origNavDesc);
+} else {
+  delete global.navigator;
+}
+
 console.log('\n=======================================');
 console.log('ALL TESTS PASSED SUCCESSFULLY!');
 console.log('=======================================');

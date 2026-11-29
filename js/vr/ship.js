@@ -6,9 +6,11 @@
 class ShipController {
   constructor(shipEl, cameraRigEl) {
     this.shipEl = shipEl;
+    this.cameraRigEl = cameraRigEl;
     this.ship = shipEl.object3D;
     this.camera = cameraRigEl.object3D;
     this.keys = new Set();
+    this.touchKeys = new Set();
     this.baseSpeed = 6.8;
     this.lastPhysicalKey = null;
 
@@ -30,12 +32,19 @@ class ShipController {
     };
     this.onKeyDown = (event) => this.updateKey(event, true);
     this.onKeyUp = (event) => this.updateKey(event, false);
-    this.onBlur = () => this.keys.clear();
+    this.onBlur = () => {
+      this.keys.clear();
+      this.touchKeys.clear();
+    };
+    this.onResize = () => this.updateCameraFov();
     window.addEventListener('keydown', this.onKeyDown, true);
     window.addEventListener('keyup', this.onKeyUp, true);
     window.addEventListener('blur', this.onBlur);
+    window.addEventListener('resize', this.onResize);
+    window.addEventListener('orientationchange', this.onResize);
 
     this.setVariant('1');
+    this.updateCameraFov();
   }
 
   setVariant(variantId) {
@@ -139,12 +148,46 @@ class ShipController {
     this.lastPhysicalKey = code;
   }
 
+  setTouchKey(code, pressed) {
+    if (!this.movementCodes[code]) return;
+    if (!pressed || this.inAutopilot) {
+      this.touchKeys.delete(code);
+      return;
+    }
+    this.touchKeys.add(code);
+    this.lastPhysicalKey = code;
+  }
+
+  clearTouchKeys() {
+    if (this.touchKeys && typeof this.touchKeys.clear === 'function') {
+      this.touchKeys.clear();
+    }
+  }
+
+  updateCameraFov() {
+    const camEl = document.getElementById('main-camera');
+    if (!camEl || typeof camEl.setAttribute !== 'function') return;
+
+    const w = window.innerWidth || 1366;
+    const h = window.innerHeight || 768;
+    const aspect = w / Math.max(1, h);
+
+    // Keep desktop/landscape at 70deg; widen FOV in narrow portrait so full [-6.5, +6.5] corridor stays visible
+    let fov = 70;
+    if (aspect < 1.0) {
+      const desiredHorizTan = 0.54;
+      fov = Math.min(102, Math.max(70, (2 * Math.atan(desiredHorizTan / Math.max(0.35, aspect)) * 180) / Math.PI));
+    }
+    camEl.setAttribute('fov', fov.toFixed(1));
+  }
+
   setAutopilot(enabled) {
     this.inAutopilot = enabled;
     if (enabled) {
       if (this.keys && typeof this.keys.clear === 'function') {
         this.keys.clear();
       }
+      this.clearTouchKeys();
       this.vx = 0;
       this.vy = 0;
     }
@@ -152,6 +195,7 @@ class ShipController {
 
   reset() {
     this.keys.clear();
+    this.clearTouchKeys();
     this.vx = 0;
     this.vy = 0;
     this.inAutopilot = false;
@@ -162,6 +206,7 @@ class ShipController {
   }
 
   isMovingInputActive() {
+    if (this.touchKeys && this.touchKeys.size > 0) return true;
     if (!this.keys) return false;
     if (this.keys.size > 0) return true;
     return typeof this.keys.has === 'function' && (
@@ -201,11 +246,14 @@ class ShipController {
       ? flightInput.tiltSmoothingRate
       : (4.0 + 8.0 * attentionValue);
 
-    // Normal flight steering
-    let inputX = Number(this.keys.has('KeyD') || this.keys.has('ArrowRight')) -
-                 Number(this.keys.has('KeyA') || this.keys.has('ArrowLeft'));
-    let inputY = Number(this.keys.has('KeyW') || this.keys.has('ArrowUp')) -
-                 Number(this.keys.has('KeyS') || this.keys.has('ArrowDown'));
+    // Normal flight steering (physical keyboard OR Android touch directional buttons)
+    const rightHeld = this.keys.has('KeyD') || this.keys.has('ArrowRight') || this.touchKeys.has('KeyD') || this.touchKeys.has('ArrowRight');
+    const leftHeld = this.keys.has('KeyA') || this.keys.has('ArrowLeft') || this.touchKeys.has('KeyA') || this.touchKeys.has('ArrowLeft');
+    const upHeld = this.keys.has('KeyW') || this.keys.has('ArrowUp') || this.touchKeys.has('KeyW') || this.touchKeys.has('ArrowUp');
+    const downHeld = this.keys.has('KeyS') || this.keys.has('ArrowDown') || this.touchKeys.has('KeyS') || this.touchKeys.has('ArrowDown');
+
+    let inputX = Number(rightHeld) - Number(leftHeld);
+    let inputY = Number(upHeld) - Number(downHeld);
     const magnitude = Math.hypot(inputX, inputY);
     if (magnitude > 0) { inputX /= magnitude; inputY /= magnitude; }
 
@@ -240,6 +288,8 @@ class ShipController {
     window.removeEventListener('keydown', this.onKeyDown, true);
     window.removeEventListener('keyup', this.onKeyUp, true);
     window.removeEventListener('blur', this.onBlur);
+    window.removeEventListener('resize', this.onResize);
+    window.removeEventListener('orientationchange', this.onResize);
   }
 }
 
