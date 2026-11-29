@@ -1,137 +1,128 @@
-<div dir="rtl" style="text-align: right;">
+# Comprehensive Scenario Design & VR Neurofeedback Mechanics Document (ADHD Spacecraft System)
 
-# مستند جامع طراحی سناریو و مکانیک‌های نوروفیدبک واقعیت مجازی (سامانه فضاپیمای ADHD)
+This document is compiled based on cognitive neuroscience protocols and gamification principles for a Virtual Reality Neurofeedback system (built with the A-Frame WebXR framework). The objective of this system is to improve sustained attention, impulse control, and fatigue management in individuals with Attention-Deficit/Hyperactivity Disorder (ADHD).
 
-این مستند بر اساس پروتکل‌های علمی اعصاب شناختی و اصول بازی‌سازی (Gamification) برای سامانه نوروفیدبک مبتنی بر واقعیت مجازی (طراحی شده با فریم‌ورک A-Frame) تدوین شده است. هدف این سامانه، بهبود تمرکز، کنترل تکانه و مدیریت خستگی در افراد مبتلا به اختلال نقص توجه و بیش‌فعالی (ADHD) است.
+---
 
-## ۱. معرفی ورودی‌های سامانه (Input Parameters)
+## 1. System Input Parameters
 
-سامانه نوروفیدبک ما بر پایه ترکیبی از سیگنال‌های مغزی (ثبت‌شده توسط دستگاه EEG) و شاخص‌های رفتاری درون بازی کار می‌کند. ورودی‌های اصلی سامانه عبارتند از:
+Our neurofeedback system operates on a combination of brainwave biomarkers (recorded by an EEG device or simulated via the Judge Panel) and in-game behavioral metrics. The five primary input parameters are:
 
-1. **سطح توجه (Attention):** میزان تمرکز کاربر روی هدف بازی (جاخالی دادن از شهاب‌سنگ‌ها).
+1. **Attention Level (`0.00 - 1.00`):** The user's degree of focus on the primary task goal (navigating and dodging oncoming asteroids).
+2. **Relaxation Level (`0.00 - 1.00`):** Psychological calmness and absence of excessive muscular tension (controlling anxiety and stress).
+3. **Cognitive Workload (`0.00 - 1.00`):** The user's real-time mental strain relative to environmental complexity and task mastery.
+4. **Mental Fatigue (`0.00 - 1.00`):** Progressive performance decline due to continuous task engagement and neural processing depletion.
+5. **Distraction Level / Impulse Control (`0.00 - 1.00`):** Resistance against sudden peripheral visual and auditory distractors.
 
-2. **میزان ریلکسیشن/آرامش (Relaxation):** وضعیت آرامش روانی و عدم تنش عضلانی (کنترل اضطراب و استرس).
+---
 
-3. **بار شناختی (Cognitive Workload):** میزان فشار ذهنی کاربر بر اساس پیچیدگی محیط و تسلط او بر بازی.
+## 2. Signal Acquisition & Biomarker Extraction (EEG & Behavioral Sensors)
 
-4. **خستگی ذهنی (Mental Fatigue):** افت عملکرد در اثر استمرار بازی و کاهش توانایی پردازش عصبی.
+For each of the parameters above, a specific EEG biomarker mapping or behavioral metric is defined:
 
-5. **کنترل تکانه (Impulse Control / Distractibility):** میزان مقاومت در برابر محرک‌های مزاحم دیداری و شنوایی محیطی.
+* **Attention Acquisition:**
+  * **EEG Derivation:** Obtained by measuring EEG frequency band ratios over frontal/central sites. A decrease in Theta waves ($\theta$: 4–8 Hz) paired with an increase in Beta waves ($\beta$: 13–30 Hz) indicates elevated attention (Theta/Beta Ratio reduction).
+  * **Demo / Simulation Mode (A-Frame):** Adjusted in real time via the Judge Simulation HUD slider or keyboard shortcuts (`1` / `Shift+1`).
 
-## ۲. نحوه ثبت و استخراج پارامترها از EEG و سنسورها
+* **Relaxation Acquisition:**
+  * **EEG Derivation:** Measured via Sensorimotor Rhythm (SMR: 12–15 Hz) power elevation over central cortex areas accompanied by suppressed High-Beta activity (commonly linked to anxiety and muscle tension). Optionally cross-checked with jaw/forehead EMG electrodes to confirm physical relaxation.
+  * **Demo / Simulation Mode:** Normalized percentage scalar (`0.00` to `1.00`) representing sustained calm state.
 
-برای هر یک از پارامترهای فوق، یک الگوریتم پردازش سیگنال یا شاخص رفتاری تعریف شده است:
+* **Cognitive Workload vs. Mental Fatigue Acquisition:**
+  * **Cognitive Workload:** Assessed via frontal midline Theta (Fm$\theta$) dynamics, response-time variance, and obstacle encounter density per unit time.
+  * **Mental Fatigue:** Tracked via a composite model combining **rolling behavioral error rate (over the recent 5-minute / sliding window)** with **progressive increase in the Theta-to-Alpha ratio ($\theta/\alpha$)**.
 
-* **ثبت توجه (Attention):**
-  * **مبدل EEG:** از طریق سنجش نسبت باندهای فرکانسی مغز به دست می‌آید. کاهش امواج تتا ($\theta$: ۴-۸ هرتز) و افزایش امواج بتا ($\beta$: ۱۳-۳۰ هرتز) در ناحیه پیشانی (Frontal Lobe) به عنوان شاخص افزایش توجه ($\theta/\beta$ Ratio) محاسبه می‌شود.
-  * **حالت دمو (A-Frame):** از طریق اسلایدر دستی یا کلیدهای کنترلی شبیه‌ساز مغزی توسط داوران تنظیم می‌شود.
+* **Distraction / Impulse Control Acquisition:**
+  * Assessed by measuring steering trajectory deviation and attentional capture (ERP P300 attenuation) during sudden peripheral visual stimuli and spatialized audio cues.
 
-* **ثبت ریلکسیشن (Relaxation):**
-  * **مبدل EEG:** سنجش توان امواج SMR (۱۲-۱۵ هرتز) در نواحی مرکزی سر و کاهش امواج فرکانس بالای بتای متراکم (High-Beta) که معمولاً ناشی از انقباض عضلانی و اضطراب است. همچنین سنجش فعالیت الکترودهای الکترومیوگرافی (EMG) فک و پیشانی برای اطمینان از آرامش عضلانی.
-  * **حالت دمو:** به صورت یک مقدار درصدی (۰ تا ۱۰۰٪) که نشان‌دهنده پایداری و آرامش کاربر است.
+---
 
-* **ثبت بار شناختی و خستگی (Workload vs. Fatigue):**
-  * **بار شناختی:** بر اساس نرخ تغییرات سرعت پاسخ‌دهی و فرکانس مواجهه با موانع در واحد زمان سنجیده می‌شود.
-  * **خستگی:** با فرمول ترکیبی از **«نرخ خطای رفتاری در ۵ دقیقه گذشته»** به همراه **«افزایش تدریجی نسبت امواج تتا به آلفا ($\theta/\alpha$)»** ردیابی می‌شود.
+## 3. Exact Parameter Effects on Gameplay (Closed-Loop Biocybernetic Adaptation)
 
-* **ثبت کنترل تکانه:**
-  * با سنجش میزان انحراف خطای فرمان در هنگام بروز محرک‌های ناگهانی (مانند چشمک زدن ناگهانی صفحه یا پخش صداهای تصادفی در هدست) ارزیابی می‌شود.
+To prevent frustration, anxiety, and burnout, each parameter exerts a direct, perceptible influence on gameplay dynamics:
 
-## ۳. تاثیر دقیق پارامترها بر روی بازی (تنظیم پویای محیط)
+* **Attention Effect (Steering Agility & Cockpit Visibility):**
+  * **High Attention:** Lateral spacecraft agility scales up to **135%** (`0.35 + 1.00 * attention`) with instantaneous steering responsiveness, minimal rotational inertia, and harmonic cyan/variant-colored plasma thrust.
+  * **Low Attention:** Steering becomes sluggish (down to **35%**) with delayed inertial acceleration, and a milky fog overlay obscures the cockpit windshield below `0.50` attention as a non-punitive visual cue to refocus.
 
-برای جلوگیری از سرخوردگی (Frustration) یا خستگی کاربر، هر پارامتر تأثیر مستقیمی بر المان‌های بازی دارد:
+* **Relaxation Effect (2.0x Progress Multiplier):**
+  * When relaxation reaches $\ge 0.60$ alongside baseline attention ($\ge 0.50$), the performance progression multiplier elevates from `1x` to **`2.0x` (`×2.0 FLOW ACTIVE`)**. This discourages counterproductive strategies such as clenching muscles in order to concentrate.
 
-* **تاثیر توجه (چابکی فرمان):**
-  * وقتی توجه بالاست، شتاب و سرعت واکنش فرمان‌های راست و چپ فضاپیما آنی می‌شود تا کاربر به راحتی شهاب‌سنگ‌ها را رد کند.
-  * وقتی توجه افت می‌کند، فرمان‌پذیری فضاپیما تنبل (Sluggish) و کُند می‌شود و شیشه کابین فضاپیما مه‌آلود می‌شود تا عبور از موانع دشوار گردد.
+* **Key Distinction: Cognitive Workload vs. Mental Fatigue:**
+  * **Cognitive Workload (Adaptive Biocybernetic Scaling):** Relates to real-time cognitive demand. When cognitive load is **high** ($\ge 0.70$, user over-taxed), the system relieves the user by lowering obstacle density to `1`, widening spawn intervals (up to ~`2.25s`), and slowing obstacle velocity (`speedScale` down to `0.75x`). Conversely, when cognitive load is **low** ($\le 0.30$, surplus capacity), the challenge gradually scales up (`density = 2–3` multi-lane clusters, tighter intervals down to ~`0.50s`, and higher velocity up to `1.65x`) to maintain optimal engagement.
+  * **Mental Fatigue (Restorative Care Without Punishment):** Relates to cumulative neural resource depletion over time. Upon 2 consecutive collisions or critical fatigue ($\ge 0.80$–`0.85`), the game does **not** terminate with a "Game Over" penalty; instead, it engages a **12-second Autopilot / Safe Dock** recovery phase where an emerald shield envelops the ship, oncoming obstacles are diverted, 1 hull unit is repaired, and a guided respiration banner (`BREATHE IN... BREATHE OUT...`) with soothing 432 Hz tones plays.
 
-* **تاثیر ریلکسیشن (ضریب امتیاز 2x):**
-  * اگر کاربر هم‌زمان با داشتن توجه بالا، ریلکس و آرام باشد (بدون تنش عضلانی)، ضریب پاداش عملکرد او به جای $1x$ به $2x$ ارتقا می‌یابد. این مکانیک از استراتژی‌های نادرست مثل انقباض عضلانی برای تمرکز جلوگیری می‌کند.
+* **Impulse Control / Distraction Effect:**
+  * Peripheral visual distractors and audio chimes appear in outer viewport margins outside the protected central corridor. Sustaining high focus ($\ge 0.70$ attention) while resisting distractors charges and discharges a full-field **Shield Wave**, vaporizing oncoming asteroids, dissolving peripheral noise, and granting an instant `+15%` progress milestone boost.
 
-* **تفاوت کلیدی بار شناختی و خستگی (بخش حیاتی طراحی):**
-  * **بار شناختی (Cognitive Workload):** مربوط به سختی ذاتی مرحله است. اگر بار شناختی کاربر از ابتدا بالا تشخیص داده شود، بازی به صورت هوشمند تراکم شهاب‌سنگ‌ها را کاهش می‌دهد تا فرد دچار بار اضافه عصبی (Overload) نشود.
-  * **خستگی (Mental Fatigue):** مربوط به افت انرژی در طول زمان است. وقتی خستگی به آستانه بحرانی می‌رسد (افزایش خطاهای پی‌درپی)، بازی وارد فاز تنبیهی نمی‌شود؛ بلکه به مدت ۳۰ ثانیه وارد حالت **«ایستگاه فضایی امن (Autopilot / Safe Dock)»** می‌شود که در آن فضاپیما روی خودکار قرار می‌گیرد و کاربر فقط با تنفس عمیق، انرژی سپر سفینه را بازیابی می‌کند.
+---
 
-* **تاثیر کنترل تکانه:**
-  * در محیط پیرامون فضاپیما، موانع و صداهای مزاحم (Distractors) ایجاد می‌شود. اگر کاربر در حضور این شلوغی‌ها تمرکز خود را حفظ کند و مسیر را درست برود، پاداش ویژه دریافت می‌کند. اگر حواسش پرت شود، سیستم به صورت تطبیقی از شدت شلوغی‌ها می‌کاهد تا او به چرخه بازی برگردد.
+## 4. Three-Layered Reward, Upgrade & Integrity Mechanics
 
-## ۴. قوانین سیستم سه لایه پاداش و ارتقاهای درون‌بازی (Reward & Upgrade System)
+To maintain intrinsic motivation and avoid habituation or overstimulation in ADHD users, a multi-layered reinforcement system, pre-flight customization panel, and fair-play safeguards are integrated:
 
-برای حفظ انگیزه و جلوگیری از حواس‌پرتی کاربر ADHD، از ساختار پاداش‌دهی چندلایه استاندارد به همراه پنل انتخاب و ارتقاهای ماژولار استفاده شده است:
+### 4.1. Pre-Flight Configuration & Selection Panel
+Before launching a session, the user or therapist can customize visual and sensory preferences:
+* **Spaceship Selection (3 Distinct 3D Models):**
+  1. **Aegis Interceptor:** Sleek tactical scout with angled delta wings and cyan plasma thrusters (Agility build).
+  2. **Vanguard Cruiser:** Heavy armored explorer with reinforced hexagonal bulkheads and emerald outriggers (Armor build).
+  3. **Solaris Phantom:** Futuristic needle-dart fighter with **Neon Hot Pink & Sakura Rose** quantum blades and tri-vector thrusters, specifically contrasted against the black/purple Amethyst Void background.
+* **Cosmic Environment Selection (3 Solar-System Themes in Blue, Red & Black/Purple Palettes with Distinct Celestial Bodies):**
+  1. **Deep Cosmos (Blue Theme):** Cobalt void (`#020514`) with upper-left Neptune ice giant ($r=13.5$), lower-left Europa ice moon ($r=4.2$), center-right azure single-ringed planet ($r=8.0$, ring $r=14.5$), and distant blue-white star.
+  2. **Crimson Expanse (Red Theme):** Warm Martian/Jovian space (`#0e0407`) with massive banded Jupiter giant and wide dust ring ($r=16.0$, ring $r=24.5$), lower-left Mars rust planet ($r=7.5$), volcanic moon Io ($r=3.8$), and red dwarf star.
+  3. **Amethyst Void (Black & Purple Theme):** Deep cosmic obsidian void (`#05010a`) with bottom-left Saturn-style planet ($r=11.0$) featuring **double concentric neon rings** ($r=17.0$ inner violet, $r=22.2$ outer magenta), dark obsidian eclipse planet ($r=9.2$), lavender moonlet, and charcoal shadow satellite.
+* **Cockpit Companion Selection:**
+  1. **Solo Flight:** Minimalist clutter-free cockpit for sensory-sensitive users.
+  2. **Astro-Cat (Whiskers):** Floating holographic astronaut feline with expressive ears and visor.
+  3. **Cyber-Drone (Orby):** Floating aero-stabilized cyclops navigation drone with scanning ring.
 
-### ۴.۱. پنل پیکربندی و انتخاب پیش از پرواز (Pre-Flight Selection Panel)
-پیش از آغاز نشست، کاربر یا درمانگر می‌تواند المان‌های محیطی و ظاهری را شخصی‌سازی کند:
-* **انتخاب فضاپیما (۳ مدل متمایز سه‌بعدی):**
-  1. **Aegis Interceptor:** پرنده شناسایی چابک با بال‌های دلتا (طراحی متمرکز بر مانورپذیری و چابکی بالا).
-  2. **Vanguard Cruiser:** کاوشگر زره‌پوش سنگین با بدنه تقویت‌شده شش‌ضلعی و خروجی‌های مقاومتی.
-  3. **Solaris Phantom:** جنگنده رادارگریز صورتی نئونی فیوچریستیک با بال‌های کوانتومی رز و پیشرانه سه‌گانه صورتی درخشان (کنتراست و تفکیک دیداری عالی در برابر پس‌زمینه بنفش و مشکی).
-* **انتخاب محیط کیهانی (۳ اتمسفر منظومه خورشیدی در طیف‌های آبی، قرمز و مشکی/بنفش با چیدمان و سیارات کاملاً متمایز):**
-  1. **Deep Cosmos (تم آبی):** کهکشان سرمه‌ای کبالت (`#020514`) با غول یخی نپتون در بالا-چپ ($r=13.5$)، ماه یخی اروپا در پایین-چپ ($r=4.2$)، سیاره حلقه‌دار لاجوردی در راست ($r=8.0$) و ستاره سفید-آبی در دوردست.
-  2. **Crimson Expanse (تم قرمز):** شفق منظومه گرم مریخی و مشتری (`#0e0407`) با غول گازی عظیم مخطط با حلقه غباری عریض ($r=16.0$)، سیاره کویری مریخی در پایین-چپ ($r=7.5$)، قمر آتشفشانی گوگردی آیو ($r=3.8$) و ستاره کوتوله سرخ خورشیدی.
-  3. **Amethyst Void (تم مشکی و بنفش):** خلاء عمیق ظلمانی و پرتوافکنی ارغوانی (`#05010a`) با سیاره شکوهمند سبک زحل با **حلقه‌های دوگانه متمرکز نئونی** ($r=11.0$، حلقه‌ها تا شعاع ۲۲.۲)، سیاره خسوفی تاریک ابسیدین ($r=9.2$)، قمر اسطوخودوسی و قمر سایه زغالی.
-* **انتخاب همراه کابین (Companion Assistant):**
-  1. **پرواز انفرادی (Solo Flight):** کابین خلوت مینیمال برای کاربرانی که به کمترین محرک دیداری نیاز دارند.
-  2. **Astro-Cat (Whiskers):** ربات گربه هولوگرافیک شناور با کلاه و گوش‌های نشانگر.
-  3. **Cyber-Drone (Orby):** پهپاد ناوبری شناور با چشم اسکنر سیکلوپسی و بالچه‌های پایدارکننده.
+### 4.2. Modular 3-Part Ship Upgrades & Mid-Session Gifts
+Each spaceship features three dedicated modular 3D upgrades:
+1. **Wings Upgrade:** Aerodynamic energy aerofoils enhancing lateral agility (`+10%` speed bonus, `+15%` responsiveness boost).
+2. **Engine Thruster Upgrade:** Multi-stage overdrive afterburner nozzles boosting plasma exhaust scale and thrust aesthetics.
+3. **Shield / Hull Armor Upgrade:** Nanocomposite bow crest and reactive hull plates.
 
-### ۴.۲. قطعات قابل ارتقای فضاپیماها و هدایای تصادفی حین پرواز (Mid-Session Gifts)
-هر فضاپیما دارای ۳ قطعه ارتقای سه‌بعدی اختصاصی است:
-1. **بال‌ها (Wings Upgrade):** بالچه‌های آیرودینامیک با ریل‌های انرژی (افزایش چابکی و پایداری فرمان).
-2. **پیشرانه (Engine Thruster Upgrade):** نازل‌های پس‌سوز تقویتی و امواج مضاعف پلاسما (شتاب و خروجی پایدارتر).
-3. **زره بدنه / سپر (Shield/Hull Upgrade):** صفحات زرهی نانوکامپوزیت و تیغه بازتابنده انرژی روی کابین.
+* **Mid-Session Gift Spacing Rule (Every 4 Level Upgrades):** To prevent reward saturation and build meaningful long-term milestones, random gifts (Wings, Engine, Shield, or Companion Awakening/Aura) are not granted on every single level. Instead, a random uncollected gift is awarded strictly **every 4 level upgrades (at Levels 5, 9, 13, and 17)**, accompanied by an instant 3D upgrade reveal, congratulatory toast banner, audio fanfare, and unlocked HUD status chips.
 
-* **مکانیک هدایای میان‌جلسه با گام‌های ۴ مرحله‌ای (Mid-Session Gift Spacing):** به منظور جلوگیری از اشباع پاداش و ایجاد هدف‌گذاری ملموس و معنادار شناختی، اهدای قطعات ارتقاء و فعال‌سازی پت همراه به ازای هر تک‌مرحله صورت نمی‌گیرد؛ بلکه **دقیقاً به ازای هر ۴ لول ارتقاء (در لول‌های ۵، ۹، ۱۳ و ۱۷)**، سیستم به صورت تصادفی یکی از ۴ هدیه را از استخر هدایای باقی‌مانده (بال‌ها، پیشرانه، سپر، فعال‌سازی/هاله پرانرژی پت) به کاربر اعطا می‌کند. ارتقا با انیمیشن سه‌بعدی آنی، بنر تبریک و آیکون‌های چیپ وضعیت در HUD به نمایش درمی‌آید.
+### 4.3. Cognitive Reward Layers, Anti-Camping & Anti-Overlap Architecture
+1. **Continuous In-Game Reward:** Sustaining focus illuminates engine plasma flames in bright harmonic hues and triggers melodic pentatonic dodge chimes on clean bypasses.
+2. **Cumulative Progression Reward:** Bypassing obstacles fills the level progress bar (`4.0% * multiplier`), amplified by the 2x Relaxation multiplier; Shield Wave releases add an immediate `+15%` surge.
+3. **Full-Corridor Coverage & Anti-Camping Defense:** Obstacles span the entire maneuverable flight corridor ($X \in [-6.5, +6.5]$, $Y \in [-3.5, +3.5]$) and actively target outer sectors/corners (specifically top-left and corner hiding zones) if the pilot lingers there.
+4. **Mode Overlap Elimination & Safe Dock Isolation:**
+   * **Safe Dock Isolation:** During the 12s Autopilot recovery cruise, scoring (`onAvoided`), progress accumulation (`addProgress`), and level-ups (`levelUp`) are blocked. Manual keyboard steering is locked to avoid vector fighting, and all peripheral distractors are suppressed and cleared.
+   * **Shield Wave / Safe Dock Mutual Exclusivity:** Shield Wave cannot fire during Safe Dock, and activating Safe Dock immediately halts any active Shield Wave animation and clears conflicting banners.
+   * **Clean Preset Transitions:** Selecting another preset (`distractor_storm`, `flow`, etc.) or resetting signals cleanly exits Safe Dock without lingering timers or state leakage.
+   * **Banner Coordinate Separation:** Upgrade toast banners render at `top: 195px` so they never visually collide with Safe Dock (`top: 120px`) or Shield Wave (`top: 130px`) banners.
 
-### ۴.۳. لایه‌های پاداش شناختی، ضد کمپینگ و رفع تداخل مدها (Anti-Overlap Architecture):
-1. **ریوارد پیوسته (Continuous Reward - درون بازی):**
-   * برخورد نکردن با موانع، رنگ شعله موتور سفینه را به آبی درخشان و هارمونیک تبدیل می‌کند و فضایی آرامش‌بخش می‌سازد.
-2. **ریوارد تجمعی (Cumulative Reward):**
-   * با عبور موفقیت‌آمیز از موانع، نوار پیشرفت پر می‌شود و ضریب ۲ برابری آرامش (Relaxation 2x Flow Multiplier) سرعت آن را دوچندان می‌کند.
-   * **پاداش ویژه کنترل تکانه (Shield Wave):** مقاومت در برابر محرک‌های مزاحم پیرامونی، موج تخلیه هماهنگ سپر را آزاد می‌کند که موانع روبرو را منهدم کرده و ۱۵٪ پرش امتیازی فوری می‌دهد.
-3. **پوشش کامل کریدور پروازی و سیستم ضد کمپینگ (Anti-Camping):**
-   * رفع باگ امنیت گوشه بالا-چپ: موانع تمام گستره قابل مانور ($X \in [-6.8, +6.8]$ و $Y \in [-3.6, +3.6]$) را پوشش می‌دهند و در صورت توقف کاربر در گوشه‌ها، موانع مستقیماً به آن سکتور هدایت می‌شوند تا تمرکز فعال پیوسته حفظ گردد.
-4. **معماری تفکیک کامل و رفع تداخل مدها (Mode Overlap Elimination):**
-   * **ایزولاسیون کامل Safe Dock:** در زمان فعال بودن خلبان خودکار / ایستگاه امن، کسب امتیاز (`onAvoided`)، انباشت پیشرفت (`addProgress`) و ارتقای لول (`levelUp`) کاملاً متوقف می‌شود تا فلسفه بازتوانی عصبی بدون دغدغه رقابتی حفظ شود. همچنین ورودی‌های دستی فرمان غیرفعال شده و کلیه موانع انحرافی (Distractors) سرکوب و پاکسازی می‌شوند.
-   * **ناسازگاری شیلد موج با ایستگاه امن:** امکان شلیک هم‌زمان Shield Wave در حالت Safe Dock مسدود شده و با ورود به Safe Dock، هرگونه موج فعال پیشین بلافاصله خنثی می‌شود.
-   * **تغییر حالت تمیز بدون پسماند:** انتخاب هر پریست جدید داوری (نظیر `distractor_storm` یا `flow`) یا بازنشانی سیگنال‌ها، حالت Safe Dock را به صورت ایمن و بدون تداخل بنرها یا تایمرهای پس‌زمینه خاتمه می‌دهد.
-   * **تفکیک مختصات بنرهای شناور:** تنظیم ارتفاع بنر تبریک ارتقاء در `top: 195px` مانع از هرگونه هم‌پوشانی بصری با بنرهای اخطار یا شیلد موج می‌شود.
+### 4.4. Judge Keyboard Shortcuts (Live Evaluation Controls)
+To accelerate clinical/judge evaluation during testing:
+* **Pre-Flight Toggle (Default: OFF):** Located in Mission Setup Section 4 (`#toggle-judge-shortcuts`) with a live synced switch inside `#neuro-panel` (`#judge-shortcuts-active`). Displays `OFF` / glowing `ACTIVE` status and highlights shortcut key pills.
+* **Parameter Stepping ($\pm 0.10$, Clamped `[0.00, 1.00]`):**
+  * `Digit1` / `Numpad1` (+ `Shift` to increase, plain to decrease): **Attention**
+  * `Digit2` / `Numpad2` (+ `Shift` / plain): **Relaxation**
+  * `Digit3` / `Numpad3` (+ `Shift` / plain): **Cognitive Workload**
+  * `Digit4` / `Numpad4` (+ `Shift` / plain): **Mental Fatigue**
+  * `Digit5` / `Numpad5` (+ `Shift` / plain): **Distraction Level**
+  * `+` / `=` / `]` and `-` / `_` / `[`: Step the most recently modified parameter $\pm 0.10$.
+* **Judge Quick Test Presets:**
+  * `Z` (`F1`): **Deep Flow (2x)**
+  * `X` (`F2`): **Low Attention**
+  * `C` (`F3`): **Trigger Safe Dock**
+  * `V` (`F4`): **Distractor Storm**
+  * `B` (`F5` / `` ` ``): **Reset All Signals**
+* **Conflict-Free Key Mapping:** Zero collision with flight controls (`WASD`, Arrow Keys), Pause (`P`), Restart (`R`), Warmup Skip (`Space`), or Launch (`Enter`).
 
-### ۴.۴. کلیدهای میانبر کیبورد داوران و ارزیابی زنده (Judge Keyboard Shortcuts)
-برای تسریع و تسهیل ارزیابی داوران و ناظران بالینی در طول مسابقه و امکان تغییر سریع متغیرهای شناختی در حین پرواز:
-* **تاگل فعال‌سازی در پنل آغازین (بخش ۴ با حالت پیش‌فرض خاموش / Default: OFF):**
-  - به منظور جلوگیری از فشردن ناخواسته کلیدها توسط کاربر عادی در حین هدایت، تاگل اختصاصی در پنل پیش از پرواز تعبیه شده که به طور پیش‌فرض خاموش است.
-  - این کلید دارای کلید سوییچ همگام‌سازی‌شده زنده درون هدآپ شبیه‌ساز (`#neuro-panel`) نیز می‌باشد تا داور در هر لحظه بتواند میانبرها را فعال یا غیرفعال کند.
-  - با فعال شدن تاگل، نشانگر درخشان `ACTIVE` و راهنمای کلیدها در نوار پایین صفحه و کنار اسلایدرها و دکمه‌ها پدیدار می‌شود.
-* **کلیدهای گام‌دهی ۰.۱± برای ۵ متغیر نوروفیدبک (محدوده Clamped بین ۰.۰۰ تا ۱.۰۰):**
-  - `Digit1` یا `Numpad1`: کاهش توجه / همراه با `Shift`: افزایش توجه (Attention: ±0.1)
-  - `Digit2` یا `Numpad2`: کاهش آرامش / همراه با `Shift`: افزایش آرامش (Relaxation: ±0.1)
-  - `Digit3` یا `Numpad3`: کاهش بار شناختی / همراه با `Shift`: افزایش بار شناختی (Cognitive Load: ±0.1)
-  - `Digit4` یا `Numpad4`: کاهش خستگی ذهنی / همراه با `Shift`: افزایش خستگی ذهنی (Mental Fatigue: ±0.1)
-  - `Digit5` یا `Numpad5`: کاهش سطح حواس‌پرتی / همراه با `Shift`: افزایش سطح حواس‌پرتی (Distraction Level: ±0.1)
-  - کلیدهای `+` / `=` / `]` برای افزایش ۰.۱ و `-` / `_` / `[` برای کاهش ۰.۱ روی آخرین پارامتر فعال.
-* **کلیدهای میانبر سناریوهای تستی داوران (Judge Quick Test Presets):**
-  - کلید `Z` (یا `F1`): سناریوی Deep Flow (افزایش توجه به ۰.۸۵ و آرامش به ۰.۷۵ با ضریب ۲ برابری).
-  - کلید `X` (یا `F2`): سناریوی Low Attention (کاهش توجه به ۰.۲۵ و لختی فرمان و مه کابین).
-  - کلید `C` (یا `F3`): سناریوی Trigger Safe Dock (افزایش خستگی به ۰.۸۵ و ورود به فاز خلبان خودکار و ریتم تنفس).
-  - کلید `V` (یا `F4`): سناریوی Distractor Storm (افزایش حواس‌پرتی به ۰.۸۵ و تست پایداری و شلیک Shield Wave).
-  - کلید `B` (یا `F5` / `~`): سناریوی Reset All Signals (بازگردانی فوری تمامی متغیرها به مقادیر پایه).
-* **عدم تداخل تضمین‌شده با کلیدهای گیم‌پلی:**
-  - هیچ‌یک از کلیدهای میانبر داوری با کلیدهای اصلی هدایت (`WASD`، کلیدهای جهتی Arrow Keys)، توقف (`P`)، شروع مجدد (`R`)، یا آغاز پرواز (`Enter`) تداخل ندارند.
+### 4.5. Getting Familiar Mode (Initial Warmup & Free Movement Calibration)
+To align with anxiety-free ADHD rehabilitation protocols:
+* **8-Second Calibration Phase (5–10s default range):** Every fresh mission launch (`BEGIN FLIGHT` or `R`) begins in **Getting Familiar** mode.
+* **Obstacle-Free & Distractor-Free Corridor:** Obstacle and distractor spawning is inhibited so the player can freely test movement keys, lateral steering, and viewport boundaries without collision anxiety.
+* **Countdown Banner & Quick Skip:** Displays an active top banner (`ASTEROID CORRIDOR IN: 8s`) with a `SKIP [SPACE]` trigger to enter the active asteroid corridor immediately.
 
-### ۴.۵. مد آشنایی و کالیبراسیون آغازین پرواز (Getting Familiar Mode)
-جهت انطباق کامل با پروتکل‌های توانبخشی شناختی و فراهم آوردن فرصت سازگاری حرکتی برای کودکان ADHD بدون اضطراب اولیه:
-* **فاز کالیبراسیون ۸ ثانیه‌ای (بازه استاندارد ۵ تا ۱۰ ثانیه):** با شروع هر نشست پرواز (کلیک روی BEGIN FLIGHT یا فشردن کلید `R`)، بازی به صورت پیش‌فرض وارد مد «Getting Familiar» می‌گردد.
-* **آزادی کامل مانور و هدایت بدون هیچ‌گونه مانع یا محرک مزاحم:** در طول این بازه، تولید سیارک‌ها و محرک‌های مزاحم پیرامونی کاملاً مسدود بوده و صحنه پاکسازی می‌شود تا کاربر بدون نگرانی از برخورد یا کسر امتیاز، پاسخ‌دهی کلیدهای حرکتی (`WASD` یا پیکان‌های جهت‌نما)، شتاب جانبی و واکنش شعله‌های پلاسما را بیازماید.
-* **بنر راهنما با تایمر معکوس و امکان پرش سریع (Skip):** یک بنر نئونی در بالای تصویر، شمارش معکوس ورود به کریدور اصلی را نشان می‌دهد (`ASTEROID CORRIDOR IN: 8s`). کاربر یا داور می‌تواند با فشردن کلید `Space` یا کلیک روی دکمه `SKIP`، در هر لحظه فاز آشنایی را به پایان رسانده و ورود موانع را آغاز کند.
-* **انتقال روان به فاز عملیاتی:** با صفر شدن تایمر، افکت صوتی و پیام `CORRIDOR ENGAGED` پخش شده و جریان شهاب‌سنگ‌ها به صورت طبیعی از عمق صحنه وارد می‌شوند.
-
-### ۴.۶. بازی جوانمردانه، قفل پیشرفت پس از برخورد و سیستم ضد ایستایی (Fair Play, Hit Freeze & Anti-Idling)
-جهت تضمین اعتبار ارزیابی شناختی و جلوگیری از سوءاستفاده‌های رفتاری (Exploitation):
-* **قفل پیشرفت در برخورد (Impact Progress Freeze 0.4s):**
-  - با برخورد فضاپیما به هر شهاب‌سنگ، نوار پیشرفت دقیقاً در مقدار فعلی خود متوقف شده و هیچ‌گونه افزایشی نمی‌یابد.
-  - یک پنجره زمانی فریز ۰.۴ ثانیه‌ای بلافاصله فعال می‌شود؛ در طول این پنجره، هر دو مکانیزم افزایش پیشرفت زمانی (`tick continuous progress`) و ثبت امتیاز عبور از موانع (`onAvoided`) برای سیارک‌های هم‌جوار در خوشه‌ها کاملاً مسدود می‌گردد. این امر مانع از دریافت غیرمنصفانه امتیاز یا پیشرفت ناشی از سنگ‌های نزدیک در لحظه تصادف می‌شود.
-* **سیستم ضد بی‌حرکتی و شکار ایستایی (Anti-Idling & Stationary Targeting):**
-  - **ممنوعیت بازی منفعلانه و تنبلی (Anti-Lazy Play):** چنانچه فضاپیما در هر نقطه از کریدور پرواز (مرکز یا هر موقعیت دیگر) به مدت بیش از ۱.۰ ثانیه متوقف مانده و ورودی حرکتی نداشته باشد (`isStationary = true`)، کسب امتیاز نورونی و پر شدن نوار پیشرفت متوقف می‌گردد.
-  - **شکار مستقیم فضاپیمای ساکن:** سیستم تولید موانع با تشخیص حالت ایستایی، بلافاصله زمان وقفه پرتاب را تسریع کرده و شهاب‌سنگ‌ها را مستقیماً به مختصات دقیق فضاپیمای ساکن ($X_{ship}, Y_{ship}$) پرتاب می‌کند تا خلبان ناچار به مانور فعال و هدایت پیوسته شود. با دریافت اولین ورودی حرکتی و تغییر موقعیت، وضعیت ایستایی بلافاصله برطرف شده و جریان عادی بازی از سر گرفته می‌شود.
-
-</div>
+### 4.6. Fair Play Mechanics: Impact Progress Freeze & Anti-Idling Defense
+To guarantee objective cognitive assessment and prevent exploit behaviors:
+* **Impact Progress Freeze (`0.4s` Window):**
+  * Upon obstacle collision (`onHit`), the progress bar freezes immediately at its current value without advancing.
+  * A strict `0.4`-second freeze window (`hitFreezeDuration = 0.4`) immediately begins, blocking both continuous progress trickling (`tick`) and `onAvoided` neuro point/progress rewards from nearby cluster obstacles passing close to the collision moment.
+* **Anti-Idling & Stationary Targeting (Prohibiting Lazy Play):**
+  * **Stationary Detection:** If the ship remains idle in any corridor position (center or elsewhere) without movement input or meaningful displacement for $\ge 1.0$ second, `isStationary` engages and blocks all passive point accumulation and progress trickling.
+  * **Direct Coordinate Targeting:** While stationary, asteroid spawn cooldowns are accelerated ($\le 0.65$s initial clamp, $\le 0.75$s subsequent cap) and oncoming obstacles are spawned directly on the ship's $(X_{ship}, Y_{ship})$ coordinates to compel active spatial dodging. Movement input immediately clears the stationary state and resumes normal play.

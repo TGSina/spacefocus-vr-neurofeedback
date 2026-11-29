@@ -1,230 +1,198 @@
-# گزارش جامع ارتقاء و تغییرات سیستم نوروفیدبک واقعیت مجازی (Stage 3+)
+# Comprehensive Neurofeedback VR Upgrade & Changelog Report (Stage 3+)
 
-این سند تشریح‌کننده کلیه تغییرات، منطق پیاده‌سازی‌شده و ساختار ماژولار ارتقاءیافته در پروژه **Space Focus** جهت انطباق کامل با شیوه‌نامه داوری چالش دیدافزا و دانشگاه صنعتی امیرکبیر است.
-
----
-
-## ۱. پنل شبیه‌ساز داوری (Judge Simulation HUD)
-
-با توجه به عدم نیاز به سخت‌افزار فیزیکی EEG/VR طبق قوانین مسابقه، یک پنل ۲ بعدی تعاملی با ۵ پارامتر شناختی پیاده‌سازی شد تا داوران بتوانند به صورت آنی تمامی حلقه‌های فیدبک را بررسی کنند:
-
-1. **توجه (Attention - نسبت $\theta/\beta$):**
-   - دامنه: `0.00` تا `1.00`
-   - کنترل مستقیم چابکی، شتاب، سرعت مانور جانبی سفینه و شفافیت دید کابین.
-2. **آرامش/ریلکسیشن (Relaxation - توان امواج SMR):**
-   - دامنه: `0.00` تا `1.00`
-   - با عبور از آستانه `0.60`، ضریب پیشرفت نوار پاداش را به **2.0x** افزایش می‌دهد.
-3. **بار شناختی (Cognitive Workload):**
-   - دامنه: `0.00` تا `1.00`
-   - تنظیم پویای تراکم و نرخ تولید شهاب‌سنگ‌ها، اسپاون‌های خوشه‌ای (Cluster Spawns) و تغییر سرعت موانع.
-4. **خستگی ذهنی (Mental Fatigue):**
-   - دامنه: `0.00` تا `1.00`
-   - بر اساس نرخ خطاهای متوالی یا اسلایدر دستی؛ با عبور از مرز بحرانی، فاز ریکاوری بدون تنبیه را فعال می‌کند.
-5. **سطح حواس‌پرتی (Distraction Level):**
-   - دامنه: `0.00` تا `1.00`
-   - تولید المان‌های دیداری و شنیداری مزاحم در حاشیه میدان دید و آزمون کنترل تکانه.
-
-### کلیدهای پیش‌تنظیم داوری (1-Click Presets):
-- **⚡ Deep Flow (2x):** شبیه‌سازی تمرکز و آرامش بالا همزمان با فعال شدن ضریب دوبرابر.
-- **💤 Low Attention:** شبیه‌سازی حواس‌پرتی شدید (سفینه تنبل + کابین مه‌آلود).
-- **🛑 Trigger Safe Dock:** شبیه‌سازی بار اضافه و خستگی بحرانی و ورود به ایستگاه امن.
-- **💥 Distractor Storm:** شبیه‌سازی هجوم محرک‌های مزاحم پیرامونی برای تست شیلد موج انرژی.
+This document records the technical changes, implemented biocybernetic logic, and modular architecture upgrades in the **Space Focus** project developed for the **DidAfza & Amirkabir University of Technology VR Neurofeedback Challenge**.
 
 ---
 
-## ۲. نگاشت منطق شناختی بر گیم‌پلی
+## 1. Judge Simulation HUD (`#neuro-panel`)
 
-### الف) توجه به چابکی و دید کابین (Attention $\rightarrow$ Agility & Fog)
-- **شتاب و چابکی:** سرعت مانور بین ۳۵٪ تا ۱۳۵٪ سرعت پایه متغیر است. علاوه بر سرعت، تاخیر اینرسی فرمان (Inertial Responsiveness) به توجه متصل شده است؛ در توجه پایین، فرمان با تاخیر و لختی عمل می‌کند.
-- **مه کابین:** در توجه زیر `0.50`، افکت بصری مه‌آلودگی روی شیشه کابین فعال می‌شود تا چالش شناختی را تشدید کند.
-- **پاداش پیوسته:** شعله موتور سفینه در تمرکز بالا به رنگ آبی درخشان و هارمونیک پلاسما درمی‌آید.
+Because physical EEG headsets and VR hardware are not required for competition evaluation, an interactive 2D simulation panel exposing 5 cognitive parameters enables real-time verification of all neurofeedback loops:
 
-### ب) ریلکسیشن به ضریب پیشرفت (Relaxation $\rightarrow$ 2x Multiplier)
-- با قرارگیری آرامش در آستانه مجاز ($\ge 0.60$) و حفظ توجه، نشانگر `×2.0 FLOW ACTIVE` روشن شده و نوار پیشرفت مرحله با سرعت دوبرابر پر می‌شود (جلوگیری از انقباض عضلانی و اضطراب حین تمرکز).
+1. **Attention ($\theta/\beta$ Ratio):**
+   - Range: `0.00` to `1.00`
+   - Directly controls lateral agility, steering acceleration/inertia, engine plasma hue, and cockpit visibility clarity.
+2. **Relaxation (SMR Power):**
+   - Range: `0.00` to `1.00`
+   - Reaching $\ge 0.60$ (paired with Attention $\ge 0.50$) boosts the cumulative progression bar multiplier to **`2.0x`**.
+3. **Cognitive Workload:**
+   - Range: `0.00` to `1.00`
+   - Dynamically scales obstacle density, cluster count, spawn intervals, and obstacle approach velocity.
+4. **Mental Fatigue:**
+   - Range: `0.00` to `1.00`
+   - Driven by consecutive errors or manual slider adjustment; triggers non-punitive recovery upon crossing the critical threshold.
+5. **Distraction Level:**
+   - Range: `0.00` to `1.00`
+   - Controls peripheral visual/audio distractor intensity and activates impulse-control Shield Wave tests.
 
-### ج) بار شناختی در برابر خستگی (Workload vs. Fatigue)
-- **تنظیم انطباقی و حلقه بسته بار شناختی (Adaptive Cognitive Workload Scaling):**
-  - در **بار شناختی بالا (High Workload / Overload)**: جهت امدادرسانی شناختی و پیشگیری از سرخوردگی، تراکم موانع به حداقل (`density = 1`) کاهش یافته، فواصل تولید سنگ‌ها طولانی‌تر شده (تا ۲.۲۵ ثانیه) و سرعت پرواز موانع کندتر می‌شود (`speedScale: 0.75x`).
-  - در **بار شناختی پایین (Low Workload / Underload)**: با توجه به ظرفیت شناختی آزاد کاربر، چالش به تدریج افزایش می‌یابد؛ موانع به صورت خوشه‌ای ۲ الی ۳ تایی با فواصل کوتاه (تا ۰.۵ ثانیه) و سرعت بالاتر (`speedScale: 1.65x`) وارد صحنه می‌شوند تا انگیزش و تمرکز فعال تقویت گردد.
-- **خستگی و حالت ایستگاه امن (Autopilot / Safe Dock):**
-  - در اثر ۲ برخورد متوالی یا خستگی بالای `0.80`، بازی متوقف یا بازنده نمی‌شود (رویکرد درمانی حمایتی).
-  - فاز ۱۲ ثانیه‌ای خلبان خودکار فعال می‌شود:
-    - ایجاد میدان حفاظتی سبز رنگ پیرامون سفینه.
-    - بازگرداندن ۱ واحد از سلامت بدنه (Hull Restoration).
-    - نمایش بنر ریتم تنفس (`BREATHE IN... BREATHE OUT...`) همراه با موسیقی سنتز شده آرامش‌بخش.
-    - هدایت خودکار موانع به خارج از مسیر سفینه.
-
----
-
-## ۳. بازطراحی ساختار بصری و کنترل تکانه (Visual Hierarchy & Distractors)
-
-جهت رفع هرگونه ابهام بصری و جلوگیری از اشتباه گرفته شدن محرک‌ها با چک‌پوینت/حلقه‌های جمع‌آوری، تفکیک دقیق فضایی انجام شد:
-
-### تفکیک فضایی (Spatial Zones & Exclusion Zone):
-1. **کانال پرواز مرکزی (Playable Corridor - منطقه ممنوعه):**
-   - محدوده: $|X| \le 9.5$ و $|Y| \le 4.8$
-   - این کانال **۱۰۰٪ محافظت‌شده و ممنوعه** برای محرک‌های مزاحم است و صرفاً به شهاب‌سنگ‌های فیزیکی مات، تیره و سنگی اختصاص دارد.
-2. **محدوده پیرامونی (Outer Peripheral Zones):**
-   - حاشیه چپ ($X \in [-18.5, -11.0]$)، حاشیه راست ($X \in [11.0, 18.5]$)، حاشیه بالا ($Y \in [5.4, 9.5]$) و حاشیه پایین ($Y \in [-9.5, -5.4]$).
-   - سرعت و جهت حرکت محرک‌ها همواره موازی یا به سمت بیرون هدایت می‌شود تا هرگز وارد فضای پرواز کاربر نشوند.
-
-### ۳ نوع محرک دیداری پیرامونی جدید:
-- **نوع A – شهاب‌های باریک نئونی (Neon Comets):** مخروط‌ها و استوانه‌های کشیده نیمه‌شفاف (اوپاسیتی ۰.۵۵، رنگ‌های سایان، مگنتا و لایم) با ردی از جرقه‌های نوری که با سرعت بالا ($v_z = 28 - 44$) از گوشه‌های تصویر عبور می‌کنند.
-- **نوع B – بوی‌های هشدار چشمک‌زن (Flashing Signal Buoys):** المان‌های فلزی تیره با حلقه‌های هولوگرافیک چرخان و چراغ‌های هشدار دهنده قرمز/کهربایی که با نوسان عمودی نگاه پیرامونی را به خود جلب می‌کنند.
-- **نوع C – ترکش‌های نویز هولوگرافیک (Holographic Noise Shards):** خوشه‌هایی از چندضلعی‌های وایرفریم نیمه‌شفاف با لرزش ریز گلیچ (Micro-jitter) و چرخش در لبه‌های بیرونی ویوپورت.
-
-### لایه نویز ۲ بعدی حاشیه تصویر (2D Screen-Edge UI Noise):
-- افزوده شدن المان‌های گرافیکی سبک نئونی در گوشه‌های صفحه (براکت‌های HUD، پالس رادار و خطوط اسکن) که شدت آن‌ها با اسلایدر Distraction Level تنظیم می‌شود.
-- **شفافیت ۱۰۰ درصدی مرکز تصویر:** با اعمال ماسک شعاعی، ۷۰٪ مرکزی صفحه کاملاً تمیز و شفاف باقی می‌ماند تا دید روی شهاب‌سنگ‌ها مختل نشود.
-
-### پاکسازی آنی با موج شیلد (Shield Wave Dissolution):
-- هنگام حفظ موفق تمرکز و شلیک موج شیلد، متد `triggerShieldWaveClear()` تمامی محرک‌های سه‌بعدی را به سمت بیرون محو و متلاشی کرده، لایه نویز ۲ بعدی را فوراً خاموش می‌کند و ۳ ثانیه آرامش بصری به ارمغان می‌آورد.
+### 1-Click Judge Quick Test Presets:
+- **⚡ Deep Flow (2x):** Simulates high focus and high relaxation simultaneously with the 2x flow multiplier enabled.
+- **💤 Low Attention:** Simulates strong inattention (sluggish ship + milky cockpit fog).
+- **🛑 Trigger Safe Dock:** Simulates critical workload and fatigue, engaging the restorative Safe Dock autopilot.
+- **💥 Distractor Storm:** Simulates intense peripheral distractions to test sustained-focus Shield Wave discharge.
 
 ---
 
-## ۴. سیستم پاداش سه‌لایه (Gamification)
+## 2. Cognitive Logic Mapping to Gameplay
 
-1. **پاداش پیوسته:** تغییر رنگ پویای موتور به آبی پلاسما و نوای ملایم سنتز شده در عبور موفق از موانع.
-2. **پاداش تجمعی:** پر شدن نوار لول‌آپ و ارتقای سطح؛ **در لول ۵، پت همراه فضانورد (Companion Pet)** در داخل کابین احضار می‌شود.
-3. **پاداش تکانه:** پاکسازی میدان با Shield Wave و جهش ۱۵ درصدی نوار لول.
+### A) Attention $\rightarrow$ Agility & Cockpit Fog
+- **Speed & Responsiveness:** Lateral maneuvering agility scales from **35% to 135%** of base speed, while steering acceleration scales from sluggish inertia (`3.2/s`) to instantaneous response (`22.0/s`).
+- **Cockpit Fog:** Below `0.50` attention, a translucent milky fog effect gradually obscures the cockpit windshield to reinforce refocusing.
+- **Continuous Visual Reward:** High focus (`>= 0.60`) illuminates thruster flames in vibrant harmonic hues (cyan/emerald/hot-pink per ship variant).
 
----
+### B) Relaxation $\rightarrow$ 2.0x Progress Multiplier
+- Sustaining relaxation $\ge 0.60$ alongside attention $\ge 0.50$ lights up `×2.0 FLOW ACTIVE` and doubles progression rate (avoided progress & continuous progress trickle), discouraging muscular clenching during focus.
 
-## ۵. ارتقاهای جدید: پنل انتخاب، فضاپیماها، محیط‌ها، همراهان و ارتقاهای ماژولار
-
-### الف) پنل انتخاب چندگزینه‌ای پیش از پرواز (Pre-Flight Selection Panel)
-* **۳ مدل فضاپیمای سه‌بعدی متمایز:**
-  1. **Aegis Interceptor:** پرنده شناسایی چابک، بال‌های دلتای زاویه‌دار و پیشرانه پلاسمای آبی سایان.
-  2. **Vanguard Cruiser:** کاوشگر زره‌پوش سنگین با بدنه تقویت‌شده شش‌ضلعی، پایدارکننده‌های جانبی و اگزوزهای سبز زمردی.
-  3. **Solaris Phantom:** جنگنده رادارگریز باریک سوزنی با پالت صورتی نئونی و رز درخشان (Hot Pink & Sakura Rose)، بال‌های رو به جلو، پایدارکننده‌های عمودی و رانش سه‌گانه صورتی نئونی جهت تفکیک دیداری کامل و عدم تداخل با پس‌زمینه بنفش و مشکی Amethyst Void.
-* **۳ قالب محیطی کیهانی سبک منظومه خورشیدی (طیف‌های آبی، قرمز و مشکی/بنفش با سیارات کاملاً متمایز از نظر موقعیت، اندازه، حلقه و شکل):**
-  1. **Deep Cosmos (تم آبی):** خلاء سرمه‌ای کبالت (`#020514`) با غول یخی نپتون در بالا-چپ ($r=13.5$)، قمر یخی اروپا در پایین-چپ ($r=4.2$)، سیاره لاجوردی با تک‌حلقه یخی در مرکز-راست ($r=8.0$, حلقه $r=14.5$) و ستاره دوردست در بالا-راست.
-  2. **Crimson Expanse (تم قرمز):** شفق گرم منظومه مریخی و مشتری (`#0e0407`) با غول گازی عظیم مشتری با حلقه غباری عریض استوایی در راست ($r=16.0$, حلقه $r=24.5$)، سیاره کویری مریخی در پایین-چپ ($r=7.5$)، قمر آتشفشانی زرد گوگردی آیو ($r=3.8$) و کوتوله سرخ خورشیدی.
-  3. **Amethyst Void (تم مشکی و بنفش):** خلاء عمیق ظلمانی و پرتوافکنی ارغوانی (`#05010a`) با سیاره شکوهمند سبک زحل در پایین-چپ ($r=11.0$) دارای **حلقه‌های دوگانه متمرکز نئونی** (حلقه اول بنفش $r=17.0$ و حلقه دوم سرخابی $r=22.2$)، سیاره تاریک خسوفی ابسیدین در بالا-راست ($r=9.2$)، قمر اسطوخودوسی در بالا و قمر سایه زغالی در پایین-راست.
-* **۲ نوع پت همراه کابین (+ حالت بدون پت):**
-  1. **Solo Flight (بدون پت):** پرواز کاملاً مینیمال برای کاربرانی که به کمترین شلوغی بصری ممکن نیاز دارند.
-  2. **Astro-Cat (Whiskers):** گربه فضایی هولوگرافیک شناور با کلاه حبابی، گوش‌های زاویه‌دار و وایزر درخشان.
-  3. **Cyber-Drone (Orby):** ربات کاوشگر شناور با چشم اسکنر متحرک، بالچه‌های تثبیت ژیروسکوپیک و حلقه اسکن پالس‌دار.
-* **پیش‌نمایش زنده ۳ بعدی:** با کلیک روی هر کارت، صحنه ۳ بعدی در پس‌زمینه بلافاصله فضاپیما، نورپردازی محیط، سحابی‌ها و همراه را تغییر می‌دهد.
-
-### ب) ارتقاهای ۳ بخشی فضاپیماها و هدایای تصادفی میان‌پرواز (Mid-Session Upgrades)
-* برای هر ۳ فضاپیما، ۳ قطعه سه‌بعدی ارتقایی طراحی و پیاده‌سازی شده است:
-  - **ارتقای بال‌ها (Wings Upgrade):** افزودن بالچه‌های آیرودینامیک با ریل‌های انرژی که چابکی مانور و نرخ پاسخ‌دهی را افزایش می‌دهند.
-  - **ارتقای پیشرانه (Engine Thruster Upgrade):** نصب نازل‌های پس‌سوز تقویتی چندطبقه و افزایش دامنه پالس شعله‌های پلاسما.
-  - **ارتقای زره / سپر (Shield/Hull Upgrade):** صفحات زرهی نانوکامپوزیت روی نوک و تاج کابین با ماتریس بازتابنده امواج.
-* **توزیع تصادفی ۴ هدیه:** با هر لول‌آپ، سیستم از میان هدایای باقی‌مانده (بال‌ها، پیشرانه، سپر، فعال‌سازی/هاله پرانرژی پت) یکی را به صورت تصادفی انتخاب و فوراً روی فضاپیما نصب می‌کند. رویداد با بنر تبریک شناور و چیپ‌های وضعیت در HUD همراه است.
-
-### ج) رفع کامل باگ امنیتی گوشه بالا-چپ (Top-Left Safe Haven Bug Fix)
-* **عیب‌یابی:** در نسخه قبلی، با رفتن فضاپیما به گوشه بالا-چپ ($X = -6.5, Y = 3.5$) به دلیل محدودیت دامنه خطوط اسپاون به مرکز ($|X| \le 1.5$ در دشواری نرمال و $Y \in [-3.0, 3.0]$)، هیچ شهاب‌سنگی به این محدوده اصابت نمی‌کرد.
-* **راه‌حل جامع:**
-  1. بازتعریف بازه تولید شهاب‌سنگ‌ها به صورت کامل: $X \in [-6.8, +6.8]$ و $Y \in [-3.6, +3.6]$.
-  2. توزیع متوازن خطوط مانور در حالت‌های تک و چندتایی (Multi-lane Cluster Belt).
-  3. پیاده‌سازی **سیستم دفاعی ضد کمپینگ (Anti-Camping Sector Targeting):** در صورتی که فضاپیما در گوشه‌ها یا لبه‌های بیرونی (به‌ویژه بالا-چپ) متوقف شود، سامانه به طور خودکار شهاب‌سنگ‌ها را مستقیماً از سکتور حضور خلبان پرتاب می‌کند تا تمرکز پیوسته تضمین گردد.
+### C) Cognitive Workload vs. Mental Fatigue
+- **Closed-Loop Adaptive Cognitive Workload Scaling:**
+  - **High Workload / Overload (`load >= 0.70`):** Relieves cognitive strain by dropping obstacle density to `1`, widening spawn intervals (up to ~`2.25s`), and slowing obstacle speed (`speedScale` down to `0.75x`).
+  - **Low Workload / Underload (`load <= 0.30`):** Utilizes surplus capacity by spawning multi-lane clusters (`density = 2–3`) at shorter intervals (~`0.50s`) and higher speed (`speedScale` up to `1.65x`).
+- **Mental Fatigue & Safe Dock Autopilot:**
+  - Triggered by 2 consecutive hits, manual fatigue $\ge 0.80$ on impact, or live judge slider push $\ge 0.85$.
+  - Engages a **12-second non-punitive autopilot recovery phase**:
+    - Deploys a glowing emerald forcefield around the spacecraft.
+    - Restores 1 hull integrity unit (`hits--` if damaged).
+    - Displays a guided respiration pacer (`BREATHE IN... BREATHE OUT...`) paired with soothing 432 Hz chords.
+    - Diverts incoming asteroids away from the ship corridor.
 
 ---
 
-## ۶. پیاده‌سازی کلیدهای میانبر کیبورد داوران و تاگل آغازین (Judge Keyboard Shortcuts)
+## 3. Visual Hierarchy & Peripheral Distractor System
 
-برای سرعت‌بخشی به آزمون‌های داوری و سناریوسازی زنده در طول رقابت، قابلیت تغییر متغیرها و انتخاب پریست‌های سریع از طریق کلیدهای کیبورد اضافه گردید:
+Strict spatial separation prevents users from misinterpreting distractors as target rings or checkpoints:
 
-### الف) تاگل آغازین و هدآپ (Default: OFF)
-- در پنل راه‌اندازی ماموریت (بخش ۴)، سوییچ فعال‌سازی کلیدهای میانبر قرار گرفته که حالت پیش‌فرض آن **خاموش (OFF)** است تا از فشردن تصادفی کلیدها حین پرواز عادی جلوگیری شود.
-- درون پنل داوری (`#neuro-panel`) نیز سوییچ همگام فشرده قرار داده شده که امکان خاموش یا روشن کردن آنی میانبرها را در هر لحظه از پرواز بدون وقفه فراهم می‌کند.
-- با روشن شدن تاگل، برچسب‌های راهنما (`[1 / ⇧1]` تا `[5 / ⇧5]`) روی اسلایدرها و (`[Z]`, `[X]`, `[C]`, `[V]`, `[B]`) روی دکمه‌های پریست روشن شده و نوار راهنمای پایین صفحه کلیدهای داوری را نمایش می‌دهد.
+### Spatial Zones & Exclusion Corridor:
+1. **Central Playable Corridor (Strict Exclusion Zone):**
+   - Bounds: $|X| \le 9.5$ and $|Y| \le 4.8$
+   - **100% protected** from all distractors; strictly reserved for solid, opaque rocky asteroids.
+2. **Outer Peripheral Zones:**
+   - Left ($X \in [-18.5, -11.0]$), Right ($X \in [11.0, 18.5]$), Top ($Y \in [5.4, 9.5]$), Bottom ($Y \in [-9.5, -5.4]$).
+   - Lateral velocity always pushes distractors outward or parallel so they never intrude into the central flight corridor.
 
-### ب) کلیدهای تغییر ۵ پارامتر شناختی با گام ۰.۱ (Step: ±0.10)
-- فشردن کلید به تنهایی مقدار پارامتر را **۰.۱۰ واحد کاهش** و فشردن کلید همراه با `Shift` مقدار را **۰.۱۰ واحد افزایش** می‌دهد (محدوده محافظت‌شده بین `0.00` تا `1.00`):
-  - **کلید 1 / Shift + 1:** تنظیم Attention (توجه / چابکی و دید شفاف)
-  - **کلید 2 / Shift + 2:** تنظیم Relaxation (آرامش / ضریب ۲ برابری فلو)
-  - **کلید 3 / Shift + 3:** تنظیم Cognitive Load (بار شناختی / تراکم موانع)
-  - **کلید 4 / Shift + 4:** تنظیم Mental Fatigue (خستگی ذهنی / آستانه ایستگاه امن)
-  - **کلید 5 / Shift + 5:** تنظیم Distraction Level (حواس‌پرتی / چالش امواج سپر)
-  - کلیدهای **`+` / `=` / `]`** و **`-` / `_` / `[`:** گام‌دهی سریع افزایشی یا کاهشی آخرین متغیر دست‌خورده.
+### Three Peripheral 3D Distractor Types:
+- **Type A – Passing Neon Comets:** Semi-transparent glowing cyan/magenta/lime streaks (`vz = 28 - 44`) sweeping past outer margins.
+- **Type B – Flashing Signal Buoys:** Dark metallic buoys with rotating holographic rings and blinking red/amber beacons.
+- **Type C – Holographic Noise Shards:** Wireframe polygon clusters drifting along outer edges with micro-jitter rotation.
 
-### ج) کلیدهای میانبر سناریوهای تستی داوری (Judge Quick Test Presets)
-- **کلید Z (یا F1):** اعمال سناریوی **⚡ Deep Flow (2x)** (تمرکز ۰.۸۵ و ریلکسیشن ۰.۷۵ با ضریب ۲ برابری).
-- **کلید X (یا F2):** اعمال سناریوی **💤 Low Attention** (تمرکز ۰.۲۵، کندی فرمان و مه غلیظ کابین).
-- **کلید C (یا F3):** اعمال سناریوی **🛑 Trigger Safe Dock** (خستگی ۰.۸۵ و فعال‌سازی فوری خلبان خودکار ۱۲ ثانیه‌ای و ریتم تنفس).
-- **کلید V (یا F4):** اعمال سناریوی **💥 Distractor Storm** (حواس‌پرتی ۰.۸۵ و تمرکز ۰.۸۰ جهت مشاهده تخلیه موج محافظتی Shield Wave).
-- **کلید B (یا F5 / `~`):** بازنشانی تمامی متغیرها به مقادیر پیش‌فرض استاندارد (**RESET ALL SIGNALS**).
+### 2D Screen-Edge Interference Layer:
+- Subtle HUD corner brackets, radar pings, and scanlines scale opacity (`0.20–0.85`) with Distraction Level while leaving the **central 70% viewport completely unobstructed**.
 
-### د) عدم تداخل با کلیدهای گیم‌پلی
-- کلیدهای هدایت سفینه (`WASD` و کلیدهای پیکان جهتی)، توقف (`P`)، شروع مجدد (`R`) و پرواز (`Enter`) کاملاً آزاد بوده و کوچک‌ترین تداخلی با سیستم میانبرهای داوری ندارند. رویداد کلیدها با انیمیشن پالس نورانی فیدبک آنی می‌دهد.
+### Shield Wave Dissolution:
+- Sustaining attention $\ge 0.70$ for `3.5s` amid distractions discharges `triggerShieldWave()`, vaporizing forward asteroids, sweeping away distractors smoothly, adding `+15%` progression, and granting 3 seconds of visual calm.
 
 ---
 
-## ۷. لیست فایل‌های تغییریافته و ایجادشده
+## 4. Three-Layered Gamification & Reward System
 
-| نام فایل | وضعیت | شرح تغییرات |
+1. **Continuous Reward:** Harmonic thruster plasma color transitions and pentatonic dodge chimes on clean bypasses.
+2. **Cumulative Reward:** Level progression bar and **4-level spaced mid-session upgrades/companions**.
+3. **Impulse Control Reward:** Full-field Shield Wave purge and `+15%` instant level jump.
+
+---
+
+## 5. Pre-Flight Setup, Ships, Environments, Companions & Modular Upgrades
+
+### A) Multi-Choice Pre-Flight Selection Panel
+* **3 Distinct 3D Spaceship Models:**
+  1. **Aegis Interceptor:** Sleek delta-wing tactical scout with cyan plasma thrust.
+  2. **Vanguard Cruiser:** Heavy armored explorer with reinforced hex bulkheads and emerald outriggers.
+  3. **Solaris Phantom:** Futuristic stealth dart in bright **Neon Hot Pink & Sakura Rose** with forward-swept wings and tri-vector thrusters, maximizing visual contrast against dark purple/black space.
+* **3 Solar-System Cosmic Themes (Blue, Red & Black/Purple Palettes with Distinct Planets):**
+  1. **Deep Cosmos (Blue):** Cobalt space (`#020514`) with Neptune ice giant ($r=13.5$, upper-left), Europa ice moon ($r=4.2$, lower-left), single-ringed azure planet ($r=8.0$, ring $r=14.5$), and distant blue-white star.
+  2. **Crimson Expanse (Red):** Warm Jovian space (`#0e0407`) with massive banded Jupiter giant and wide dust ring ($r=16.0$, ring $r=24.5$, center-right), Mars rust planet ($r=7.5$, bottom-left), volcanic moon Io ($r=3.8$), and distant red dwarf.
+  3. **Amethyst Void (Black & Purple):** Deep obsidian void (`#05010a`) with Saturn-style planet ($r=11.0$, bottom-left) featuring **double concentric neon rings** ($r=17.0$ inner violet, $r=22.2$ outer magenta), dark obsidian eclipse planet ($r=9.2$, high-right), lavender moonlet, and charcoal satellite.
+* **Cockpit Companion Modes:**
+  1. **Solo Flight (None):** Clutter-free minimal view.
+  2. **Astro-Cat (Whiskers):** Floating holographic feline with visor and hover motion.
+  3. **Cyber-Drone (Orby):** Floating cyclops navigation drone with stabilizing wings.
+* **Live 3D Preview:** Selecting any card immediately updates the 3D scene behind the menu overlay.
+
+### B) 3-Part Modular Upgrades & Mid-Session Gifts
+* Each ship has custom 3D **Wings**, **Engine**, and **Shield/Hull** upgrade geometry plus Companion Aura activation.
+* Upgrades trigger instant 3D visibility, celebratory audio fanfare (`playUpgrade`), floating toast banner, and HUD upgrade chips.
+
+### C) Top-Left Safe Haven Bug Fix & Anti-Camping Defense
+* **Root Cause:** Early spawn ranges ($|X| \le 1.5$) left extreme corners (such as top-left $X=-6.5, Y=3.5$) completely unchallenged.
+* **Fix:** Expanded full-corridor coverage to $X \in [-6.5, +6.5]$, $Y \in [-3.6, +3.6]$ with balanced multi-lane clusters plus active **Anti-Camping Sector Targeting** aimed directly at corner/top-left campers.
+
+---
+
+## 6. Judge Keyboard Shortcuts & Toggle Controls
+
+### A) Default-OFF Safety Toggle & Synced HUD Control
+- Pre-flight Mission Setup Section 4 (`#toggle-judge-shortcuts`) defaults to **OFF** to prevent accidental triggers during play.
+- Mirrored by a live compact switch inside `#neuro-panel` (`#judge-shortcuts-active`), displaying glowing `ACTIVE` badges and key pills (`[1 / ⇧1]`–`[5 / ⇧5]`, `[Z]`–`[B]`) when enabled.
+
+### B) 5-Parameter Stepping (`±0.10`, Clamped `[0.00, 1.00]`)
+- **Keys `1` to `5` (`Shift` + `1`–`5`):** Decrease (`-0.10`) or Increase (`+0.10`) Attention (`1`), Relaxation (`2`), Cognitive Load (`3`), Fatigue (`4`), and Distraction (`5`).
+- **`+` / `=` / `]` and `-` / `_` / `[`:** Adjust the most recently modified parameter by `±0.10`.
+
+### C) Quick Test Preset Shortcuts
+- **`Z` (`F1`):** Deep Flow (2x)
+- **`X` (`F2`):** Low Attention
+- **`C` (`F3`):** Trigger Safe Dock
+- **`V` (`F4`):** Distractor Storm
+- **`B` (`F5` / `` ` ``):** Reset All Signals
+
+### D) Zero Gameplay Key Conflict
+- Flight steering (`WASD`, Arrow Keys), Pause (`P`), Restart (`R`), Warmup Skip (`Space`), and Launch (`Enter`) operate independently without conflict.
+
+---
+
+## 7. Modified & Verified Files Inventory
+
+| File | Status | Description |
 |---|---|---|
-| [index.html](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/index.html) | ویرایش | اضافه شدن پنل پیکربندی ماموریت (انتخاب فضاپیما، محیط، پت و تاگل کلیدهای میانبر داوری)، سوییچ همگام‌ساز در `#neuro-panel`، نشانگرهای چیپ کلید میانبر `[1/⇧1]` و پریست‌ها `[Z, X, C, V, B]` و راهنمای کلیدها در فوتر. |
-| [style.css](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/style.css) | ویرایش | استایل‌دهی سوییچ‌های toggle، چیپ‌های راهنمای میانبر، پالس انیمیشن فعال‌سازی میانبرها (`.shortcut-active-pulse`) و استایل‌های واکنش‌گرا. |
-| [js/neurofeedback.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/neurofeedback.js) | ویرایش | پیاده‌سازی متد `adjustParameter(key, delta)` با گام ۰.۱، مهار بین ۰ و ۱، به‌روزرسانی هماهنگ اینپوت و اوت‌پوت DOM و انیمیشن فیدبک بصری. |
-| [js/game.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/game.js) | ویرایش | مدیریت وضعیت تاگل میانبرها (پیش‌فرض خاموش)، متد `handleJudgeShortcut` جهت پردازش کلیدهای ۱ تا ۵، کلیدهای مثبت و منفی، کلیدهای Z, X, C, V, B و نگاشت ایمن بدون تداخل با کلیدهای حرکتی. |
-| [js/ship.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/ship.js) | ویرایش | متدهای `setVariant`، `applyUpgrade`، تنظیم پویای موقعیت شعله پیشرانه‌ها و ضریب تقویت چابکی با ارتقای بال‌ها. |
-| [js/environment.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/environment.js) | ویرایش | سوییچ میان ۳ محیط کیهانی با سیارات و حلقه‌های متمایز منظومه خورشیدی در طیف‌های آبی (Deep Cosmos)، قرمز (Crimson Expanse) و مشکی/بنفش (Amethyst Void). |
-| [js/asteroids.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/asteroids.js) | ویرایش | رفع باگ نقطه امن گوشه بالا-چپ، گسترش محدوده اسپاون به کل عرض و ارتفاع پروازی، و افزودن مکانیک ضد کمپینگ سکتورها. |
-| [js/audio.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/audio.js) | ویرایش | افزودن متد صوتی سنتز شده `playUpgrade` برای جشن ارتقای فضاپیما. |
-| [tools/test_improvements.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/tools/test_improvements.js) | ویرایش | تست‌های یکپارچه‌سازی خودکار برای رفع باگ بالا-چپ، تغییر فضاپیماها، ارتقاها، محیط‌ها، فاصله‌گذاری ۴ مرحله‌ای جوایز (TEST 4)، کلیدهای میانبر داوری (TEST 5)، رفع کامل تداخل مدها (TEST 6)، مد آشنایی آغازین (TEST 7)، فریز پیشرفت برخورد (TEST 8) و ضد ایستایی و شکار فضاپیمای ساکن (TEST 9). |
-| [README.md](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/README.md) | ویرایش | به‌روزرسانی مستندات راهنما، بخش اختصاصی کلیدهای میانبر داوران، قوانین فاصله‌گذاری ۴ مرحله‌ای جوایز و معماری رفع تداخل مدها. |
-| [project_documentation_game_design.md](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/project_documentation_game_design.md) | ویرایش | به‌روزرسانی مستند جامع طراحی بازی، تشریح گام‌های ۴ مرحله‌ای هدایا و معماری حذف تداخل‌های اجرایی و دیداری. |
-| [CHANGELOG_NEUROFEEDBACK.md](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/CHANGELOG_NEUROFEEDBACK.md) | ویرایش | ثبت بخش ۸ پیرامون فاصله‌گذاری ۴ مرحله‌ای جوایز و ایزولاسیون حالت‌های گیم‌پلی. |
+| [index.html](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/index.html) | Modified | Pre-flight selection modal, `#neuro-panel` simulation controls, shortcut pills, and A-Frame 3D WebXR scene |
+| [style.css](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/style.css) | Modified | Toggle switches, shortcut key pills, `.shortcut-active-pulse` feedback, banners, and responsive styles |
+| [js/neurofeedback.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/neurofeedback.js) | Modified | `adjustParameter(key, delta)`, closed-loop workload scaling, preset/reset lifecycle hooks |
+| [js/game.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/game.js) | Modified | Main orchestrator, shortcuts handling, warmup phase, 4-level gift spacing, hit freeze & anti-idling |
+| [js/ship.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/ship.js) | Modified | Ship variants, modular 3D upgrades, attention-scaled agility/inertia, autopilot cruise |
+| [js/environment.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/environment.js) | Modified | 3 Solar-System cosmic themes (`deep-cosmos`, `crimson-nebula`, `amethyst-void`) |
+| [js/asteroids.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/asteroids.js) | Modified | Full-corridor spawning, anti-camping defense, and stationary ship targeting |
+| [js/audio.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/audio.js) | Modified | Procedural Web Audio chimes, Safe Dock chords, and `playUpgrade()` fanfare |
+| [tools/test_improvements.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/tools/test_improvements.js) | Modified | Automated integration test suite covering all 9 test scenarios |
+| [README.md](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/README.md) | Modified | Minimal quick-start guide, mechanics reference, and keyboard controls |
+| [project_documentation_game_design.md](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/project_documentation_game_design.md) | Modified | Full English game design and biocybernetic specification document |
+| [CHANGELOG_NEUROFEEDBACK.md](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/CHANGELOG_NEUROFEEDBACK.md) | Modified | English Stage 3+ upgrade and bug-fix changelog |
 
 ---
 
-## ۸. فاصله‌گذاری ۴ مرحله‌ای جوایز و حذف کامل تداخل مدها (Gift Spacing & Mode Overlap Elimination)
+## 8. 4-Level Gift Spacing & Mode Overlap Elimination
 
-### الف) قانون فاصله‌گذاری ۴ مرحله‌ای جوایز میان‌جلسه
-- **مسئله:** پیش از این ارتقاهای سه‌گانه فضاپیما و پت همراه با رسیدن به هر لول انفرادی (Level 2, 3, ...) اعطا می‌شد که باعث اشباع سریع پاداش‌ها می‌گردید.
-- **بهبود:** منطق اهدای جوایز تصادفی به گام‌های ۴ مرحله‌ای تغییر یافت:
-  - با ارتقای ۴ مرحله (رسیدن به Level 5): هدیه اول.
-  - با ارتقای ۸ مرحله (رسیدن به Level 9): هدیه دوم.
-  - با ارتقای ۱۲ مرحله (رسیدن به Level 13): هدیه سوم.
-  - با ارتقای ۱۶ مرحله (رسیدن به Level 17): هدیه چهارم.
-  - در سایر مراحل، صرفاً پیشرفت عادی بازی ادامه یافته و هیچ پیام ناگهانی تمرکز کاربر را برهم نمی‌زند.
+### A) 4-Level Mid-Session Gift Spacing Rule
+- **Problem:** Awarding a random upgrade/pet after every single level caused rapid reward saturation.
+- **Solution:** Random mid-session gifts are strictly gated to **every 4 level upgrades** (Level 5, Level 9, Level 13, Level 17) via `levelUpgradesCount % levelsPerGift === 0`.
 
-### ب) رفع تداخل‌های عملکردی و مدها (Mode Overlap Elimination)
-1. **ایزولاسیون کامل Safe Dock (ایستگاه امن و خلبان خودکار):**
-   - حین فعال بودن Safe Dock، متد `onAvoided` از ثبت امتیاز، افزایش شمارنده عبور، و فراخوانی `addProgress` ممانعت به عمل می‌آورد.
-   - متدهای `addProgress` و `levelUp` دارای گارد محافظتی `if (this.safeDockActive) return;` هستند تا در زمان استراحت هیچ لول‌آپی اتفاق نیفتد.
-   - ورودی دستی جهت‌دهی سفینه در `ship.js` حین خلبان خودکار قفل می‌شود تا تداخل برداری با الگوریتم کروز پیش نیاید.
-   - کلیه محرک‌های مزاحم (`distractors`) بلافاصله پاکسازی شده و لایه نویز ۲ بعدی به صفر تغییر می‌یابد.
-2. **عدم تداخل Shield Wave با Safe Dock:**
-   - متد `triggerShieldWave` در حین فعال بودن Safe Dock بلافاصله خارج می‌شود.
-   - در صورت فعال شدن Safe Dock حین موج شیلد، شیلد به سرعت خاموش شده و بنرهای مزاحم محو می‌شوند.
-3. **تغییر وضعیت تمیز با پریست‌ها (Clean Preset Switching):**
-   - هوک‌های `onPresetApplied` و `onResetApplied` به شبیه‌ساز نوروفیدبک افزوده شد؛ با انتخاب هر سناریوی آزمون دیگر (مانند `distractor_storm` یا `flow`) یا کلید بازنشانی (`B`)، وضعیت Safe Dock به طور کامل بسته شده و از همزمانی مدها جلوگیری می‌گردد.
-4. **جلوگیری از هم‌پوشانی بصری بنرها:**
-   - مختصات عمودی بنر تبریک ارتقاء به `top: 195px` منتقل گردید تا با بنرهای اخطار در `top: 120px` و `top: 130px` هیچ تداخل گرافیکی ایجاد نکند.
+### B) Mode Overlap Elimination
+1. **Absolute Safe Dock Isolation:** During Safe Dock, `onAvoided`, `addProgress`, and `levelUp` return early without modifying points, progress, or levels. Manual ship steering inputs are locked out, and peripheral distractors are suppressed and cleared.
+2. **Shield Wave / Safe Dock Mutual Exclusivity:** `triggerShieldWave()` exits immediately during Safe Dock, and `triggerSafeDock()` aborts any running Shield Wave and hides competing banners.
+3. **Clean Preset Transitions:** `onPresetApplied` and `onResetApplied` exit Safe Dock cleanly when switching scenarios or resetting signals.
+4. **Banner Coordinate Separation:** Upgrade toast banner renders at `top: 195px`, clearing warning/recovery banners at `top: 120px` and `top: 130px`.
 
 ---
 
-## ۹. مد پیش‌فرض آشنایی و کالیبراسیون آغازین پرواز (Getting Familiar Mode)
+## 9. Default Initial Calibration Phase (`Getting Familiar` Mode)
 
-### الف) منطق و رفتار پیاده‌سازی‌شده
-- **پنجره زمانی گرم‌کردن:** در ابتدای هر جلسه پروازی (پس از کلیک روی شروع یا فشردن کلید `R`)، بازی به مدت ۸ ثانیه (در بازه ۵ تا ۱۰ ثانیه) وارد مد اختصاصی `Getting Familiar` می‌شود.
-- **آزادی کامل حرکت بدون موانع:** در طول این بازه، تولید سیارک‌ها و محرک‌های مزاحم پیرامونی کاملاً متوقف بوده و صحنه عاری از هرگونه خطر برخورد است. بازیکن می‌تواند آزادانه با کلیدهای `W, A, S, D` یا کلیدهای جهت‌نما سفینه را حرکت دهد، زاویه چرخش، اینرسی فرمان و دامنه کادر را تست کند.
-- **بنر اطلاع‌رسانی با تایمر معکوس و کلید پرش سریع:** یک بنر شیک در بالای صفحه با پالس نوری و شمارشگر معکوس ثانیه‌ها (`ASTEROID CORRIDOR IN: 8s`) فعال می‌شود و امکان پرش فوری با فشردن کلید `Space` یا کلیک روی دکمه `SKIP` تعبیه شده است.
-- **آغاز طبیعی پرواز:** پس از پایان ۸ ثانیه (یا فشردن کلید پرش)، فاز آشنایی به اتمام رسیده، موانع از عمق دوردست تصویر وارد شده و پرواز با پیام صوتی و بنر `CORRIDOR ENGAGED` آغاز می‌گردد.
-- **تست خودکار:** عملکرد این مد با تست شماره ۷ در [tools/test_improvements.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/tools/test_improvements.js) به طور کامل تایید و اعتبارسنجی گردید.
+- **Warmup Duration:** At every fresh flight launch (`BEGIN FLIGHT` or `R`), the session starts in an 8-second `Getting Familiar` phase (`familiarDuration = 8.0`).
+- **Obstacle-Free Free Movement:** Asteroid and distractor spawning is disabled so players can freely practice `WASD` / Arrow Key controls, inertia feel, and viewport bounds.
+- **Countdown Banner & Quick Skip:** Displays an active countdown (`ASTEROID CORRIDOR IN: 8s`) with instant skip via `Space` or clicking `SKIP`, smoothly dispatching incoming asteroids and showing `CORRIDOR ENGAGED` upon completion.
+- **Verification:** Validated in TEST 7 of [tools/test_improvements.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/tools/test_improvements.js).
 
 ---
 
-## ۱۰. رفع باگ‌های پیشرفت در برخورد و سیستم ضد ایستایی (Hit Freeze & Anti-Idling)
+## 10. Impact Progress Freeze (0.4s) & Anti-Idling Fixes
 
-### الف) قفل پیشرفت در برخورد و پنجره فریز ۰.۴ ثانیه‌ای (Impact Progress Freeze 0.4s)
-- **شرح باگ:** پیش از این هنگام برخورد فضاپیما با شهاب‌سنگ، نوار پیشرفت به پر شدن پیوسته زمانی ادامه می‌داد. همچنین در صورتی که شهاب‌سنگ‌های مجاورِ یک خوشه در همان لحظه یا کسری از ثانیه بعد از سفینه عبور می‌کردند، متد `onAvoided` برای آن‌ها فعال شده و پیشرفت و امتیاز نورونی ثبت می‌کرد.
-- **راه‌حل پیاده‌سازی‌شده:**
-  1. تعریف متغیر `this.hitFreezeDuration = 0.4` و متد اعتبارسنجی `isHitFrozen() = (this.elapsed - this.lastImpact) < this.hitFreezeDuration`.
-  2. اعمال گارد مسدودکننده در `addProgress`: در صورت بروز برخورد، مقدار نوار پیشرفت دقیقاً فریز شده و هیچ افزایش مقداری را نمی‌پذیرد.
-  3. اعمال گارد در متد `onAvoided`: جلوگیری کامل از ثبت امتیاز یا پیشرفت ناشی از سنگ‌های نزدیک در بازه ۰.۴ ثانیه پس از اصابت.
-  4. اعمال گارد در متد `tick`: توقف انباشت تدریجی پیشرفت زمانی در طول پنجره ۰.۴ ثانیه‌ای برخورد.
+### A) Impact Progress Freeze & 0.4s Neuro Point Lockout
+- **Bug:** Upon obstacle impact, continuous time-based progress continued trickling, and adjacent cluster asteroids passing near the moment of collision triggered `onAvoided()` to award points and progress.
+- **Fix:**
+  1. Added `hitFreezeDuration = 0.4` and `isHitFrozen()` (`(elapsed - lastImpact) < 0.4`).
+  2. Guarded `addProgress()`, `onAvoided()`, and continuous trickle in `tick()` with `!isHitFrozen()`, freezing the progress bar cleanly at its exact value upon impact and blocking erroneous post-hit cluster points for 0.4s.
 
-### ب) سیستم ضد بی‌حرکتی و شکار ایستایی بازیکنان (Anti-Idling & Stationary Targeting)
-- **شرح باگ:** اگر کاربر در یک نقطه ثابت (مثلاً مرکز صحنه یا هر مختصات امن دلخواه) بدون حرکت باقی می‌ماند، هیچ مکانیسمی او را مجبور به مانور نمی‌کرد و شهاب‌سنگ‌های تصادفی به دلیل پهنای وسیع کانال از کنار وی رد شده و برای بازی تنبلانه امتیاز و پیشرفت ثبت می‌کردند.
-- **راه‌حل پیاده‌سازی‌شده:**
-  1. پیاده‌سازی متغیرهای `this.isStationary` و `this.stationaryDuration` و مقایسه پیوسته بردار تغییر مکان (`distMoved`) و ورودی‌های کنترلی خلبان (`hasMoveInput`, `isGliding`).
-  2. در صورت توقف بیش از ۱.۰ ثانیه، وضعیت ایستایی (`isStationary = true`) فعال شده و متدهای `onAvoided` و انباشت پیشرفت در `tick` مسدود می‌شوند (توقف ۱۰۰٪ امتیازدهی به بازیکن ساکن).
-  3. ارسال پرچم `isStationary` به ماژول مدیریت موانع (`asteroids.js`)؛ سیستم بلافاصله با کاهش شتاب‌زده فاصله اسپاون موانع به $\le 0.65$ ثانیه، شهاب‌سنگ را مستقیماً به مختصات دقیق فضاپیمای ساکن ($X_{ship} \pm 0.2, Y_{ship} \pm 0.175$) پرتاب می‌کند تا کاربر وادار به جابجایی و واکنش فعالانه شود.
-  4. با اعمال اولین فرمان حرکتی و جابجایی سفینه، فلگ ایستایی صفر شده و سیستم به حالت عادی بازمی‌گردد.
-- **تست خودکار:** هر دو مکانیک با موفقیت در تست‌های شماره ۸ و ۹ در [tools/test_improvements.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/tools/test_improvements.js) اعتبارسنجی و تایید گردیدند.
+### B) Anti-Idling & Stationary Ship Targeting
+- **Bug:** A player sitting motionless in non-corner areas (such as screen center) faced no targeted pressure and still collected passive trickle points and bypassed-asteroid rewards.
+- **Fix:**
+  1. Added continuous movement/input tracking (`hasMoveInput`, `isGliding`, `distMoved > 0.10 * dt`). Idling for $\ge 1.0$s activates `isStationary = true`.
+  2. Blocked both `onAvoided()` and continuous progress trickling while `isStationary` is active.
+  3. Propagated `isStationary` to [asteroids.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/asteroids.js), clamping next spawn cooldown to $\le 0.65$s and aiming oncoming asteroids directly at $(X_{ship} \pm 0.2, Y_{ship} \pm 0.175)$ with capped repeat intervals ($\le 0.75$s) to force active dodging.
+  4. Steering input immediately clears `isStationary` and restores normal play.
+- **Verification:** Validated in TEST 8 and TEST 9 of [tools/test_improvements.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/tools/test_improvements.js).
