@@ -59,6 +59,10 @@ class AsteroidField {
   }
 
   update(dt, shipPosition, onHit, onAvoided, modifiers = { speedScale: 1, intervalScale: 1, density: 1, safeDock: false, gettingFamiliar: false, isStationary: false }) {
+    const activeBounds = (modifiers && modifiers.bounds) ? modifiers.bounds : { maxX: 6.5, maxY: 3.5 };
+    const boundX = Number(activeBounds.maxX) || 6.5;
+    const boundY = Number(activeBounds.maxY) || 3.5;
+
     // If in Getting Familiar warmup mode, completely suppress spawning and clear any obstacles
     if (modifiers.gettingFamiliar) {
       if (this.asteroids.length > 0) {
@@ -74,7 +78,7 @@ class AsteroidField {
         const pos = item.element.object3D.position;
         pos.z += this.baseTravelSpeed * 0.6 * dt;
         pos.x += (pos.x >= 0 ? 3.5 : -3.5) * dt;
-        if (pos.z > 4.0 || Math.abs(pos.x) > 12) {
+        if (pos.z > 4.0 || Math.abs(pos.x) > boundX + 5.5) {
           this.remove(i);
         }
       }
@@ -90,13 +94,11 @@ class AsteroidField {
     if (this.spawnClock <= 0) {
       const count = modifiers.density || 1;
 
-      // Anti-camping & stationary detection:
-      // If the player is stationary (not moving / frozen in position) or camping in corners,
-      // actively spawn an obstacle directly at the spaceship's exact coordinates!
+      // Anti-camping & stationary detection scaled proportionally to active playable corridor
       const shipX = shipPosition ? shipPosition.x : 0;
       const shipY = shipPosition ? shipPosition.y : 0;
-      const isTopLeftHiding = shipPosition && (shipX <= -3.6 && shipY >= 1.5);
-      const isCornerHiding = shipPosition && (Math.abs(shipX) >= 3.8 && Math.abs(shipY) >= 1.6);
+      const isTopLeftHiding = shipPosition && (shipX <= -(boundX * 0.55) && shipY >= (boundY * 0.42));
+      const isCornerHiding = shipPosition && (Math.abs(shipX) >= (boundX * 0.58) && Math.abs(shipY) >= (boundY * 0.45));
       const isStationary = !!modifiers.isStationary;
       const mustTargetShip = isStationary || isTopLeftHiding || (isCornerHiding && Math.random() < 0.75);
 
@@ -106,18 +108,18 @@ class AsteroidField {
 
         // Dedicated anti-camping & anti-idling spawn: target their sector/position directly!
         if (mustTargetShip && c === 0) {
-          spawnX = THREE.MathUtils.clamp(shipX + (Math.random() - 0.5) * 0.4, -6.5, 6.5);
-          spawnY = THREE.MathUtils.clamp(shipY + (Math.random() - 0.5) * 0.35, -3.5, 3.5);
+          spawnX = THREE.MathUtils.clamp(shipX + (Math.random() - 0.5) * 0.4, -boundX, boundX);
+          spawnY = THREE.MathUtils.clamp(shipY + (Math.random() - 0.5) * 0.35, -boundY, boundY);
         } else if (count === 1) {
           // Broad full-corridor distribution covering ALL coordinates including extreme corners
-          spawnX = (Math.random() - 0.5) * 13.0; // [-6.5, +6.5]
-          spawnY = (Math.random() - 0.5) * 7.2;  // [-3.6, +3.6]
+          spawnX = (Math.random() - 0.5) * (boundX * 2);
+          spawnY = (Math.random() - 0.5) * (boundY * 2.05);
         } else {
           // Multi-lane cluster distributed evenly across the entire corridor width
-          const laneSpan = 12.0;
+          const laneSpan = Math.max(10.0, (boundX * 2) - 1.0);
           const laneX = -laneSpan / 2 + ((c + 0.5) / count) * laneSpan;
-          spawnX = THREE.MathUtils.clamp(laneX + (Math.random() - 0.5) * 2.2, -6.5, 6.5);
-          spawnY = (Math.random() - 0.5) * 7.2;
+          spawnX = THREE.MathUtils.clamp(laneX + (Math.random() - 0.5) * 2.2, -boundX, boundX);
+          spawnY = (Math.random() - 0.5) * (boundY * 2.05);
         }
 
         this.spawn(-68 - c * 7.0, spawnX, spawnY);

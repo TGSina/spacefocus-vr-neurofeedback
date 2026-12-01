@@ -36,6 +36,58 @@ class DistractorSystem {
     this.activeWarningDuration = 0;
     this.shieldCalmSuppression = 0;
     this.safeDockSuppressed = false;
+    this.surround360 = false;
+    this.exclusionZone = { ...PLAYABLE_EXCLUSION_ZONE };
+  }
+
+  setPlayableBounds(bounds) {
+    if (!bounds) {
+      this.exclusionZone = { ...PLAYABLE_EXCLUSION_ZONE };
+      return;
+    }
+    const maxX = Math.max(6.5, Number(bounds.maxX) || 6.5);
+    const maxY = Math.max(3.5, Number(bounds.maxY) || 3.5);
+    this.exclusionZone = {
+      minX: -(maxX + 2.8),
+      maxX: maxX + 2.8,
+      minY: -(maxY + 1.8),
+      maxY: maxY + 1.8
+    };
+  }
+
+  setSurround360(enabled, playableBounds = null) {
+    this.surround360 = !!enabled;
+    if (playableBounds) {
+      this.setPlayableBounds(playableBounds);
+    }
+  }
+
+  getPeripheralZones() {
+    const exX = this.exclusionZone.maxX;
+    const exY = this.exclusionZone.maxY;
+    const padX = Math.max(0, exX - PLAYABLE_EXCLUSION_ZONE.maxX);
+    const padY = Math.max(0, exY - PLAYABLE_EXCLUSION_ZONE.maxY);
+
+    const forwardZones = [
+      { name: 'left',   xMin: -18.5 - padX, xMax: -(exX + 1.5), yMin: -7.0 - padY, yMax: 7.0 + padY, zMin: -95, zMax: -70 },
+      { name: 'right',  xMin: exX + 1.5,    xMax: 18.5 + padX,  yMin: -7.0 - padY, yMax: 7.0 + padY, zMin: -95, zMax: -70 },
+      { name: 'top',    xMin: -15.0 - padX, xMax: 15.0 + padX,  yMin: exY + 0.8,   yMax: exY + 5.0,  zMin: -95, zMax: -70 },
+      { name: 'bottom', xMin: -15.0 - padX, xMax: 15.0 + padX,  yMin: -(exY + 5.0), yMax: -(exY + 0.8), zMin: -95, zMax: -70 }
+    ];
+
+    if (!this.surround360) {
+      return forwardZones;
+    }
+
+    // Full 360° Quest 3 Surround Zones (sides, overhead, underfoot, and rear hemisphere arcs)
+    return forwardZones.concat([
+      { name: 'side-left',   xMin: -(exX + 9.5), xMax: -(exX + 2.0), yMin: -6.0,         yMax: 6.0,         zMin: -16, zMax: 18 },
+      { name: 'side-right',  xMin: exX + 2.0,    xMax: exX + 9.5,    yMin: -6.0,         yMax: 6.0,         zMin: -16, zMax: 18 },
+      { name: 'overhead',    xMin: -14.0,        xMax: 14.0,         yMin: exY + 1.8,    yMax: exY + 6.5,   zMin: -24, zMax: 18 },
+      { name: 'underfoot',   xMin: -14.0,        xMax: 14.0,         yMin: -(exY + 6.5), yMax: -(exY + 1.8), zMin: -24, zMax: 18 },
+      { name: 'aft-left',    xMin: -(exX + 9.0), xMax: -(exX + 1.8), yMin: -6.5,         yMax: 6.5,         zMin: 14,  zMax: 34 },
+      { name: 'aft-right',   xMin: exX + 1.8,    xMax: exX + 9.0,    yMin: -6.5,         yMax: 6.5,         zMin: 14,  zMax: 34 }
+    ]);
   }
 
   reset() {
@@ -154,17 +206,23 @@ class DistractorSystem {
     });
     el.appendChild(spark2);
 
-    // High velocity streaking along Z
-    const vz = 28 + level * 16;
+    // High velocity streaking along corridor/surround tangent (aft distractors streak toward peripheral front/side)
+    let vz = 28 + level * 16;
+    if (zone.name === 'aft-left' || zone.name === 'aft-right') {
+      vz = -(12 + level * 8);
+    } else if (zone.name === 'side-left' || zone.name === 'side-right' || zone.name === 'overhead' || zone.name === 'underfoot') {
+      vz = 14 + level * 9;
+    }
+
     // Lateral velocity STRICTLY directed away from the center corridor
     let vx = 0;
-    if (zone.name === 'left') vx = -(0.5 + Math.random() * 2.5);
-    else if (zone.name === 'right') vx = (0.5 + Math.random() * 2.5);
+    if (zone.name === 'left' || zone.name === 'side-left' || zone.name === 'aft-left') vx = -(0.5 + Math.random() * 2.5);
+    else if (zone.name === 'right' || zone.name === 'side-right' || zone.name === 'aft-right') vx = (0.5 + Math.random() * 2.5);
     else vx = (Math.random() - 0.5) * 1.5;
 
     let vy = 0;
-    if (zone.name === 'top') vy = (0.4 + Math.random() * 2.0);
-    else if (zone.name === 'bottom') vy = -(0.4 + Math.random() * 2.0);
+    if (zone.name === 'top' || zone.name === 'overhead') vy = (0.4 + Math.random() * 2.0);
+    else if (zone.name === 'bottom' || zone.name === 'underfoot') vy = -(0.4 + Math.random() * 2.0);
     else vy = (Math.random() - 0.5) * 1.5;
 
     return {
@@ -227,9 +285,15 @@ class DistractorSystem {
     });
     el.appendChild(beaconBottom);
 
-    const vz = 8 + level * 5;
-    let vx = (zone.name === 'left' ? -0.2 : zone.name === 'right' ? 0.2 : 0);
-    let vy = (zone.name === 'top' ? 0.2 : zone.name === 'bottom' ? -0.2 : 0);
+    let vz = 8 + level * 5;
+    if (zone.name === 'aft-left' || zone.name === 'aft-right') vz = -(4 + level * 3);
+    else if (zone.name === 'side-left' || zone.name === 'side-right' || zone.name === 'overhead' || zone.name === 'underfoot') vz = 5 + level * 3;
+    const isLeft = zone.name === 'left' || zone.name === 'side-left' || zone.name === 'aft-left';
+    const isRight = zone.name === 'right' || zone.name === 'side-right' || zone.name === 'aft-right';
+    const isTop = zone.name === 'top' || zone.name === 'overhead';
+    const isBottom = zone.name === 'bottom' || zone.name === 'underfoot';
+    let vx = (isLeft ? -0.2 : isRight ? 0.2 : 0);
+    let vy = (isTop ? 0.2 : isBottom ? -0.2 : 0);
 
     return {
       el,
@@ -275,9 +339,15 @@ class DistractorSystem {
       el.appendChild(shard);
     }
 
-    const vz = 13 + level * 6;
-    let vx = zone.name === 'left' ? -(0.3 + Math.random() * 0.8) : zone.name === 'right' ? (0.3 + Math.random() * 0.8) : 0;
-    let vy = zone.name === 'top' ? (0.3 + Math.random() * 0.8) : zone.name === 'bottom' ? -(0.3 + Math.random() * 0.8) : 0;
+    let vz = 13 + level * 6;
+    if (zone.name === 'aft-left' || zone.name === 'aft-right') vz = -(6 + level * 4);
+    else if (zone.name === 'side-left' || zone.name === 'side-right' || zone.name === 'overhead' || zone.name === 'underfoot') vz = 8 + level * 4;
+    const isLeft = zone.name === 'left' || zone.name === 'side-left' || zone.name === 'aft-left';
+    const isRight = zone.name === 'right' || zone.name === 'side-right' || zone.name === 'aft-right';
+    const isTop = zone.name === 'top' || zone.name === 'overhead';
+    const isBottom = zone.name === 'bottom' || zone.name === 'underfoot';
+    let vx = isLeft ? -(0.3 + Math.random() * 0.8) : isRight ? (0.3 + Math.random() * 0.8) : 0;
+    let vy = isTop ? (0.3 + Math.random() * 0.8) : isBottom ? -(0.3 + Math.random() * 0.8) : 0;
 
     return {
       el,
@@ -292,23 +362,27 @@ class DistractorSystem {
    * SPATIAL EXCLUSION & SPAWN PIPELINE
    * ----------------------------------------------------------- */
 
-  spawnPeripheralDistractor(level) {
-    if (!this.container || this.shieldCalmSuppression > 0) return;
+  spawnPeripheralDistractor(level, forcedZoneName = null) {
+    if (!this.container || this.shieldCalmSuppression > 0) return null;
 
-    // 1. Pick one of the 4 strictly peripheral zones
-    const zone = PERIPHERAL_ZONES[Math.floor(Math.random() * PERIPHERAL_ZONES.length)];
+    // 1. Pick one of the strict peripheral / 360° surround zones
+    const zones = this.getPeripheralZones();
+    const matched = forcedZoneName ? zones.find(z => z.name === forcedZoneName) : null;
+    const zone = matched || zones[Math.floor(Math.random() * zones.length)];
 
     // 2. Compute spawn coordinate strictly inside peripheral bounds
     const startX = zone.xMin + Math.random() * (zone.xMax - zone.xMin);
     const startY = zone.yMin + Math.random() * (zone.yMax - zone.yMin);
-    const startZ = -70 - Math.random() * 25;
+    const zMin = zone.zMin !== undefined ? zone.zMin : -95;
+    const zMax = zone.zMax !== undefined ? zone.zMax : -70;
+    const startZ = zMin + Math.random() * (zMax - zMin);
 
-    // Safety assert: verify it is outside playable exclusion zone
-    if (Math.abs(startX) < PLAYABLE_EXCLUSION_ZONE.maxX && Math.abs(startY) < PLAYABLE_EXCLUSION_ZONE.maxY) {
-      return; // Absolute safety safeguard
+    // Safety assert: verify it is outside active playable exclusion zone
+    if (Math.abs(startX) < this.exclusionZone.maxX && Math.abs(startY) < this.exclusionZone.maxY) {
+      return null; // Absolute safety safeguard
     }
 
-    // 3. Pick from the 3 new distinct types (Comet, Buoy, Shards)
+    // 3. Pick from the 3 distinct types (Comet, Buoy, Shards)
     const roll = Math.random();
     let distractorData = null;
 
@@ -321,17 +395,29 @@ class DistractorSystem {
       distractorData = this.createNoiseShards(zone, level);
     }
 
+    distractorData.zoneName = zone.name;
     distractorData.el.setAttribute('position', { x: startX, y: startY, z: startZ });
+    if (distractorData.el.object3D && distractorData.el.object3D.position && distractorData.el.object3D.position.set) {
+      distractorData.el.object3D.position.set(startX, startY, startZ);
+    }
     this.container.appendChild(distractorData.el);
     this.distractors.push(distractorData);
 
     this.distractorActive = true;
     this.activeWarningDuration = 2.0;
     if (this.audio) this.audio.playDistractor();
+    return distractorData;
   }
 
   // Animate, move, enforce exclusion corridor, and cull active 3D distractors
   animateDistractors(dt) {
+    const exX = this.exclusionZone.maxX;
+    const exY = this.exclusionZone.maxY;
+    const maxZCull = this.surround360 ? 48.0 : 10.0;
+    const minZCull = -105.0;
+    const maxXCull = Math.max(30.0, exX + 18.0);
+    const maxYCull = Math.max(20.0, exY + 12.0);
+
     for (let i = this.distractors.length - 1; i >= 0; i--) {
       const d = this.distractors[i];
       const pos = d.el.object3D.position;
@@ -356,8 +442,8 @@ class DistractorSystem {
 
       // Strict Corridor Exclusion Enforcement:
       // If any distractor ever drifts too close to the playable corridor, push it outward
-      if (Math.abs(pos.x) < PLAYABLE_EXCLUSION_ZONE.maxX && Math.abs(pos.y) < PLAYABLE_EXCLUSION_ZONE.maxY) {
-        pos.x = (pos.x >= 0 ? 1 : -1) * (PLAYABLE_EXCLUSION_ZONE.maxX + 1.5);
+      if (Math.abs(pos.x) < exX && Math.abs(pos.y) < exY) {
+        pos.x = (pos.x >= 0 ? 1 : -1) * (exX + 1.5);
       }
 
       // Type-specific animations
@@ -382,8 +468,8 @@ class DistractorSystem {
         d.el.object3D.rotation.z += dt * 0.4;
       }
 
-      // Cull after passing camera
-      if (pos.z > 10.0 || Math.abs(pos.x) > 30.0 || Math.abs(pos.y) > 20.0) {
+      // Cull after passing surround bounds
+      if (pos.z > maxZCull || pos.z < minZCull || Math.abs(pos.x) > maxXCull || Math.abs(pos.y) > maxYCull) {
         if (d.el.parentNode) d.el.parentNode.removeChild(d.el);
         this.distractors.splice(i, 1);
       }

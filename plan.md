@@ -67,11 +67,11 @@ Because GitHub Pages deploys **one branch per URL** and Meta Quest 3's browser (
   * Simulate `'enter-vr'` and `'exit-vr'` events; confirm camera rig switches cleanly between cockpit (`isXRActive === true`) and chase (`0 0 14`), `vrCockpitHud` updates text/bars, and 3D windshield fog matches `cockpitFogOpacity`.
 * **Neuro Isolation Check:** `git diff master -- js/neuro/` remains empty.
 * **Headset Check:** Open GitHub Pages link on Meta Quest 3 Browser, tap `ENTER VR`, verify stereoscopic depth clarity, HUD readability inside headset, and clean return on `exit-vr`.
-* **Milestone 2.5 (Implemented before Milestone 3):** Added **Pre-Flight VR Camera View Selector** (`#vr-view-selector`: **1st-Person Pilot Cockpit** default vs. **3rd-Person Chase View**), redesigned the 1st-person view into an unobstructed enclosed **Pilot Cockpit Box** (`#vr-pilot-cockpit`: angled glass windshield, perimeter frames, steering yoke, calm buttons matched to Ship `1/2/3` palette only, outer hull hidden during 1st-person VR, companion seated inside at `(0.50, 0.28, -0.82)`), and moved `#vr-cockpit-hud` onto `#camera-rig` for clear eye-relative HUD readability in both VR views.
+* **Milestone 2.5 (Implemented before Milestone 3):** Added **Pre-Flight VR Camera View Selector** (`#vr-view-selector`: **1st-Person Pilot Cockpit** default vs. **3rd-Person Chase View**), redesigned the 1st-person view into an unobtrusive **Minimal Open-Sky Panoramic Cockpit** (`#vr-pilot-cockpit`: hairline canopy edge ribs, faint crystal glass, low-slung steering yoke & micro-buttons matched to Ship `1/2/3` palette only, outer hull strictly hidden during 1st-person VR, companion seated inside at `(0.48, 0.24, -0.82)`), moved `#vr-cockpit-hud` onto `#camera-rig`, added explicit `#preflight-vr-btn` / `#vr-enter-btn` WebXR buttons, normalized `.a-enter-vr-button`, and minimized `#neuro-panel` by default.
 
 ---
 
-## Milestone 3: True 360° Cosmic Starfield, 360° Surround Distractors, Expanded VR Playable Bounds & Guided Narrow VR Flight Corridor (Quest 3 + Android)
+## Milestone 3: True 360° Cosmic Starfield, 360° Surround Distractors, Expanded VR Playable Bounds & Guided Narrow VR Flight Corridor (Quest 3 + Android) — ✅ Implemented on `quest3-compatible-true-vr`
 
 **Goal:** Upgrade the 3D space environment from a flat forward-facing backdrop into a **true 360° spherical cosmos & 360° non-playable distractor surround** surrounding the pilot in all directions—paired with an **expanded Meta Quest 3 VR playable maneuver area**, **crisp narrow guided corridor rails**, and comfortable cockpit framing for zero motion sickness in Quest 3 and Android browsers.
 

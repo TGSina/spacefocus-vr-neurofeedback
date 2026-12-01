@@ -160,6 +160,29 @@ class SpaceEnvironment {
       p4.setAttribute('material', 'color: #cbe9ff; shader: flat');
       planetsContainer.appendChild(p4);
 
+      // 5-7. 360° Surround Planets & Moons (Left Flank, Overhead-Right, Aft-Horizon)
+      const p5 = document.createElement('a-sphere');
+      p5.setAttribute('position', '-110 8 18');
+      p5.setAttribute('radius', '11.0');
+      p5.setAttribute('segments-width', '24');
+      p5.setAttribute('segments-height', '16');
+      p5.setAttribute('material', 'color: #255a9c; roughness: 0.92; metalness: 0.08');
+      planetsContainer.appendChild(p5);
+
+      const p6 = document.createElement('a-sphere');
+      p6.setAttribute('position', '98 42 35');
+      p6.setAttribute('radius', '6.8');
+      p6.setAttribute('material', 'color: #82c6ee; roughness: 0.96');
+      planetsContainer.appendChild(p6);
+
+      const p7 = document.createElement('a-sphere');
+      p7.setAttribute('position', '-22 -18 118');
+      p7.setAttribute('radius', '9.5');
+      p7.setAttribute('segments-width', '24');
+      p7.setAttribute('segments-height', '16');
+      p7.setAttribute('material', 'color: #163a6e; roughness: 0.9; metalness: 0.12');
+      planetsContainer.appendChild(p7);
+
     } else if (themeId === 'crimson-nebula') {
       // THEME 2: RED (Massive Banded Jovian Giant, Mars Rust Planet, Volcanic Moon Io, Solar Red Dwarf)
       // 1. Massive Banded Red Jovian Giant with Wide Dust Ring (Center Right)
@@ -203,6 +226,27 @@ class SpaceEnvironment {
       p4.setAttribute('radius', '2.8');
       p4.setAttribute('material', 'color: #ff5533; shader: flat');
       planetsContainer.appendChild(p4);
+
+      // 5-7. 360° Surround Bodies (Right Flank, Underfoot-Left, Aft-Amber Moon)
+      const p5 = document.createElement('a-sphere');
+      p5.setAttribute('position', '114 -12 24');
+      p5.setAttribute('radius', '12.5');
+      p5.setAttribute('segments-width', '24');
+      p5.setAttribute('segments-height', '16');
+      p5.setAttribute('material', 'color: #8f2d1b; roughness: 0.94');
+      planetsContainer.appendChild(p5);
+
+      const p6 = document.createElement('a-sphere');
+      p6.setAttribute('position', '-92 -38 42');
+      p6.setAttribute('radius', '6.4');
+      p6.setAttribute('material', 'color: #cf6b36; roughness: 0.9');
+      planetsContainer.appendChild(p6);
+
+      const p7 = document.createElement('a-sphere');
+      p7.setAttribute('position', '28 24 126');
+      p7.setAttribute('radius', '8.2');
+      p7.setAttribute('material', 'color: #d9822b; roughness: 0.88');
+      planetsContainer.appendChild(p7);
 
     } else if (themeId === 'amethyst-void') {
       // THEME 3: BLACK & PURPLE (Saturn-Style Sovereign with Double Concentric Rings, Obsidian Eclipse Planet, Lavender Moon, Charcoal Satellite)
@@ -258,17 +302,41 @@ class SpaceEnvironment {
       p4.setAttribute('radius', '4.6');
       p4.setAttribute('material', 'color: #170d24; roughness: 1');
       planetsContainer.appendChild(p4);
+
+      // 5-7. 360° Surround Bodies (Right-Overhead Ringed Dwarf, Left-Aft Moon, Aft Violet Giant)
+      const p5 = document.createElement('a-sphere');
+      p5.setAttribute('position', '106 28 16');
+      p5.setAttribute('radius', '8.8');
+      p5.setAttribute('material', 'color: #552380; roughness: 0.86; metalness: 0.15');
+      planetsContainer.appendChild(p5);
+
+      const p6 = document.createElement('a-sphere');
+      p6.setAttribute('position', '-104 -14 -20');
+      p6.setAttribute('radius', '7.2');
+      p6.setAttribute('material', 'color: #9e6ce6; roughness: 0.92');
+      planetsContainer.appendChild(p6);
+
+      const p7 = document.createElement('a-sphere');
+      p7.setAttribute('position', '14 -22 122');
+      p7.setAttribute('radius', '11.4');
+      p7.setAttribute('material', 'color: #361052; roughness: 0.9');
+      planetsContainer.appendChild(p7);
     }
   }
 
+  // Build full 360° spherical star shell layers surrounding the cockpit in all directions
   makeStars(specs) {
     if (!this.container || !this.container.object3D) return;
     for (const spec of specs) {
       const coords = new Float32Array(spec.count * 3);
       for (let i = 0; i < spec.count; i++) {
-        coords[i * 3] = (Math.random() - 0.5) * 200;
-        coords[i * 3 + 1] = (Math.random() - 0.5) * 125;
-        coords[i * 3 + 2] = -20 - Math.random() * 190;
+        const u = Math.random() * 2 - 1;
+        const theta = Math.random() * Math.PI * 2;
+        const sinPhi = Math.sqrt(Math.max(0, 1 - u * u));
+        const radius = 42 + Math.random() * 178; // Spherical shell r in [42, 220]
+        coords[i * 3] = radius * sinPhi * Math.cos(theta);
+        coords[i * 3 + 1] = radius * u;
+        coords[i * 3 + 2] = radius * sinPhi * Math.sin(theta);
       }
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute('position', new THREE.BufferAttribute(coords, 3));
@@ -281,6 +349,20 @@ class SpaceEnvironment {
       this.container.object3D.add(points);
       this.pointSystems.push({ points, geometry, material, coords, speed: spec.speed });
     }
+  }
+
+  getStarDistributionStats() {
+    const octants = [0, 0, 0, 0, 0, 0, 0, 0];
+    let total = 0;
+    for (const system of this.pointSystems) {
+      const arr = system.coords;
+      for (let i = 0; i < arr.length; i += 3) {
+        const idx = (arr[i] >= 0 ? 4 : 0) | (arr[i + 1] >= 0 ? 2 : 0) | (arr[i + 2] >= 0 ? 1 : 0);
+        octants[idx]++;
+        total++;
+      }
+    }
+    return { total, octants, occupiedOctants: octants.filter(c => c > 0).length };
   }
 
   nebulaTexture(hue) {
@@ -302,9 +384,12 @@ class SpaceEnvironment {
   makeNebulas(hues) {
     if (!this.container || !this.container.object3D) return;
     const nebulas = [
-      { x: -18, y: 16, z: -110, w: 95, h: 60, hue: hues[0] },
-      { x: 31, y: -9, z: -145, w: 110, h: 70, hue: hues[1] },
-      { x: -35, y: -18, z: -160, w: 100, h: 65, hue: hues[2] }
+      { x: -18,  y: 16,  z: -110, w: 95,  h: 60, hue: hues[0], rx: 0,     ry: 0 },
+      { x: 31,   y: -9,  z: -145, w: 110, h: 70, hue: hues[1], rx: 0,     ry: 0 },
+      { x: -135, y: 12,  z: 10,   w: 110, h: 65, hue: hues[2], rx: 0,     ry: Math.PI / 2 },
+      { x: 138,  y: -14, z: -12,  w: 110, h: 65, hue: hues[0], rx: 0,     ry: -Math.PI / 2 },
+      { x: 16,   y: 86,  z: 28,   w: 115, h: 70, hue: hues[1], rx: Math.PI / 2.2, ry: 0 },
+      { x: -24,  y: -22, z: 135,  w: 115, h: 70, hue: hues[2], rx: 0,     ry: Math.PI }
     ];
     for (const data of nebulas) {
       const texture = this.nebulaTexture(data.hue);
@@ -313,10 +398,13 @@ class SpaceEnvironment {
       const material = new THREE.MeshBasicMaterial({
         map: texture, transparent: true, depthWrite: false,
         blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-        opacity: 0.65, toneMapped: false
+        opacity: 0.62, toneMapped: false
       });
       const mesh = new THREE.Mesh(geometry, material);
       mesh.position.set(data.x, data.y, data.z);
+      if (mesh.rotation && typeof mesh.rotation.set === 'function') {
+        mesh.rotation.set(data.rx, data.ry, 0);
+      }
       this.container.object3D.add(mesh);
       this.nebulas.push({ mesh, geometry, material, texture });
     }
@@ -343,9 +431,19 @@ class SpaceEnvironment {
   update(dt) {
     for (const system of this.pointSystems) {
       const array = system.coords;
-      for (let i = 2; i < array.length; i += 3) {
-        array[i] += system.speed * dt;
-        if (array[i] > 12) array[i] = -200;
+      for (let i = 0; i < array.length; i += 3) {
+        const x = array[i];
+        const y = array[i + 1];
+        let z = array[i + 2] + system.speed * dt;
+        const radialSq = x * x + y * y;
+        if (radialSq < 576) {
+          // Inner corridor cylinder (r_xy < 24): wrap before cockpit glass so stars never pierce face
+          if (z > -22) z = -205;
+        } else {
+          // Full-360 surround shell: stream continuously past sides, above, below, and rear horizon
+          if (z > 195) z = -195;
+        }
+        array[i + 2] = z;
       }
       if (system.geometry && system.geometry.attributes && system.geometry.attributes.position) {
         system.geometry.attributes.position.needsUpdate = true;

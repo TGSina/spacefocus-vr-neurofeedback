@@ -41,11 +41,15 @@ AFRAME.registerComponent('space-game', {
     this.cockpitFx = new window.CockpitEffects3D();
     this.vrHud = window.VRCockpitHUD ? new window.VRCockpitHUD() : null;
     this.asteroids = new window.AsteroidField(document.getElementById('asteroid-field'));
+    this.corridorRails = window.CorridorRails3D
+      ? new window.CorridorRails3D(document.getElementById('corridor-rails'))
+      : null;
     this.environment = new window.SpaceEnvironment(document.getElementById('starfield'));
     this.distractors = new window.DistractorSystem(
       document.getElementById('distractor-field'),
       this.sound
     );
+    this.mobileGyroLookEnabled = false;
 
     // 2. EEG / Neurofeedback Subsystem (Signal Acquisition + Mapping Effects + Judge Panel)
     this.neuro = new window.NeurofeedbackSimulator();
@@ -105,6 +109,7 @@ AFRAME.registerComponent('space-game', {
       onSelectSpace: (spaceId) => {
         this.selectedSpace = spaceId;
         this.environment.setTheme(this.selectedSpace);
+        if (this.corridorRails) this.corridorRails.setTheme(this.selectedSpace);
       },
       onSelectPet: (petId) => {
         this.selectedPet = petId;
@@ -130,6 +135,25 @@ AFRAME.registerComponent('space-game', {
         this.sound.init();
         this.sound.resume();
         this.togglePause();
+      },
+      onToggleMobileGyro: () => {
+        this.mobileGyroLookEnabled = !this.mobileGyroLookEnabled;
+        const camEl = document.getElementById('main-camera');
+        if (camEl && !this.ship.inVRMode) {
+          camEl.setAttribute('look-controls', `enabled: ${this.mobileGyroLookEnabled}`);
+          if (!this.mobileGyroLookEnabled) {
+            camEl.setAttribute('rotation', '-7 0 0');
+            if (camEl.object3D && camEl.object3D.rotation && camEl.object3D.rotation.set) {
+              camEl.object3D.rotation.set(-0.122, 0, 0);
+            }
+          }
+        }
+        if (this.distractors && this.distractors.setSurround360) {
+          this.distractors.setSurround360(this.mobileGyroLookEnabled || this.ship.inVRMode, this.ship.getPlayableBounds());
+        }
+        if (this.ui && this.ui.setMobileGyroLookState) {
+          this.ui.setMobileGyroLookState(this.mobileGyroLookEnabled);
+        }
       }
     });
 
@@ -280,8 +304,16 @@ AFRAME.registerComponent('space-game', {
       this.cockpitFx.syncPilotBoxState(this.ship.inVRMode, this.selectedShip);
     }
     this.environment.setTheme(this.selectedSpace);
+    if (this.corridorRails) {
+      this.corridorRails.setTheme(this.selectedSpace);
+      this.corridorRails.setSafeDock(false);
+      this.corridorRails.setBounds(this.ship.getPlayableBounds());
+    }
     this.asteroids.reset();
     this.distractors.reset();
+    if (this.distractors && this.distractors.setSurround360) {
+      this.distractors.setSurround360(this.ship.inVRMode || this.mobileGyroLookEnabled, this.ship.getPlayableBounds());
+    }
     this.neuro.resetTracking();
     this.updateHud();
 
@@ -427,6 +459,7 @@ AFRAME.registerComponent('space-game', {
 
     this.ui.showSafeDockBanner();
     this.cockpitFx.setSafeDockShieldVisible(true);
+    if (this.corridorRails) this.corridorRails.setSafeDock(true);
     if (this.vrHud) {
       this.vrHud.clearTransientAlert();
       this.vrHud.setPeripheralGlow(0);
@@ -443,6 +476,7 @@ AFRAME.registerComponent('space-game', {
 
     this.ui.hideSafeDockBanner();
     this.cockpitFx.setSafeDockShieldVisible(false);
+    if (this.corridorRails) this.corridorRails.setSafeDock(false);
 
     if (this.distractors) {
       this.distractors.suppressSafeDock(false);
@@ -481,6 +515,11 @@ AFRAME.registerComponent('space-game', {
   onEnterVR: function () {
     this.ship.setVRViewMode(this.selectedVrView);
     this.ship.setVRMode(true);
+    const bounds = this.ship.getPlayableBounds();
+    if (this.corridorRails) this.corridorRails.setBounds(bounds);
+    if (this.distractors && this.distractors.setSurround360) {
+      this.distractors.setSurround360(true, bounds);
+    }
     if (this.cockpitFx && this.cockpitFx.setVRViewMode) {
       this.cockpitFx.setVRViewMode(this.selectedVrView, this.selectedShip);
       this.cockpitFx.setVRMode(true, this.selectedShip);
@@ -497,6 +536,11 @@ AFRAME.registerComponent('space-game', {
   onExitVR: function () {
     this.ship.setVRMode(false);
     this.ship.setVariant(this.selectedShip);
+    const bounds = this.ship.getPlayableBounds();
+    if (this.corridorRails) this.corridorRails.setBounds(bounds);
+    if (this.distractors && this.distractors.setSurround360) {
+      this.distractors.setSurround360(this.mobileGyroLookEnabled, bounds);
+    }
     if (this.cockpitFx && this.cockpitFx.setVRMode) {
       this.cockpitFx.setVRMode(false, this.selectedShip);
     }
@@ -779,9 +823,11 @@ AFRAME.registerComponent('space-game', {
       );
     }
 
-    // 9. Asteroid Field with Workload-Mapped Modifiers & Stationary Targeting
+    // 9. Asteroid Field with Workload-Mapped Modifiers, Active Bounds & Stationary Targeting
+    const activeBounds = this.ship.getPlayableBounds();
     const obstacleMods = {
       ...directives.obstacles,
+      bounds: activeBounds,
       safeDock: this.safeDockActive,
       gettingFamiliar: this.familiarActive,
       isStationary: this.isStationary,
@@ -797,8 +843,11 @@ AFRAME.registerComponent('space-game', {
       );
     }
 
-    // 10. 3D Cosmic Environment & Cockpit Companion Animations
+    // 10. 3D Cosmic Environment, Guided Corridor Rails & Companion Animations
     this.environment.update(dt);
+    if (this.corridorRails) {
+      this.corridorRails.update(dt, this.asteroids.baseTravelSpeed * ((directives.obstacles && directives.obstacles.speedScale) || 1.0));
+    }
     this.cockpitFx.updateCompanions(dt, this.elapsed);
     if (this.cockpitFx.updatePilotYoke) {
       this.cockpitFx.updatePilotYoke(this.ship.ship.rotation.z, this.ship.ship.rotation.x);
@@ -814,6 +863,7 @@ AFRAME.registerComponent('space-game', {
     if (this.platform) this.platform.destroy();
     this.ui.destroy();
     this.ship.destroy();
+    if (this.corridorRails) this.corridorRails.destroy();
     this.asteroids.destroy();
     this.environment.destroy();
     this.distractors.destroy();

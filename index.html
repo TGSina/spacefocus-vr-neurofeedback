@@ -28,6 +28,7 @@
   <script src="js/vr/ship.js"></script>
   <script src="js/vr/cockpit-fx.js"></script>
   <script src="js/vr/asteroids.js"></script>
+  <script src="js/vr/corridor-rails.js"></script>
   <script src="js/vr/distractors.js"></script>
   <script src="js/vr/environment.js"></script>
 
@@ -265,6 +266,7 @@
       </div>
       <button id="touch-down" type="button" class="touch-dir-btn touch-down" data-dir="ArrowDown" aria-label="Move Down">▼</button>
     </div>
+    <button id="android-look-btn" type="button" class="android-look-btn" aria-label="Toggle 360 Gyro Look">🧭 360°: OFF</button>
     <button id="android-pause-btn" type="button" class="android-pause-btn" aria-label="Pause or Continue Flight">⏸ PAUSE</button>
   </div>
 
@@ -654,6 +656,7 @@
 
     <!-- Dynamic Containers -->
     <a-entity id="asteroid-field"></a-entity>
+    <a-entity id="corridor-rails"></a-entity>
     <a-entity id="distractor-field"></a-entity>
     <a-entity id="starfield"></a-entity>
 

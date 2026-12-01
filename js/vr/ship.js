@@ -223,6 +223,12 @@ class ShipController {
     this.analogInput.y = 0;
   }
 
+  getPlayableBounds() {
+    return this.inVRMode
+      ? { maxX: 9.2, maxY: 5.0 }
+      : { maxX: 6.5, maxY: 3.5 };
+  }
+
   setVRViewMode(mode) {
     this.vrViewMode = (mode === 'third-person') ? 'third-person' : 'first-person';
     if (this.inVRMode) {
@@ -262,6 +268,9 @@ class ShipController {
         camEl.setAttribute('rotation', '-7 0 0');
         camEl.setAttribute('look-controls', 'enabled: false');
       }
+      // Re-clamp inside standard 2D desktop bounds if ship was near Quest 3 outer corridor
+      this.ship.position.x = THREE.MathUtils.clamp(this.ship.position.x, -6.5, 6.5);
+      this.ship.position.y = THREE.MathUtils.clamp(this.ship.position.y, -3.5, 3.5);
       this.camera.position.set(0, 0, 14);
       this.updateCameraFov();
     }
@@ -400,8 +409,9 @@ class ShipController {
     this.vx = THREE.MathUtils.lerp(this.vx, targetVx, Math.min(1, dt * responsiveness));
     this.vy = THREE.MathUtils.lerp(this.vy, targetVy, Math.min(1, dt * responsiveness));
 
-    this.ship.position.x = THREE.MathUtils.clamp(this.ship.position.x + this.vx * dt, -6.5, 6.5);
-    this.ship.position.y = THREE.MathUtils.clamp(this.ship.position.y + this.vy * dt, -3.5, 3.5);
+    const bounds = this.getPlayableBounds();
+    this.ship.position.x = THREE.MathUtils.clamp(this.ship.position.x + this.vx * dt, -bounds.maxX, bounds.maxX);
+    this.ship.position.y = THREE.MathUtils.clamp(this.ship.position.y + this.vy * dt, -bounds.maxY, bounds.maxY);
 
     // Dynamic banking based on actual velocity & tilt smoothing directive
     const tiltSmoothing = Math.min(1, dt * tiltRate);

@@ -776,6 +776,31 @@ body.safedock .touch-dpad {
   transform: scale(0.94);
 }
 
+.android-look-btn {
+  margin: 0;
+  min-width: 0;
+  position: fixed;
+  right: max(14px, env(safe-area-inset-right));
+  bottom: max(70px, calc(env(safe-area-inset-bottom) + 54px));
+  pointer-events: auto;
+  padding: 8px 13px;
+  border-radius: 50px;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: 0.08em;
+  background: rgba(11, 35, 62, 0.78);
+  color: #9fe2ff;
+  border: 1.5px solid rgba(98, 232, 255, 0.52);
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(8px);
+}
+.android-look-btn.active {
+  background: rgba(16, 78, 114, 0.92);
+  color: #ffffff;
+  border-color: #62e8ff;
+  box-shadow: 0 0 16px rgba(85, 238, 255, 0.55);
+}
+
 .android-pause-btn {
   margin: 0;
   min-width: 0;
@@ -874,6 +899,7 @@ body.paused .android-pause-btn {
   .panel.selection-panel { max-height: 92dvh; padding: 16px 20px; }
   .touch-dir-btn { width: 44px; height: 44px; font-size: 15px; border-radius: 12px; }
   .touch-dpad-core { width: 34px; height: 34px; }
+  .android-look-btn { padding: 7px 11px; bottom: max(58px, calc(env(safe-area-inset-bottom) + 46px)); font-size: 9.5px; }
   .android-pause-btn { padding: 9px 14px; bottom: max(14px, env(safe-area-inset-bottom)); }
   .familiar-banner, .safe-dock-banner, .shield-wave-banner { top: 98px; padding: 8px 14px; width: min(86vw, 440px); }
   .upgrade-toast-banner { top: 154px; padding: 8px 16px; width: min(86vw, 440px); }

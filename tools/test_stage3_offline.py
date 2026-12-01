@@ -64,6 +64,7 @@ def main():
             'vr/ship.js',
             'vr/cockpit-fx.js',
             'vr/asteroids.js',
+            'vr/corridor-rails.js',
             'vr/distractors.js',
             'vr/environment.js',
             'game/ui-hud.js',

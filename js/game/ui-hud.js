@@ -53,6 +53,7 @@ class GameHudUI {
     this.androidControls = document.getElementById('android-controls');
     this.touchDpad = document.getElementById('touch-dpad');
     this.androidPauseBtn = document.getElementById('android-pause-btn');
+    this.androidLookBtn = document.getElementById('android-look-btn');
     this.touchDirButtons = [
       { el: document.getElementById('touch-up'), dir: 'ArrowUp' },
       { el: document.getElementById('touch-down'), dir: 'ArrowDown' },
@@ -151,12 +152,27 @@ class GameHudUI {
     }
   }
 
+  setMobileGyroLookState(enabled) {
+    if (this.androidLookBtn) {
+      this.androidLookBtn.textContent = enabled ? '🧭 360°: ON' : '🧭 360°: OFF';
+      this.androidLookBtn.classList.toggle('active', !!enabled);
+    }
+  }
+
   bindAndroidTouchControls() {
     if (this.androidPauseBtn) {
       this.addDomListener(this.androidPauseBtn, 'click', (e) => {
         if (e && e.stopPropagation) e.stopPropagation();
         if (typeof this.callbacks.onTogglePause === 'function') {
           this.callbacks.onTogglePause();
+        }
+      });
+    }
+    if (this.androidLookBtn) {
+      this.addDomListener(this.androidLookBtn, 'click', (e) => {
+        if (e && e.stopPropagation) e.stopPropagation();
+        if (typeof this.callbacks.onToggleMobileGyro === 'function') {
+          this.callbacks.onToggleMobileGyro();
         }
       });
     }

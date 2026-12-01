@@ -189,6 +189,7 @@ require('../js/vr/audio.js');
 require('../js/vr/ship.js');
 require('../js/vr/cockpit-fx.js');
 require('../js/vr/asteroids.js');
+require('../js/vr/corridor-rails.js');
 require('../js/vr/environment.js');
 require('../js/vr/distractors.js');
 require('../js/game/ui-hud.js');
@@ -1161,6 +1162,122 @@ if (!enterVrCalled) {
   throw new Error('FAIL: onToggleVR must call sceneEl.enterVR()');
 }
 console.log('PASS: Minimal 1st-person Cockpit, Outer-Hull Lock on Reset, VR Mode Buttons, Minimized Judge Panel & 3rd-person switch verified!');
+
+console.log('\n--- TEST 14: MILESTONE 3 — 360° COSMOS, 360° DISTRACTORS, EXPANDED QUEST 3 BOUNDS & CORRIDOR RAILS ---');
+
+// 1. Verify full 360° spherical starfield distribution across all 8 spatial octants & wrap recycling
+env.setTheme('deep-cosmos');
+const starStats = env.getStarDistributionStats();
+if (starStats.occupiedOctants !== 8) {
+  throw new Error(`FAIL: 360° starfield should cover all 8 octants (+X/-X, +Y/-Y, +Z/-Z), got ${starStats.occupiedOctants} (${starStats.octants})`);
+}
+for (let s = 0; s < 30; s++) {
+  env.update(0.5);
+}
+const afterStats = env.getStarDistributionStats();
+if (afterStats.occupiedOctants !== 8) {
+  throw new Error(`FAIL: 360° starfield should maintain all 8 octants during flight wrap, got ${afterStats.occupiedOctants}`);
+}
+if (env.nebulas.length < 6) {
+  throw new Error(`FAIL: Expected 360° surround nebulae (>= 6), got ${env.nebulas.length}`);
+}
+console.log(`PASS: 360° spherical starfield verified across all 8 octants (${starStats.total} stars, ${env.nebulas.length} surround nebulae)`);
+
+// 2. Verify CorridorRails3D aligns to 6.5x3.5 on desktop and dynamically expands to 9.2x5.0 in Quest 3 VR
+const desktopBounds = questGame.ship.getPlayableBounds();
+if (desktopBounds.maxX !== 6.5 || desktopBounds.maxY !== 3.5) {
+  throw new Error(`FAIL: Desktop bounds should remain 6.5x3.5, got ${JSON.stringify(desktopBounds)}`);
+}
+if (questGame.corridorRails.rails.length !== 4 || questGame.corridorRails.gates.length !== 5) {
+  throw new Error('FAIL: CorridorRails3D should create 4 longitudinal corner rails & 5 depth gates');
+}
+if (Math.abs(questGame.corridorRails.rails[0].object3D.position.x) !== 6.5) {
+  throw new Error(`FAIL: Desktop corridor rail should sit at |x|=6.5, got ${questGame.corridorRails.rails[0].object3D.position.x}`);
+}
+
+sceneEl.dispatchEvent({ type: 'enter-vr' });
+const vrBounds = questGame.ship.getPlayableBounds();
+if (vrBounds.maxX !== 9.2 || vrBounds.maxY !== 5.0) {
+  throw new Error(`FAIL: Quest 3 VR bounds should expand to 9.2x5.0, got ${JSON.stringify(vrBounds)}`);
+}
+if (Math.abs(questGame.corridorRails.rails[0].object3D.position.x) !== 9.2) {
+  throw new Error(`FAIL: VR corridor rail should expand to |x|=9.2, got ${questGame.corridorRails.rails[0].object3D.position.x}`);
+}
+
+// Fly to outer Quest 3 VR perimeter (> 6.5, > 3.5) and verify asteroids spawn across expanded corridor
+questGame.startOrResume();
+questGame.skipGettingFamiliar();
+questGame.ship.setAnalogInput(1.0, 1.0);
+for (let f = 0; f < 60; f++) {
+  questGame.tick(f * 50, 50);
+}
+const vrShipX = questGame.ship.ship.position.x;
+const vrShipY = questGame.ship.ship.position.y;
+if (vrShipX <= 7.0 || vrShipX > 9.21 || vrShipY <= 3.8 || vrShipY > 5.01) {
+  throw new Error(`FAIL: Ship in Quest 3 VR should maneuver past desktop bounds up to 9.2x5.0, got (${vrShipX}, ${vrShipY})`);
+}
+let sawExpandedWingAsteroid = false;
+for (let s = 0; s < 60; s++) {
+  questGame.asteroids.spawnClock = 0;
+  questGame.asteroids.update(0.05, { x: 0, y: 0, z: 0 }, () => {}, () => {}, { density: 1, bounds: vrBounds });
+  const lastAst = questGame.asteroids.asteroids[questGame.asteroids.asteroids.length - 1];
+  if (Math.abs(lastAst.element.object3D.position.x) > 6.6) {
+    sawExpandedWingAsteroid = true;
+    break;
+  }
+}
+if (!sawExpandedWingAsteroid) {
+  throw new Error('FAIL: AsteroidField should populate expanded Quest 3 VR corridor wings (|x| > 6.6)');
+}
+console.log(`PASS: Expanded Quest 3 VR bounds (9.2x5.0) & expanded AsteroidField wings verified (ship reached x=${vrShipX.toFixed(2)}, y=${vrShipY.toFixed(2)})`);
+
+// 3. Verify 360° surround non-playable distractor zones & dynamic exclusion zone protection
+questGame.distractors.clearAll();
+const surroundZones = questGame.distractors.getPeripheralZones().map(z => z.name);
+if (!questGame.distractors.surround360 || !surroundZones.includes('aft-left') ||
+    !surroundZones.includes('overhead') || !surroundZones.includes('side-right')) {
+  throw new Error(`FAIL: VR mode should enable full 360° surround distractor zones, got ${surroundZones.join(', ')}`);
+}
+for (const zName of surroundZones) {
+  const spawned = questGame.distractors.spawnPeripheralDistractor(0.6, zName);
+  if (!spawned) {
+    throw new Error(`FAIL: Surround zone ${zName} failed to spawn`);
+  }
+  const p = spawned.el.object3D.position;
+  if (Math.abs(p.x) < 12.0 && Math.abs(p.y) < 6.8) {
+    throw new Error(`FAIL: Surround distractor in ${zName} breached expanded Quest 3 exclusion zone (${p.x}, ${p.y})`);
+  }
+}
+// Verify Safe Dock changes corridor rails to calm emerald
+questGame.triggerSafeDock();
+if (questGame.corridorRails.getActiveColor() !== '#38ef7d') {
+  throw new Error('FAIL: Safe Dock should transition CorridorRails3D to emerald #38ef7d');
+}
+
+// 4. Exit VR restores desktop bounds (6.5x3.5) and clamps ship back cleanly
+sceneEl.dispatchEvent({ type: 'exit-vr' });
+if (questGame.ship.getPlayableBounds().maxX !== 6.5 ||
+    Math.abs(questGame.ship.ship.position.x) > 6.501 ||
+    Math.abs(questGame.ship.ship.position.y) > 3.501) {
+  throw new Error('FAIL: exit-vr should clamp ship position back inside desktop 6.5x3.5 corridor');
+}
+if (Math.abs(questGame.corridorRails.rails[0].object3D.position.x) !== 6.5) {
+  throw new Error('FAIL: exit-vr should restore CorridorRails3D width to 6.5');
+}
+
+// 5. Android optional 360° Gyro Look toggle
+questGame.ui.callbacks.onToggleMobileGyro();
+const lookBtn = document.getElementById('android-look-btn');
+const camAttrAfterOn = document.getElementById('main-camera').getAttribute('look-controls');
+if (!questGame.mobileGyroLookEnabled || camAttrAfterOn !== 'enabled: true' || !lookBtn.textContent.includes('ON')) {
+  throw new Error(`FAIL: Mobile 360° gyro toggle should enable look-controls and update badge, got ${camAttrAfterOn}`);
+}
+questGame.ui.callbacks.onToggleMobileGyro();
+const camAttrAfterOff = document.getElementById('main-camera').getAttribute('look-controls');
+if (questGame.mobileGyroLookEnabled || camAttrAfterOff !== 'enabled: false') {
+  throw new Error('FAIL: Toggling mobile 360° gyro off should disable look-controls cleanly');
+}
+console.log('PASS: 360° Surround Distractors, Expanded Exclusion Zone, Dynamic Corridor Rails & Android 360° Look Toggle verified!');
 
 // Restore navigator
 if (origNavDesc) {
