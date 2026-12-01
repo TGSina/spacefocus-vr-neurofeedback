@@ -25,7 +25,9 @@ Because GitHub Pages deploys **one branch per URL** and Meta Quest 3's browser (
 
 ---
 
-## Milestone 1: Minimal Usable Android Mobile Version (`android-mobile-compatible`)
+## Milestone 1: Minimal Usable Android Mobile Version (`android-mobile-compatible`) — **[COMPLETED BASELINE · PARKED]**
+
+> **Status (`0f6efcb`):** Solid baseline reached and verified cleanly (`node tools/test_improvements.js`: 11/11 suites passing). Further non-critical Android mobile UX polish is intentionally parked so priority shifts to **Meta Quest 3 True-VR** on `quest3-compatible-true-vr`.
 
 **Goal:** Resolve every visual/touch layout issue observed in the initial Android Chrome/Firefox screenshots so vertical (Portrait) and horizontal (Landscape) mobile gameplay is clean, unobstructed, and responsive.
 
