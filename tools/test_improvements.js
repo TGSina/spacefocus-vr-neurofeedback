@@ -1058,10 +1058,10 @@ if (!questGame.vrHud.visible || vrHudRoot.getAttribute('visible') !== true ||
 if (outerShip1El.getAttribute('visible') !== false || engineLeftEl.getAttribute('visible') !== false) {
   throw new Error('FAIL: 1st-person Pilot Box must hide outer ship hull and external engine flames');
 }
-if (Math.abs(vrCatEl.object3D.position.x - 0.50) > 0.01 ||
-    Math.abs(vrCatEl.object3D.position.y - 0.28) > 0.01 ||
+if (Math.abs(vrCatEl.object3D.position.x - 0.48) > 0.01 ||
+    Math.abs(vrCatEl.object3D.position.y - 0.24) > 0.01 ||
     Math.abs(vrCatEl.object3D.position.z - (-0.82)) > 0.01) {
-  throw new Error(`FAIL: Pilot Box mode should place companion inside at (0.50, 0.28, -0.82), got (${vrCatEl.object3D.position.x}, ${vrCatEl.object3D.position.y}, ${vrCatEl.object3D.position.z})`);
+  throw new Error(`FAIL: Pilot Box mode should place companion inside at (0.48, 0.24, -0.82), got (${vrCatEl.object3D.position.x}, ${vrCatEl.object3D.position.y}, ${vrCatEl.object3D.position.z})`);
 }
 
 // 2b. Ship material/color syncing & steering yoke response inside Pilot Box
@@ -1072,9 +1072,17 @@ if (vrFrameLeftEl.getAttribute('material.color') !== '#ff2d78' ||
     vrBtn1El.getAttribute('material.color') !== '#ff3399') {
   throw new Error('FAIL: Pilot Box frames, yoke & buttons must match selected Ship 3 (Solaris Phantom) palette');
 }
-if (outerShip3El.getAttribute('visible') !== false) {
+if (outerShip3El.getAttribute('visible') !== false || outerShip3El.object3D.visible !== false) {
   throw new Error('FAIL: Selecting Ship 3 while in 1st-person Pilot Box must keep outer hull hidden');
 }
+
+// 2c. Reset / Restart (KeyR) while inside 1st-person VR MUST NEVER leak outer ship hull
+questGame.reset();
+if (outerShip3El.getAttribute('visible') !== false || outerShip3El.object3D.visible !== false) {
+  throw new Error('FAIL: reset() in 1st-person VR leaked outer Ship 3 nose hull!');
+}
+questGame.startOrResume();
+questGame.skipGettingFamiliar();
 
 // 3. Telemetry & Mode syncing + Low Attention 3D Fog + Distraction 3D Peripheral Visor Glow + Yoke Banking
 questGame.neuro.values.attention = 0.25;
@@ -1132,7 +1140,27 @@ if (questGame.vrHud.visible !== false || vrHudRoot.getAttribute('visible') !== f
 if (outerShip3El.getAttribute('visible') !== true || Math.abs(vrCatEl.object3D.position.z - (-0.4)) > 0.01) {
   throw new Error('FAIL: exit-vr should restore outer Ship 3 and 3rd-person companion position z=-0.4');
 }
-console.log('PASS: 1st-person Pilot Box, Ship 3 theming, Steering Yoke, 3rd-person VR switch, 3D HUD & exit-vr verified!');
+
+// 7. Judge panel minimized by default + VR Mode button triggers enterVR & .a-enter-vr-button reset present
+const updatedHtml = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
+const updatedCss = fs.readFileSync(path.join(__dirname, '../style.css'), 'utf8');
+if (updatedHtml.includes('<aside id="neuro-panel"') &&
+    /<aside id="neuro-panel"[\s\S]{0,120}<details\s+open/i.test(updatedHtml)) {
+  throw new Error('FAIL: Judge Neuro-Simulation panel must be minimized (no open attr) by default');
+}
+if (!updatedHtml.includes('id="vr-enter-btn"') || !updatedHtml.includes('id="preflight-vr-btn"')) {
+  throw new Error('FAIL: VR entry buttons (#vr-enter-btn, #preflight-vr-btn) missing from index.html');
+}
+if (!updatedCss.includes('.a-enter-vr-button')) {
+  throw new Error('FAIL: style.css must normalize .a-enter-vr-button size');
+}
+let enterVrCalled = false;
+sceneEl.enterVR = () => { enterVrCalled = true; };
+questGame.ui.callbacks.onToggleVR(true);
+if (!enterVrCalled) {
+  throw new Error('FAIL: onToggleVR must call sceneEl.enterVR()');
+}
+console.log('PASS: Minimal 1st-person Cockpit, Outer-Hull Lock on Reset, VR Mode Buttons, Minimized Judge Panel & 3rd-person switch verified!');
 
 // Restore navigator
 if (origNavDesc) {

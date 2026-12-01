@@ -43,6 +43,8 @@ class GameHudUI {
     this.upgradeToastName = document.getElementById('upgrade-toast-name');
     this.upgradeToastDesc = document.getElementById('upgrade-toast-desc');
     this.audioToggleBtn = document.getElementById('audio-toggle');
+    this.vrEnterBtn = document.getElementById('vr-enter-btn');
+    this.preflightVrBtn = document.getElementById('preflight-vr-btn');
     this.familiarBanner = document.getElementById('familiar-banner');
     this.familiarCountdownSec = document.getElementById('familiar-countdown-sec');
     this.skipFamiliarBtn = document.getElementById('skip-familiar-btn');
@@ -82,8 +84,8 @@ class GameHudUI {
     if (document.body && document.body.classList) {
       document.body.classList.toggle('android-device', this.isAndroid);
     }
-    // Collapse #neuro-panel accordion initially on Android phones so the flight corridor isn't covered
-    if (this.isAndroid && typeof document.querySelector === 'function') {
+    // Collapse #neuro-panel accordion initially across all platforms (minimized by default)
+    if (typeof document.querySelector === 'function') {
       const neuroDetails = document.querySelector('#neuro-panel details');
       if (neuroDetails && typeof neuroDetails.removeAttribute === 'function') {
         neuroDetails.removeAttribute('open');
@@ -111,6 +113,15 @@ class GameHudUI {
       }
     });
 
+    const handleVrToggle = (e, fromPreflight = false) => {
+      if (e && e.stopPropagation) e.stopPropagation();
+      if (typeof this.callbacks.onToggleVR === 'function') {
+        this.callbacks.onToggleVR(fromPreflight);
+      }
+    };
+    this.addDomListener(this.vrEnterBtn, 'click', (e) => handleVrToggle(e, false));
+    this.addDomListener(this.preflightVrBtn, 'click', (e) => handleVrToggle(e, true));
+
     this.addDomListener(this.skipFamiliarBtn, 'click', (e) => {
       if (e && e.stopPropagation) e.stopPropagation();
       if (typeof this.callbacks.onSkipFamiliar === 'function') this.callbacks.onSkipFamiliar();
@@ -131,6 +142,13 @@ class GameHudUI {
     });
 
     this.bindAndroidTouchControls();
+  }
+
+  setVREnterState(isXRActive) {
+    if (this.vrEnterBtn) {
+      this.vrEnterBtn.textContent = isXRActive ? '🥽 EXIT VR' : '🥽 VR MODE';
+      this.vrEnterBtn.classList.toggle('active', !!isXRActive);
+    }
   }
 
   bindAndroidTouchControls() {

@@ -76,6 +76,23 @@ AFRAME.registerComponent('space-game', {
         this.sound.init();
         return this.sound.toggleMute();
       },
+      onToggleVR: (fromPreflight = false) => {
+        this.sound.init();
+        this.sound.resume();
+        const scene = document.getElementById('scene');
+        const currentlyXR = (this.platform && this.platform.isXRActive) ||
+                            (scene && typeof scene.is === 'function' && scene.is('vr-mode'));
+        if (currentlyXR) {
+          if (scene && typeof scene.exitVR === 'function') scene.exitVR();
+          return;
+        }
+        if (fromPreflight && this.state === 'ready') {
+          this.startOrResume();
+        }
+        if (scene && typeof scene.enterVR === 'function') {
+          scene.enterVR();
+        }
+      },
       onSkipFamiliar: () => this.skipGettingFamiliar(),
       onSelectShip: (shipId) => {
         this.selectedShip = shipId;
@@ -259,6 +276,9 @@ AFRAME.registerComponent('space-game', {
     this.setState('ready');
     this.ship.reset();
     this.ship.setVariant(this.selectedShip);
+    if (this.cockpitFx && this.cockpitFx.syncPilotBoxState) {
+      this.cockpitFx.syncPilotBoxState(this.ship.inVRMode, this.selectedShip);
+    }
     this.environment.setTheme(this.selectedSpace);
     this.asteroids.reset();
     this.distractors.reset();
@@ -465,6 +485,9 @@ AFRAME.registerComponent('space-game', {
       this.cockpitFx.setVRViewMode(this.selectedVrView, this.selectedShip);
       this.cockpitFx.setVRMode(true, this.selectedShip);
     }
+    if (this.ui && this.ui.setVREnterState) {
+      this.ui.setVREnterState(true);
+    }
     if (this.vrHud) {
       this.vrHud.setVisible(true);
       this.updateHud();
@@ -476,6 +499,9 @@ AFRAME.registerComponent('space-game', {
     this.ship.setVariant(this.selectedShip);
     if (this.cockpitFx && this.cockpitFx.setVRMode) {
       this.cockpitFx.setVRMode(false, this.selectedShip);
+    }
+    if (this.ui && this.ui.setVREnterState) {
+      this.ui.setVREnterState(false);
     }
     if (this.vrHud) {
       this.vrHud.setVisible(false);

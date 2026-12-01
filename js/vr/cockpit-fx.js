@@ -123,11 +123,11 @@ class CockpitEffects3D {
     if (selectedShip) this.selectedShip = String(selectedShip);
     const pilotBoxActive = this.isPilotBoxActive();
 
-    // Place companion INSIDE the pilot box for 1st-person VR, or outside wing for 3rd-person
-    const x = pilotBoxActive ? 0.50 : 1.15;
-    const y = pilotBoxActive ? 0.28 : 0.55;
+    // Place companion INSIDE the minimal cockpit for 1st-person VR, or outside wing for 3rd-person
+    const x = pilotBoxActive ? 0.48 : 1.15;
+    const y = pilotBoxActive ? 0.24 : 0.55;
     const z = pilotBoxActive ? -0.82 : -0.4;
-    const s = pilotBoxActive ? 0.22 : 0.45;
+    const s = pilotBoxActive ? 0.20 : 0.45;
 
     for (const pet of [this.cockpitPetCat, this.cockpitPetDrone]) {
       if (!pet) continue;
@@ -139,22 +139,23 @@ class CockpitEffects3D {
       }
     }
 
-    if (this.vrPilotCockpit) {
-      this.vrPilotCockpit.setAttribute('visible', pilotBoxActive);
-    }
+    const setVis = (el, visible) => {
+      if (!el) return;
+      if (typeof el.setAttribute === 'function') el.setAttribute('visible', visible);
+      if (el.object3D) el.object3D.visible = !!visible;
+    };
 
-    // In 1st-person Pilot Box mode, hide outer hull & aft thrusters so no nose obstructs view;
+    setVis(this.vrPilotCockpit, pilotBoxActive);
+
+    // In 1st-person Minimal Cockpit mode, hide ALL outer ship hulls & aft thrusters
+    // (both A-Frame attribute and Three.js object3D.visible) so zero outer hull protrudes;
     // in 3rd-person VR or Desktop, restore the selected outer spacecraft and thrusters.
     for (const { id, el } of this.shipVariantEls) {
-      if (el) {
-        el.setAttribute('visible', !pilotBoxActive && id === this.selectedShip);
-      }
+      setVis(el, !pilotBoxActive && id === this.selectedShip);
     }
-    if (this.engineLeft) this.engineLeft.setAttribute('visible', !pilotBoxActive);
-    if (this.engineRight) this.engineRight.setAttribute('visible', !pilotBoxActive);
-    if (this.engineCenter) {
-      this.engineCenter.setAttribute('visible', !pilotBoxActive && this.selectedShip === '3');
-    }
+    setVis(this.engineLeft, !pilotBoxActive);
+    setVis(this.engineRight, !pilotBoxActive);
+    setVis(this.engineCenter, !pilotBoxActive && this.selectedShip === '3');
   }
 
   setVRMode(enabled, selectedShip) {
@@ -164,7 +165,7 @@ class CockpitEffects3D {
   updatePilotYoke(shipRotZ, shipRotX) {
     if (!this.isPilotBoxActive() || !this.vrCockpitYoke || !this.vrCockpitYoke.object3D) return;
     this.vrCockpitYoke.object3D.rotation.z = (shipRotZ || 0) * 1.4;
-    this.vrCockpitYoke.object3D.rotation.x = -0.4189 + (shipRotX || 0) * 0.45;
+    this.vrCockpitYoke.object3D.rotation.x = -0.4538 + (shipRotX || 0) * 0.45;
   }
 
   updatePetVisuals(selectedPet, petUpgraded) {
@@ -260,8 +261,8 @@ class CockpitEffects3D {
 
   updateCompanions(dt, elapsed) {
     const pilotBoxActive = this.isPilotBoxActive();
-    const baseY = pilotBoxActive ? 0.28 : 0.55;
-    const hoverAmp = pilotBoxActive ? 0.025 : 0.08;
+    const baseY = pilotBoxActive ? 0.24 : 0.55;
+    const hoverAmp = pilotBoxActive ? 0.022 : 0.08;
 
     // Astro-Cat animation
     if (this.cockpitPetCat && this.cockpitPetCat.getAttribute('visible') === 'true') {

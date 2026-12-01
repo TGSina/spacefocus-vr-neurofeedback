@@ -51,14 +51,21 @@ class ShipController {
     this.updateCameraFov();
   }
 
+  isFirstPersonVR() {
+    return this.inVRMode && this.vrViewMode === 'first-person';
+  }
+
   setVariant(variantId) {
     this.variant = String(variantId || '1');
     const variants = ['1', '2', '3'];
+    const hideOuterHull = this.isFirstPersonVR();
 
     variants.forEach(id => {
       const el = document.getElementById(`ship-variant-${id}`);
       if (el) {
-        el.setAttribute('visible', id === this.variant);
+        const show = !hideOuterHull && id === this.variant;
+        el.setAttribute('visible', show);
+        if (el.object3D) el.object3D.visible = show;
       }
     });
 
@@ -72,6 +79,15 @@ class ShipController {
     });
 
     this.updateEnginePositions();
+    if (hideOuterHull) {
+      ['engine-left', 'engine-right', 'engine-center'].forEach(eid => {
+        const engineEl = document.getElementById(eid);
+        if (engineEl) {
+          engineEl.setAttribute('visible', false);
+          if (engineEl.object3D) engineEl.object3D.visible = false;
+        }
+      });
+    }
   }
 
   updateEnginePositions() {
