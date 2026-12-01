@@ -663,6 +663,10 @@ body.android-device .android-controls:not([hidden]) {
 body.android-device .help {
   display: none !important;
 }
+body.android-device .a-enter-vr,
+body.android-device .a-enter-ar {
+  display: none !important;
+}
 
 .touch-dpad {
   position: fixed;
@@ -771,42 +775,69 @@ body.paused .android-pause-btn {
 }
 @media (max-width: 670px) {
   .corner-bracket { width: 90px; height: 65px; font-size: 7px; }
-  #hud { padding: 10px 12px; }
-  .brand { font-size: 12px; }
+  #hud { padding: 8px 10px; }
+  .topline { gap: 6px; }
+  .brand { font-size: 11px; white-space: nowrap; letter-spacing: 0.06em; }
+  .brand-mark { font-size: 14px; margin-right: 4px; }
   .brand-subtitle { display: none; }
-  .stats { gap: 4px; margin-top: 6px; }
-  .stat { min-width: 78px; padding: 6px 8px; }
-  .stat strong { font-size: 16px; }
-  .progression-banner { flex-wrap: wrap; margin-top: 6px; }
-  .upgrades-banner { flex-wrap: wrap; margin-left: 0; }
+  .hud-top-actions { gap: 5px; }
+  .audio-btn { padding: 4px 8px; font-size: 9px; white-space: nowrap; }
+  .status { padding: 4px 8px; font-size: 9px; letter-spacing: 0.08em; white-space: nowrap; gap: 5px; }
+  .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin-top: 5px; }
+  .stat { min-width: 0; padding: 4px 6px; border-radius: 8px; }
+  .stat-label { font-size: 7px; letter-spacing: 0.04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stat strong { font-size: 13px; margin-top: 2px; }
+  .progression-banner { flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+  .level-badge { padding: 3px 7px; font-size: 9px; border-radius: 7px; }
+  .progress-bar-container { min-width: 110px; }
+  .progress-bar-track { height: 7px; }
+  .progress-meta { font-size: 7.5px; margin-top: 2px; }
+  .multiplier-badge, .pet-badge { padding: 3px 7px; font-size: 8px; }
+  .upgrades-banner { flex-wrap: wrap; margin-left: 0; padding: 2px 6px; gap: 4px; }
+  .upgrades-label, .upgrade-chip { font-size: 7.5px; }
+  .upgrade-chip { padding: 2px 5px; }
   .help { max-width: 95vw; width: 95vw; white-space: normal; line-height: 1.8; bottom: 8px; }
   .panel { padding: 22px 18px; }
   .panel.selection-panel { padding: 18px 16px; max-height: 90dvh; }
   .familiar-banner, .safe-dock-banner, .shield-wave-banner, .upgrade-toast-banner {
-    width: min(92vw, 440px);
-    padding: 10px 14px;
+    width: min(92vw, 420px);
+    padding: 9px 12px;
+  }
+  .familiar-banner, .safe-dock-banner, .shield-wave-banner {
+    top: 134px;
+  }
+  .upgrade-toast-banner {
+    top: 204px;
   }
   #neuro-panel { top: auto; bottom: 65px; right: 8px; width: min(290px, calc(100vw - 16px)); max-height: min(52vh, 400px); max-height: min(50dvh, 380px); }
-  body.android-device #neuro-panel { bottom: 82px; max-height: min(44dvh, 340px); }
+  body.android-device #neuro-panel {
+    top: auto;
+    bottom: 196px;
+    right: 8px;
+    width: min(300px, calc(100vw - 16px));
+    max-height: calc(100dvh - 335px);
+  }
   .neuro-content { padding: 10px 12px 12px; }
-  #neuro-panel summary { padding: 10px 12px; }
+  #neuro-panel summary { padding: 9px 12px; font-size: 11px; }
 }
 @media (max-width: 480px) {
   .selection-grid { grid-template-columns: 1fr; }
 }
 @media (max-height: 520px) {
   #hud { padding: 8px 14px; }
-  .brand { font-size: 13px; }
+  .brand { font-size: 12px; white-space: nowrap; }
   .brand-subtitle { display: none; }
-  .stats { gap: 5px; margin-top: 4px; }
-  .stat { min-width: 92px; padding: 4px 9px; }
-  .stat strong { font-size: 14px; margin-top: 1px; }
-  .progression-banner { margin-top: 5px; gap: 8px; max-width: 520px; }
+  .audio-btn, .status { padding: 4px 9px; font-size: 9px; white-space: nowrap; }
+  .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; margin-top: 4px; max-width: 520px; }
+  .stat { min-width: 0; padding: 4px 8px; border-radius: 8px; }
+  .stat-label { font-size: 7.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stat strong { font-size: 13.5px; margin-top: 1px; }
+  .progression-banner { margin-top: 5px; gap: 6px; max-width: 520px; }
   .panel.selection-panel { max-height: 92dvh; padding: 16px 20px; }
   .touch-dir-btn { width: 44px; height: 44px; font-size: 15px; border-radius: 12px; }
   .touch-dpad-core { width: 34px; height: 34px; }
-  .android-pause-btn { padding: 9px 14px; bottom: max(16px, env(safe-area-inset-bottom)); }
-  .familiar-banner, .safe-dock-banner, .shield-wave-banner { top: 82px; padding: 9px 16px; }
-  .upgrade-toast-banner { top: 130px; padding: 9px 18px; }
-  body.android-device #neuro-panel { top: 56px; bottom: auto; right: 10px; width: 270px; max-height: calc(100dvh - 130px); }
+  .android-pause-btn { padding: 9px 14px; bottom: max(14px, env(safe-area-inset-bottom)); }
+  .familiar-banner, .safe-dock-banner, .shield-wave-banner { top: 98px; padding: 8px 14px; width: min(86vw, 440px); }
+  .upgrade-toast-banner { top: 154px; padding: 8px 16px; width: min(86vw, 440px); }
+  body.android-device #neuro-panel { top: 46px; bottom: auto; right: 10px; width: min(260px, 44vw); max-height: calc(100dvh - 115px); }
 }

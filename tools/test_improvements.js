@@ -909,6 +909,25 @@ if (landscapeFov !== 70) {
 }
 console.log(`PASS: Adaptive Camera FOV verified (Portrait: ${portraitFov}°, Landscape: ${landscapeFov}°)`);
 
+// 6. Test Milestone 1 Mobile UI/3D Fixes (Forward Shield Wave, xr-mode-ui, & Non-Overlapping CSS)
+const shieldActive = androidGame.cockpitFx.updateShieldWaveRipple(0.425, { x: 1.0, y: 0.5, z: 0 });
+const swPos = document.getElementById('shield-wave').object3D.position;
+if (!shieldActive || swPos.z >= -5.0) {
+  throw new Error(`FAIL: Shield Wave should propagate forward along -Z corridor, got z=${swPos.z}`);
+}
+const indexHtmlSrc = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
+if (!indexHtmlSrc.includes('xr-mode-ui="enabled: false"') || indexHtmlSrc.includes('vr-mode-ui=')) {
+  throw new Error('FAIL: index.html must use xr-mode-ui="enabled: false" instead of deprecated vr-mode-ui');
+}
+if (!indexHtmlSrc.includes('<a-torus id="shield-wave"')) {
+  throw new Error('FAIL: #shield-wave should use forward vertical <a-torus> shockwave geometry');
+}
+const styleCssSrc = fs.readFileSync(path.join(__dirname, '../style.css'), 'utf8');
+if (!styleCssSrc.includes('body.android-device .a-enter-vr') || !styleCssSrc.includes('bottom: 196px')) {
+  throw new Error('FAIL: style.css must hide A-Frame VR button on Android mobile and clear D-pad bottom zone');
+}
+console.log('PASS: Milestone 1 UI/3D fixes verified (forward Shield Wave, xr-mode-ui, non-overlapping HUD/panel CSS)');
+
 // Restore navigator
 if (origNavDesc) {
   Object.defineProperty(global, 'navigator', origNavDesc);

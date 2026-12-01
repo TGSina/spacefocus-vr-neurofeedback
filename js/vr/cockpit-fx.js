@@ -73,10 +73,11 @@ class CockpitEffects3D {
       this.shieldWave3D.setAttribute('visible', false);
       return false;
     }
-    const scale = 1.0 + progress * 24.0;
-    this.shieldWave3D.object3D.scale.set(scale, scale, scale);
+    const scale = 1.0 + progress * 8.5;
+    this.shieldWave3D.object3D.scale.set(scale, scale, 1.0 + progress * 2.0);
     this.shieldWave3D.object3D.position.copy(shipPosition);
-    this.shieldWave3D.setAttribute('material', 'opacity', (1.0 - progress) * 0.9);
+    this.shieldWave3D.object3D.position.z -= progress * 26.0;
+    this.shieldWave3D.setAttribute('material', 'opacity', (1.0 - progress) * 0.92);
     return true;
   }
 
