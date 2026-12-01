@@ -16,6 +16,25 @@ class CockpitEffects3D {
     this.engineLeft = document.getElementById('engine-left');
     this.engineRight = document.getElementById('engine-right');
     this.engineCenter = document.getElementById('engine-center');
+    this.inVRMode = false;
+  }
+
+  setVRMode(enabled) {
+    this.inVRMode = !!enabled;
+    const x = this.inVRMode ? 0.68 : 1.15;
+    const y = this.inVRMode ? 0.36 : 0.55;
+    const z = this.inVRMode ? -1.02 : -0.4;
+    const s = this.inVRMode ? 0.28 : 0.45;
+
+    for (const pet of [this.cockpitPetCat, this.cockpitPetDrone]) {
+      if (!pet) continue;
+      if (pet.object3D && pet.object3D.position && pet.object3D.position.set) {
+        pet.object3D.position.set(x, y, z);
+      }
+      if (pet.object3D && pet.object3D.scale && pet.object3D.scale.setScalar) {
+        pet.object3D.scale.setScalar(s);
+      }
+    }
   }
 
   updatePetVisuals(selectedPet, petUpgraded) {
@@ -109,10 +128,13 @@ class CockpitEffects3D {
   }
 
   updateCompanions(dt, elapsed) {
+    const baseY = this.inVRMode ? 0.36 : 0.55;
+    const hoverAmp = this.inVRMode ? 0.035 : 0.08;
+
     // Astro-Cat animation
     if (this.cockpitPetCat && this.cockpitPetCat.getAttribute('visible') === 'true') {
-      const hover = Math.sin(elapsed * 3.0) * 0.08;
-      this.cockpitPetCat.object3D.position.y = 0.55 + hover;
+      const hover = Math.sin(elapsed * 3.0) * hoverAmp;
+      this.cockpitPetCat.object3D.position.y = baseY + hover;
       this.cockpitPetCat.object3D.rotation.y = Math.sin(elapsed * 1.5) * 0.2;
       if (this.petCatAura && this.petCatAura.getAttribute('visible') === 'true') {
         this.petCatAura.object3D.rotation.z += dt * 1.6;
@@ -121,8 +143,8 @@ class CockpitEffects3D {
 
     // Cyber-Drone animation
     if (this.cockpitPetDrone && this.cockpitPetDrone.getAttribute('visible') === 'true') {
-      const hover = Math.sin(elapsed * 3.4) * 0.07;
-      this.cockpitPetDrone.object3D.position.y = 0.55 + hover;
+      const hover = Math.sin(elapsed * 3.4) * (hoverAmp * 0.9);
+      this.cockpitPetDrone.object3D.position.y = baseY + hover;
       this.cockpitPetDrone.object3D.rotation.y = Math.sin(elapsed * 2.0) * 0.25;
       this.cockpitPetDrone.object3D.rotation.x = Math.sin(elapsed * 1.2) * 0.08;
       if (this.petDroneAura && this.petDroneAura.getAttribute('visible') === 'true') {

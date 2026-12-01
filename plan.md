@@ -48,22 +48,18 @@ Because GitHub Pages deploys **one branch per URL** and Meta Quest 3's browser (
 
 ---
 
-## Milestone 2: Minimal Usable Meta Quest 3 Version (`quest3-compatible-true-vr`) — **[IN PROGRESS · INITIALIZED]**
+## Milestone 2: Minimal Usable Meta Quest 3 Version (`quest3-compatible-true-vr`) — **[COMPLETED]**
 
 **Goal:** Branch `quest3-compatible-true-vr` from `android-mobile-compatible` and specialize the A-Frame WebXR scene for **Meta Quest 3 (`OculusBrowser`)**, detecting the headset, enabling `ENTER VR`, transitioning into a 1st-person cockpit on `enter-vr`, supporting Quest 3 Touch Plus controllers, and rendering core HUD + bio-feedback visuals inside stereo eyes.
 
-### Completed Initialization Steps
+### Completed Implementation Steps
 - [x] **Platform & WebXR Capability Detector ([js/vr/platform-detector.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/vr/platform-detector.js)):** Classifies `'quest3'` (`/OculusBrowser|Quest/i` checked before `/Android/i`), `'android-mobile'`, and `'desktop'`, tracks `enter-vr` / `exit-vr` (`isXRActive`), probes `immersive-vr`, and prevents mobile phone Touch D-Pad UI from appearing in Quest Browser.
 - [x] **Meta Quest 3 Scene Specialization ([index.html](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/index.html)):** Enabled `xr-mode-ui="enabled: true"`, configured `webxr="referenceSpaceType: local; optionalFeatures: local-floor"` for seated cockpit eye level, and mounted `#left-hand` / `#right-hand` `oculus-touch-controls` entities inside `#camera-rig`.
 - [x] **1st-Person Cockpit Camera & Touch Plus Controller Input ([js/vr/ship.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/vr/ship.js), [js/vr/xr-input.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/vr/xr-input.js), [js/game/game.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/game/game.js)):** Added `setVRMode()` (`enter-vr` cockpit alignment `(shipX, shipY + 0.52, shipZ - 0.15)` with `look-controls="enabled: true"` and clean `exit-vr` restoration), `setAnalogInput(ax, ay)` thumbstick steering (deadzone `0.15`, inverted Y, anti-idling compatible), `A`/`Trigger` (Start/Resume/Skip Warmup), `B`/`Y` (Pause/Continue), `X` (Restart when paused/gameover), and collision/Shield Wave WebXR haptic pulses (`TEST 12` passing).
-
-### Remaining Implementation Steps (Milestone 2 Completion)
-1. [ ] **Minimal Diegetic 3D Cockpit HUD & 3D Bio-Visors (`js/vr/vr-cockpit-hud.js`):**
-   * Render a crisp curved 3D cockpit console attached to `#ship` (visible only when `isXRActive === true`), synced passively whenever `GameHudUI.syncHudState(...)` runs:
-     * Telemetry text: **Dodged**, **Hull Integrity (`x / 3`)**, **Time**, **Neuro Points**, **Level + 3D Progress Bar**, **`×2.0 FLOW` indicator**.
-     * Mode / Banner indicators in 3D: **Getting Familiar countdown**, **Safe Dock (`BREATHE IN... BREATHE OUT...`)**, **Shield Wave alert**, **Upgrade unlocked toast**.
-   * Render a translucent 3D **VR Windshield Fog** plane inside the cockpit driven by `directives.visuals.cockpitFogOpacity` (`js/neuro/` untouched!).
-   * Render subtle **3D Peripheral VR Visor Glow** bars at wide cockpit edges driven by `directives.distractors.noiseOpacity`.
+- [x] **Minimal Diegetic 3D Cockpit HUD, 3D Bio-Visors & VR Pet Placement ([js/vr/vr-cockpit-hud.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/vr/vr-cockpit-hud.js), [js/vr/cockpit-fx.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/vr/cockpit-fx.js), [index.html](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/index.html)):**
+   * Mounted `#vr-cockpit-hud` lower angled dash console inside `#ship` (visible strictly during `isXRActive`), displaying Dodged, Hull, Time, Points, Level + 3D progress bar, `2.0x FLOW`, and upper canopy alert strip (Warmup, Safe Dock, Shield Wave, Upgrades, Ready/Paused/GameOver).
+   * Added translucent 3D `#vr-windshield-fog` (`cockpitFogOpacity`) and outer `#vr-peripheral-left`/`#vr-peripheral-right` visor glow strips (`noiseOpacity`) with zero changes to `js/neuro/`.
+   * Tucked Astro-Cat / Cyber-Drone cleanly onto the right co-pilot dash (`z = -1.02`, scale `0.28`) inside VR and restored 3rd-person position on `exit-vr` (`TEST 13` passing).
 
 ### Milestone 2 Tests & Checks
 * **Automated Node Suite:** Mock `OculusBrowser` UA vs Android Phone UA vs Desktop UA in `tools/test_improvements.js`:

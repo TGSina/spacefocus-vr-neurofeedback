@@ -43,8 +43,17 @@ global.document = {
         },
         attrs: {},
         listeners: {},
-        setAttribute(k, v) { this.attrs[k] = v; },
-        getAttribute(k) { return this.attrs[k] || (k === 'visible' ? 'true' : null); },
+        setAttribute(k, v, val) {
+          if (val !== undefined) {
+            this.attrs[`${k}.${v}`] = val;
+            this.attrs[k] = val;
+          } else {
+            this.attrs[k] = v;
+          }
+        },
+        getAttribute(k) {
+          return this.attrs[k] !== undefined ? this.attrs[k] : (k === 'visible' ? 'true' : null);
+        },
         appendChild(child) {},
         removeChild(child) {},
         remove() {},
@@ -175,6 +184,7 @@ require('../js/neuro/neuro-panel.js');
 require('../js/neuro/neurofeedback.js');
 require('../js/vr/platform-detector.js');
 require('../js/vr/xr-input.js');
+require('../js/vr/vr-cockpit-hud.js');
 require('../js/vr/audio.js');
 require('../js/vr/ship.js');
 require('../js/vr/cockpit-fx.js');
@@ -1013,6 +1023,62 @@ if (questGame.platform.isXRActive || questGame.ship.inVRMode || questGame.ship.c
   throw new Error('FAIL: exit-vr should restore 3rd-person chase camera at z=14');
 }
 console.log('PASS: Quest 3 Touch Plus controllers (A/Trigger/B/Thumbstick) & exit-vr recovery verified');
+
+console.log('\n--- TEST 13: DIEGETIC 3D COCKPIT HUD, 3D BIO-VISORS & VR PET POSITIONING ---');
+const vrHudRoot = document.getElementById('vr-cockpit-hud');
+const vrStatsEl = document.getElementById('vr-hud-stats');
+const vrFogEl = document.getElementById('vr-windshield-fog');
+const vrLeftGlowEl = document.getElementById('vr-peripheral-left');
+const vrCatEl = document.getElementById('cockpit-pet-cat');
+
+// 1. Outside VR, 3D VR HUD must remain hidden
+if (questGame.vrHud.visible !== false || vrHudRoot.getAttribute('visible') !== false) {
+  throw new Error('FAIL: Diegetic VR HUD must remain hidden outside XR session');
+}
+
+// 2. Enter VR -> shows 3D HUD & tucks companion pet onto cockpit dashboard
+sceneEl.dispatchEvent({ type: 'enter-vr' });
+if (!questGame.vrHud.visible || vrHudRoot.getAttribute('visible') !== true) {
+  throw new Error('FAIL: enter-vr should reveal 3D cockpit HUD');
+}
+if (Math.abs(vrCatEl.object3D.position.z - (-1.02)) > 0.01) {
+  throw new Error(`FAIL: VR mode should tuck companion onto dash z=-1.02, got ${vrCatEl.object3D.position.z}`);
+}
+
+// 3. Telemetry & Mode syncing + Low Attention 3D Fog + Distraction 3D Peripheral Visor Glow
+questGame.neuro.values.attention = 0.25;
+questGame.neuro.values.distractionLevel = 0.85;
+questGame.points = 420;
+questGame.tick(200, 50);
+
+if (!String(vrStatsEl.getAttribute('value')).includes('PTS: 420')) {
+  throw new Error(`FAIL: VR HUD telemetry did not sync neuro points: ${vrStatsEl.getAttribute('value')}`);
+}
+if (vrFogEl.getAttribute('visible') !== true || Number(vrFogEl.getAttribute('material')) === 0) {
+  throw new Error('FAIL: Low attention (0.25) should activate 3D VR windshield fog');
+}
+if (vrLeftGlowEl.getAttribute('visible') !== true) {
+  throw new Error('FAIL: High distraction (0.85) should activate 3D peripheral VR visor glow');
+}
+
+// 4. Safe Dock recovery alert in VR HUD
+questGame.triggerSafeDock('VR Fatigue Check');
+if (!questGame.vrHud.lastAlertString.includes('SAFE DOCK RECOVERY')) {
+  throw new Error(`FAIL: Safe Dock alert missing from VR HUD: ${questGame.vrHud.lastAlertString}`);
+}
+if (vrLeftGlowEl.getAttribute('visible') !== false) {
+  throw new Error('FAIL: Peripheral visor glow must turn off during Safe Dock recovery');
+}
+
+// 5. Exit VR cleanly hides 3D HUD, fog, glow, and restores 3rd-person companion position
+sceneEl.dispatchEvent({ type: 'exit-vr' });
+if (questGame.vrHud.visible !== false || vrHudRoot.getAttribute('visible') !== false) {
+  throw new Error('FAIL: exit-vr should hide diegetic 3D cockpit HUD');
+}
+if (Math.abs(vrCatEl.object3D.position.z - (-0.4)) > 0.01) {
+  throw new Error('FAIL: exit-vr should restore 3rd-person companion position z=-0.4');
+}
+console.log('PASS: Diegetic 3D cockpit HUD, 3D windshield fog, peripheral visor bars & VR pet placement verified!');
 
 // Restore navigator
 if (origNavDesc) {

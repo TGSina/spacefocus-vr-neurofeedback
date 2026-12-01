@@ -59,6 +59,7 @@ def main():
             'neuro/neurofeedback.js',
             'vr/platform-detector.js',
             'vr/xr-input.js',
+            'vr/vr-cockpit-hud.js',
             'vr/audio.js',
             'vr/ship.js',
             'vr/cockpit-fx.js',

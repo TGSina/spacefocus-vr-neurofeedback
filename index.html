@@ -23,6 +23,7 @@
        =================================================================== -->
   <script src="js/vr/platform-detector.js"></script>
   <script src="js/vr/xr-input.js"></script>
+  <script src="js/vr/vr-cockpit-hud.js"></script>
   <script src="js/vr/audio.js"></script>
   <script src="js/vr/ship.js"></script>
   <script src="js/vr/cockpit-fx.js"></script>
@@ -564,6 +565,40 @@
         <!-- Supercharged Companion Aura Ring (unlocked via mid-session gift) -->
         <a-torus id="pet-drone-aura" rotation="70 20 0" radius="0.75" radius-tubular="0.025"
                  material="color: #00f0ff; shader: flat; transparent: true; opacity: 0" visible="false"></a-torus>
+      </a-entity>
+
+      <!-- Diegetic 3D Cockpit HUD & VR Bio-Visors (Visible ONLY when immersive WebXR VR is active) -->
+      <a-entity id="vr-cockpit-hud" visible="false">
+        <!-- Lower Angled Telemetry Dash Console -->
+        <a-plane position="0 0.14 -1.05" rotation="-24 0 0" width="0.88" height="0.22"
+                 material="color: #06182c; opacity: 0.80; shader: flat; transparent: true">
+          <a-text id="vr-hud-stats" value="DODGED: 0   HULL: 0/3   TIME: 00:00   PTS: 0"
+                  align="center" position="0 0.064 0.005" width="1.28" color="#eaf6ff"></a-text>
+          <a-text id="vr-hud-level" value="LVL 1   0%"
+                  align="left" position="-0.36 0.020 0.005" width="1.18" color="#7fe4ff"></a-text>
+          <a-text id="vr-hud-flow" value="1.0x STANDARD"
+                  align="right" position="0.36 0.020 0.005" width="1.18" color="#8db8d2"></a-text>
+          <a-plane id="vr-hud-progress-track" position="0 -0.015 0.003" width="0.72" height="0.022"
+                   material="color: #0d2b45; shader: flat"></a-plane>
+          <a-plane id="vr-hud-progress-fill" position="-0.359 -0.015 0.005" width="0.72" height="0.022" scale="0.002 1 1"
+                   material="color: #3cd7ff; shader: flat"></a-plane>
+        </a-plane>
+
+        <!-- Upper Canopy Alert Banner (Warmup, Safe Dock, Shield Wave, Pause, Upgrade) -->
+        <a-plane id="vr-hud-alert-panel" position="0 0.94 -1.35" rotation="16 0 0" width="1.36" height="0.14"
+                 material="color: #061b30; opacity: 0.78; shader: flat; transparent: true" visible="false">
+          <a-text id="vr-hud-alert-text" value="" align="center" position="0 0 0.005" width="1.52" color="#55ecff"></a-text>
+        </a-plane>
+
+        <!-- 3D Cockpit Windshield Attention Fog (driven by NeuroEffectEngine cockpitFogOpacity) -->
+        <a-plane id="vr-windshield-fog" position="0 0.54 -1.55" width="3.8" height="2.0"
+                 material="color: #9ecce8; shader: flat; transparent: true; opacity: 0; depthWrite: false" visible="false"></a-plane>
+
+        <!-- 3D Peripheral Visor Distraction Strips (driven by NeuroEffectEngine noiseOpacity) -->
+        <a-plane id="vr-peripheral-left" position="-1.32 0.52 -0.95" rotation="0 42 0" width="0.10" height="1.15"
+                 material="color: #ff2d78; shader: flat; transparent: true; opacity: 0; side: double" visible="false"></a-plane>
+        <a-plane id="vr-peripheral-right" position="1.32 0.52 -0.95" rotation="0 -42 0" width="0.10" height="1.15"
+                 material="color: #00f0ff; shader: flat; transparent: true; opacity: 0; side: double" visible="false"></a-plane>
       </a-entity>
     </a-entity>
 

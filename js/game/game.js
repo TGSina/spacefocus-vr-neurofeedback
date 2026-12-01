@@ -39,6 +39,7 @@ AFRAME.registerComponent('space-game', {
       }
     }) : null;
     this.cockpitFx = new window.CockpitEffects3D();
+    this.vrHud = window.VRCockpitHUD ? new window.VRCockpitHUD() : null;
     this.asteroids = new window.AsteroidField(document.getElementById('asteroid-field'));
     this.environment = new window.SpaceEnvironment(document.getElementById('starfield'));
     this.distractors = new window.DistractorSystem(
@@ -232,6 +233,11 @@ AFRAME.registerComponent('space-game', {
 
     this.cockpitFx.setSafeDockShieldVisible(false);
     this.cockpitFx.setShieldWaveVisible(false);
+    if (this.vrHud) {
+      this.vrHud.clearTransientAlert();
+      this.vrHud.setWindshieldFog(0);
+      this.vrHud.setPeripheralGlow(0);
+    }
     this.ui.resetAllBanners();
 
     this.setState('ready');
@@ -300,6 +306,7 @@ AFRAME.registerComponent('space-game', {
     if (this.state === 'paused') {
       this.setState('playing');
       this.ui.hideOverlay();
+      this.updateHud();
     } else {
       this.startFresh();
     }
@@ -313,6 +320,7 @@ AFRAME.registerComponent('space-game', {
         description: 'Neurofeedback signals holding state. Press P or click Resume to continue.',
         buttonText: 'RESUME FLIGHT'
       });
+      this.updateHud();
     } else if (this.state === 'paused') {
       this.startOrResume();
     }
@@ -383,6 +391,10 @@ AFRAME.registerComponent('space-game', {
 
     this.ui.showSafeDockBanner();
     this.cockpitFx.setSafeDockShieldVisible(true);
+    if (this.vrHud) {
+      this.vrHud.clearTransientAlert();
+      this.vrHud.setPeripheralGlow(0);
+    }
     this.sound.playSafeDock();
     this.updateHud();
   },
@@ -422,6 +434,9 @@ AFRAME.registerComponent('space-game', {
     this.sound.playShieldWave();
     this.ui.showShieldWaveBanner();
     this.cockpitFx.setShieldWaveVisible(true);
+    if (this.vrHud && this.vrHud.visible) {
+      this.vrHud.showTransientAlert('SHIELD WAVE DISCHARGED! +15% PROGRESS', '#4ef2ff', 2600);
+    }
     if (this.xrInput && this.platform && this.platform.isXRActive) {
       this.xrInput.pulseHaptics(0.45, 95);
     }
@@ -429,10 +444,23 @@ AFRAME.registerComponent('space-game', {
 
   onEnterVR: function () {
     this.ship.setVRMode(true);
+    if (this.cockpitFx && this.cockpitFx.setVRMode) {
+      this.cockpitFx.setVRMode(true);
+    }
+    if (this.vrHud) {
+      this.vrHud.setVisible(true);
+      this.updateHud();
+    }
   },
 
   onExitVR: function () {
     this.ship.setVRMode(false);
+    if (this.cockpitFx && this.cockpitFx.setVRMode) {
+      this.cockpitFx.setVRMode(false);
+    }
+    if (this.vrHud) {
+      this.vrHud.setVisible(false);
+    }
     if (this.xrInput) this.xrInput.resetAxes();
   },
 
@@ -527,6 +555,9 @@ AFRAME.registerComponent('space-game', {
 
   showUpgradeToast: function (titleText, descText) {
     this.ui.showUpgradeToast(titleText, descText, this.safeDockActive);
+    if (!this.safeDockActive && this.vrHud && this.vrHud.visible) {
+      this.vrHud.showTransientAlert(`UPGRADE: ${titleText}`, '#4df8be', 2800);
+    }
   },
 
   levelUp: function () {
@@ -582,7 +613,7 @@ AFRAME.registerComponent('space-game', {
   },
 
   updateHud: function () {
-    this.ui.syncHudState({
+    const hudData = {
       state: this.state,
       passed: this.passed,
       hits: this.hits,
@@ -593,9 +624,15 @@ AFRAME.registerComponent('space-game', {
       is2xMultiplier: this.neuro.getRewardMultiplier() >= 2.0,
       safeDockActive: this.safeDockActive,
       familiarActive: this.familiarActive,
+      familiarTimeRemaining: this.familiarTimeRemaining,
+      safeDockTimeRemaining: this.safeDockTimeRemaining,
       shipUpgrades: this.shipUpgrades,
       selectedPet: this.selectedPet
-    });
+    };
+    this.ui.syncHudState(hudData);
+    if (this.vrHud && this.vrHud.visible) {
+      this.vrHud.syncHudState(hudData);
+    }
   },
 
   tick: function (time, deltaMs) {
@@ -641,8 +678,15 @@ AFRAME.registerComponent('space-game', {
     this.lastShipX = shipPos.x;
     this.lastShipY = shipPos.y;
 
-    // 4. Apply Visual Directives (Cockpit Fog & Engine Plasma Focus State)
+    // 4. Apply Visual Directives (Cockpit Fog, Peripheral VR Visor Glow & Engine Plasma Focus State)
     this.ui.setCockpitFog(directives.visuals.cockpitFogOpacity);
+    if (this.vrHud && this.vrHud.visible) {
+      this.vrHud.setWindshieldFog(directives.visuals.cockpitFogOpacity);
+      const visorNoise = (!this.safeDockActive && !this.familiarActive)
+        ? directives.distractors.noiseOpacity
+        : 0;
+      this.vrHud.setPeripheralGlow(visorNoise);
+    }
     this.cockpitFx.updateEnginePlasma(
       this.elapsed,
       this.selectedShip,
@@ -717,6 +761,7 @@ AFRAME.registerComponent('space-game', {
 
   remove: function () {
     window.removeEventListener('keydown', this.onKeys, true);
+    if (this.vrHud) this.vrHud.destroy();
     if (this.xrInput) this.xrInput.destroy();
     if (this.platform) this.platform.destroy();
     this.ui.destroy();
