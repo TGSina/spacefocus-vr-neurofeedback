@@ -11,6 +11,8 @@ class ShipController {
     this.camera = cameraRigEl.object3D;
     this.keys = new Set();
     this.touchKeys = new Set();
+    this.analogInput = { x: 0, y: 0 };
+    this.inVRMode = false;
     this.baseSpeed = 6.8;
     this.lastPhysicalKey = null;
 
@@ -35,6 +37,7 @@ class ShipController {
     this.onBlur = () => {
       this.keys.clear();
       this.touchKeys.clear();
+      this.clearAnalogInput();
     };
     this.onResize = () => this.updateCameraFov();
     window.addEventListener('keydown', this.onKeyDown, true);
@@ -181,6 +184,76 @@ class ShipController {
     camEl.setAttribute('fov', fov.toFixed(1));
   }
 
+  setAnalogInput(ax, ay) {
+    if (this.inAutopilot) {
+      this.analogInput.x = 0;
+      this.analogInput.y = 0;
+      return;
+    }
+    let x = THREE.MathUtils.clamp(Number(ax) || 0, -1, 1);
+    let y = THREE.MathUtils.clamp(Number(ay) || 0, -1, 1);
+    const mag = Math.hypot(x, y);
+    if (mag > 1.0) {
+      x /= mag;
+      y /= mag;
+    }
+    this.analogInput.x = x;
+    this.analogInput.y = y;
+  }
+
+  clearAnalogInput() {
+    this.analogInput.x = 0;
+    this.analogInput.y = 0;
+  }
+
+  // Transition cleanly between 3rd-person Chase Cam (Desktop) and 1st-person Cockpit Cam (Quest 3 VR)
+  setVRMode(enabled) {
+    this.inVRMode = !!enabled;
+    const camEl = document.getElementById('main-camera');
+
+    if (this.inVRMode) {
+      if (camEl && typeof camEl.setAttribute === 'function') {
+        camEl.setAttribute('position', '0 0 0');
+        camEl.setAttribute('rotation', '0 0 0');
+        camEl.setAttribute('look-controls', 'enabled: true');
+        camEl.setAttribute('fov', '80.0');
+      }
+      this.camera.position.set(
+        this.ship.position.x,
+        this.ship.position.y + 0.52,
+        this.ship.position.z - 0.15
+      );
+    } else {
+      if (camEl && typeof camEl.setAttribute === 'function') {
+        camEl.setAttribute('position', '0 2 0');
+        camEl.setAttribute('rotation', '-7 0 0');
+        camEl.setAttribute('look-controls', 'enabled: false');
+      }
+      this.camera.position.set(0, 0, 14);
+      this.updateCameraFov();
+    }
+  }
+
+  syncCameraRig(dt, isAutopilot = false) {
+    if (this.inVRMode) {
+      // Lock camera rig smoothly inside spacecraft cockpit seat
+      this.camera.position.set(
+        this.ship.position.x,
+        this.ship.position.y + 0.52,
+        this.ship.position.z - 0.15
+      );
+      return;
+    }
+
+    if (isAutopilot) {
+      this.camera.position.x = THREE.MathUtils.lerp(this.camera.position.x, 0, Math.min(1, dt * 2));
+      this.camera.position.y = THREE.MathUtils.lerp(this.camera.position.y, 0, Math.min(1, dt * 2));
+    } else {
+      this.camera.position.x = THREE.MathUtils.lerp(this.camera.position.x, this.ship.position.x * 0.25, Math.min(1, dt * 2.2));
+      this.camera.position.y = THREE.MathUtils.lerp(this.camera.position.y, this.ship.position.y * 0.18, Math.min(1, dt * 2.2));
+    }
+  }
+
   setAutopilot(enabled) {
     this.inAutopilot = enabled;
     if (enabled) {
@@ -188,6 +261,7 @@ class ShipController {
         this.keys.clear();
       }
       this.clearTouchKeys();
+      this.clearAnalogInput();
       this.vx = 0;
       this.vy = 0;
     }
@@ -196,16 +270,22 @@ class ShipController {
   reset() {
     this.keys.clear();
     this.clearTouchKeys();
+    this.clearAnalogInput();
     this.vx = 0;
     this.vy = 0;
     this.inAutopilot = false;
     this.autopilotTimer = 0;
     this.ship.position.set(0, 0, 0);
     this.ship.rotation.set(0, 0, 0);
-    this.camera.position.set(0, 0, 14);
+    if (this.inVRMode) {
+      this.camera.position.set(0, 0.52, -0.15);
+    } else {
+      this.camera.position.set(0, 0, 14);
+    }
   }
 
   isMovingInputActive() {
+    if (Math.hypot(this.analogInput.x, this.analogInput.y) > 0.01) return true;
     if (this.touchKeys && this.touchKeys.size > 0) return true;
     if (!this.keys) return false;
     if (this.keys.size > 0) return true;
@@ -226,8 +306,7 @@ class ShipController {
       this.ship.position.y = THREE.MathUtils.lerp(this.ship.position.y, targetY, Math.min(1, dt * 3.5));
       this.ship.rotation.z = THREE.MathUtils.lerp(this.ship.rotation.z, Math.sin(this.autopilotTimer * 1.5) * 0.05, Math.min(1, dt * 4));
       this.ship.rotation.x = THREE.MathUtils.lerp(this.ship.rotation.x, 0, Math.min(1, dt * 4));
-      this.camera.position.x = THREE.MathUtils.lerp(this.camera.position.x, 0, Math.min(1, dt * 2));
-      this.camera.position.y = THREE.MathUtils.lerp(this.camera.position.y, 0, Math.min(1, dt * 2));
+      this.syncCameraRig(dt, true);
       return;
     }
 
@@ -246,16 +325,19 @@ class ShipController {
       ? flightInput.tiltSmoothingRate
       : (4.0 + 8.0 * attentionValue);
 
-    // Normal flight steering (physical keyboard OR Android touch directional buttons)
+    // Normal flight steering (physical keyboard, Android touch, OR Meta Quest 3 analog thumbsticks)
     const rightHeld = this.keys.has('KeyD') || this.keys.has('ArrowRight') || this.touchKeys.has('KeyD') || this.touchKeys.has('ArrowRight');
     const leftHeld = this.keys.has('KeyA') || this.keys.has('ArrowLeft') || this.touchKeys.has('KeyA') || this.touchKeys.has('ArrowLeft');
     const upHeld = this.keys.has('KeyW') || this.keys.has('ArrowUp') || this.touchKeys.has('KeyW') || this.touchKeys.has('ArrowUp');
     const downHeld = this.keys.has('KeyS') || this.keys.has('ArrowDown') || this.touchKeys.has('KeyS') || this.touchKeys.has('ArrowDown');
 
-    let inputX = Number(rightHeld) - Number(leftHeld);
-    let inputY = Number(upHeld) - Number(downHeld);
+    let inputX = (Number(rightHeld) - Number(leftHeld)) + this.analogInput.x;
+    let inputY = (Number(upHeld) - Number(downHeld)) + this.analogInput.y;
     const magnitude = Math.hypot(inputX, inputY);
-    if (magnitude > 0) { inputX /= magnitude; inputY /= magnitude; }
+    if (magnitude > 1.0 || (magnitude > 0 && Math.hypot(this.analogInput.x, this.analogInput.y) <= 0.01)) {
+      inputX /= magnitude;
+      inputY /= magnitude;
+    }
 
     // Wing upgrade grants +10% agility boost
     const wingBonus = this.upgrades.wings ? 1.10 : 1.0;
@@ -280,8 +362,7 @@ class ShipController {
     this.ship.rotation.z = THREE.MathUtils.lerp(this.ship.rotation.z, -(this.vx / this.baseSpeed) * 0.28, tiltSmoothing);
     this.ship.rotation.x = THREE.MathUtils.lerp(this.ship.rotation.x, (this.vy / this.baseSpeed) * 0.16, tiltSmoothing);
 
-    this.camera.position.x = THREE.MathUtils.lerp(this.camera.position.x, this.ship.position.x * 0.25, Math.min(1, dt * 2.2));
-    this.camera.position.y = THREE.MathUtils.lerp(this.camera.position.y, this.ship.position.y * 0.18, Math.min(1, dt * 2.2));
+    this.syncCameraRig(dt, false);
   }
 
   destroy() {

@@ -173,6 +173,8 @@ require('../js/neuro/signal-acquisition.js');
 require('../js/neuro/neuro-effects.js');
 require('../js/neuro/neuro-panel.js');
 require('../js/neuro/neurofeedback.js');
+require('../js/vr/platform-detector.js');
+require('../js/vr/xr-input.js');
 require('../js/vr/audio.js');
 require('../js/vr/ship.js');
 require('../js/vr/cockpit-fx.js');
@@ -916,8 +918,8 @@ if (!shieldActive || swPos.z >= -5.0) {
   throw new Error(`FAIL: Shield Wave should propagate forward along -Z corridor, got z=${swPos.z}`);
 }
 const indexHtmlSrc = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
-if (!indexHtmlSrc.includes('xr-mode-ui="enabled: false"') || indexHtmlSrc.includes('vr-mode-ui=')) {
-  throw new Error('FAIL: index.html must use xr-mode-ui="enabled: false" instead of deprecated vr-mode-ui');
+if (!indexHtmlSrc.includes('xr-mode-ui=') || indexHtmlSrc.includes('vr-mode-ui=')) {
+  throw new Error('FAIL: index.html must use xr-mode-ui instead of deprecated vr-mode-ui');
 }
 if (!indexHtmlSrc.includes('<a-torus id="shield-wave"')) {
   throw new Error('FAIL: #shield-wave should use forward vertical <a-torus> shockwave geometry');
@@ -927,6 +929,90 @@ if (!styleCssSrc.includes('body.android-device .a-enter-vr') || !styleCssSrc.inc
   throw new Error('FAIL: style.css must hide A-Frame VR button on Android mobile and clear D-pad bottom zone');
 }
 console.log('PASS: Milestone 1 UI/3D fixes verified (forward Shield Wave, xr-mode-ui, non-overlapping HUD/panel CSS)');
+
+console.log('\n--- TEST 12: META QUEST 3 XR INITIALIZATION (PLATFORM, ENTER-VR COCKPIT, CONTROLLERS) ---');
+// Quest 3 UA contains both Android and OculusBrowser/Quest -> MUST detect 'quest3', NOT 'android-mobile'
+setMockUserAgent('Mozilla/5.0 (X11; Linux x86_64; Quest 3) AppleWebKit/537.36 (KHTML, like Gecko) OculusBrowser/34.0.0 Mobile VR Safari/537.36');
+const questGame = Object.create(global.__component);
+questGame.init();
+if (!questGame.platform || questGame.platform.mode !== 'quest3' || !questGame.platform.isQuest3()) {
+  throw new Error(`FAIL: Expected quest3 platform mode, got ${questGame.platform && questGame.platform.mode}`);
+}
+if (questGame.ui.isAndroid !== false || document.body.classList.has('android-device')) {
+  throw new Error('FAIL: Quest 3 browser must NOT trigger phone android-device Touch D-Pad UI');
+}
+if (!document.body.classList.has('platform-quest3')) {
+  throw new Error('FAIL: body should expose platform-quest3 class');
+}
+if (!indexHtmlSrc.includes('xr-mode-ui="enabled: true"') || !indexHtmlSrc.includes('oculus-touch-controls')) {
+  throw new Error('FAIL: index.html on Quest 3 branch must enable xr-mode-ui and include oculus-touch-controls');
+}
+console.log('PASS: Meta Quest 3 browser cleanly classified separately from Android phones');
+
+// 2. Test enter-vr / exit-vr 1st-person cockpit camera transition
+const sceneEl = document.getElementById('scene');
+sceneEl.dispatchEvent({ type: 'enter-vr' });
+if (!questGame.platform.isXRActive || !questGame.ship.inVRMode) {
+  throw new Error('FAIL: enter-vr should activate XR state and 1st-person VR cockpit mode');
+}
+if (Math.abs(questGame.ship.camera.position.z - (-0.15)) > 0.01) {
+  throw new Error(`FAIL: VR camera rig should align inside cockpit z=-0.15, got ${questGame.ship.camera.position.z}`);
+}
+console.log('PASS: enter-vr transitions camera rig cleanly into 1st-person cockpit');
+
+// 3. Test Oculus Touch controller A/Trigger (Start/Skip) & B (Pause/Continue) & Thumbstick analog steering
+const rightHand = document.getElementById('right-hand');
+const leftHand = document.getElementById('left-hand');
+
+// Start flight with A button, skip Getting Familiar with Trigger
+rightHand.dispatchEvent({ type: 'abuttondown' });
+if (questGame.state !== 'playing' || !questGame.familiarActive) {
+  throw new Error('FAIL: Quest A button should launch flight into Getting Familiar warmup');
+}
+rightHand.dispatchEvent({ type: 'triggerdown' });
+if (questGame.familiarActive) {
+  throw new Error('FAIL: Trigger during warmup should skip Getting Familiar into active flight');
+}
+
+// Thumbstick deadzone check (0.05 magnitude -> ignored)
+leftHand.dispatchEvent({ type: 'thumbstickmoved', detail: { x: 0.04, y: -0.04 } });
+if (questGame.ship.isMovingInputActive()) {
+  throw new Error('FAIL: Sub-deadzone thumbstick noise should remain inactive');
+}
+
+// Active thumbstick steering: X=+0.8 (Right), Y=-0.9 (Up on Quest stick -> +Y climb)
+const vrStartX = questGame.ship.ship.position.x;
+const vrStartY = questGame.ship.ship.position.y;
+leftHand.dispatchEvent({ type: 'thumbstickmoved', detail: { x: 0.8, y: -0.9 } });
+if (!questGame.ship.isMovingInputActive()) {
+  throw new Error('FAIL: Active Quest thumbstick deflection must register as movement');
+}
+questGame.tick(100, 50);
+questGame.tick(150, 50);
+if (questGame.ship.ship.position.x <= vrStartX || questGame.ship.ship.position.y <= vrStartY) {
+  throw new Error('FAIL: Quest thumbstick right + up must steer ship right (+X) and up (+Y)');
+}
+// Verify 1st-person VR cockpit rig follows ship coordinates
+if (Math.abs(questGame.ship.camera.position.x - questGame.ship.ship.position.x) > 0.01) {
+  throw new Error('FAIL: VR cockpit camera rig must track ship X position smoothly in 1st-person');
+}
+
+// B button pauses flight
+rightHand.dispatchEvent({ type: 'bbuttondown' });
+if (questGame.state !== 'paused') {
+  throw new Error('FAIL: Quest B button should toggle pause during flight');
+}
+rightHand.dispatchEvent({ type: 'bbuttondown' });
+if (questGame.state !== 'playing') {
+  throw new Error('FAIL: Quest B button again should resume flight');
+}
+
+// exit-vr restores 3rd-person desktop chase view
+sceneEl.dispatchEvent({ type: 'exit-vr' });
+if (questGame.platform.isXRActive || questGame.ship.inVRMode || questGame.ship.camera.position.z !== 14) {
+  throw new Error('FAIL: exit-vr should restore 3rd-person chase camera at z=14');
+}
+console.log('PASS: Quest 3 Touch Plus controllers (A/Trigger/B/Thumbstick) & exit-vr recovery verified');
 
 // Restore navigator
 if (origNavDesc) {

@@ -48,24 +48,17 @@ Because GitHub Pages deploys **one branch per URL** and Meta Quest 3's browser (
 
 ---
 
-## Milestone 2: Minimal Usable Meta Quest 3 Version (`quest3-compatible-true-vr`)
+## Milestone 2: Minimal Usable Meta Quest 3 Version (`quest3-compatible-true-vr`) — **[IN PROGRESS · INITIALIZED]**
 
-**Goal:** Branch `quest3-compatible-true-vr` from `android-mobile-compatible` so opening the exact same GitHub Pages URL inside **Meta Quest 3 Browser (`OculusBrowser`)** detects the headset, presents `ENTER VR`, transitions into a comfortable 1st-person cockpit on `enter-vr`, and renders core HUD + bio-feedback visuals inside stereo eyes.
+**Goal:** Branch `quest3-compatible-true-vr` from `android-mobile-compatible` and specialize the A-Frame WebXR scene for **Meta Quest 3 (`OculusBrowser`)**, detecting the headset, enabling `ENTER VR`, transitioning into a 1st-person cockpit on `enter-vr`, supporting Quest 3 Touch Plus controllers, and rendering core HUD + bio-feedback visuals inside stereo eyes.
 
-### Implementation Steps
-1. **Platform & WebXR Capability Detector (`js/vr/platform-detector.js`):**
-   * Classify `PlatformProfile.mode`:
-     * `'quest3'`: `/OculusBrowser|Quest/i.test(ua)` (checked **strictly before** generic `/Android/i`)
-     * `'android-mobile'`: `/Android/i.test(ua)` when not Quest/OculusBrowser
-     * `'desktop'`: fallback
-   * Probe `navigator.xr?.isSessionSupported('immersive-vr')` asynchronously and attach `'enter-vr'` / `'exit-vr'` listeners on `#scene` to track `isXRActive`.
-   * Expose body classes (`platform-quest3`, `platform-android-mobile`, `platform-desktop`, `xr-active`) and integrate cleanly with [js/game/ui-hud.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/game/ui-hud.js) so Android Touch D-Pad never appears on Quest 3.
-   * Enable `<a-scene xr-mode-ui="enabled: true">` automatically when `quest3` or `immersive-vr` is supported.
-2. **1st-Person Cockpit Camera Transition (`js/vr/ship.js` + `js/vr/cockpit-fx.js`):**
-   * Keep current 3rd-person chase rig (`camera-rig` at `0 0 14`) while browsing the 2D Quest Browser page before entering VR.
-   * On `'enter-vr'`: move `#camera-rig` smoothly inside the cockpit seat (offset behind nose cone, looking forward along `-Z`), enable `look-controls="enabled: true"` for natural 6DoF head rotation, and position `Astro-Cat` / `Cyber-Drone` visibly on the right co-pilot dash console.
-   * On `'exit-vr'`: restore `0 0 14` chase rig and `look-controls="enabled: false"`.
-3. **Minimal Diegetic 3D Cockpit HUD & 3D Bio-Visors (`js/vr/vr-cockpit-hud.js`):**
+### Completed Initialization Steps
+- [x] **Platform & WebXR Capability Detector ([js/vr/platform-detector.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/vr/platform-detector.js)):** Classifies `'quest3'` (`/OculusBrowser|Quest/i` checked before `/Android/i`), `'android-mobile'`, and `'desktop'`, tracks `enter-vr` / `exit-vr` (`isXRActive`), probes `immersive-vr`, and prevents mobile phone Touch D-Pad UI from appearing in Quest Browser.
+- [x] **Meta Quest 3 Scene Specialization ([index.html](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/index.html)):** Enabled `xr-mode-ui="enabled: true"`, configured `webxr="referenceSpaceType: local; optionalFeatures: local-floor"` for seated cockpit eye level, and mounted `#left-hand` / `#right-hand` `oculus-touch-controls` entities inside `#camera-rig`.
+- [x] **1st-Person Cockpit Camera & Touch Plus Controller Input ([js/vr/ship.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/vr/ship.js), [js/vr/xr-input.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/vr/xr-input.js), [js/game/game.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/game/game.js)):** Added `setVRMode()` (`enter-vr` cockpit alignment `(shipX, shipY + 0.52, shipZ - 0.15)` with `look-controls="enabled: true"` and clean `exit-vr` restoration), `setAnalogInput(ax, ay)` thumbstick steering (deadzone `0.15`, inverted Y, anti-idling compatible), `A`/`Trigger` (Start/Resume/Skip Warmup), `B`/`Y` (Pause/Continue), `X` (Restart when paused/gameover), and collision/Shield Wave WebXR haptic pulses (`TEST 12` passing).
+
+### Remaining Implementation Steps (Milestone 2 Completion)
+1. [ ] **Minimal Diegetic 3D Cockpit HUD & 3D Bio-Visors (`js/vr/vr-cockpit-hud.js`):**
    * Render a crisp curved 3D cockpit console attached to `#ship` (visible only when `isXRActive === true`), synced passively whenever `GameHudUI.syncHudState(...)` runs:
      * Telemetry text: **Dodged**, **Hull Integrity (`x / 3`)**, **Time**, **Neuro Points**, **Level + 3D Progress Bar**, **`×2.0 FLOW` indicator**.
      * Mode / Banner indicators in 3D: **Getting Familiar countdown**, **Safe Dock (`BREATHE IN... BREATHE OUT...`)**, **Shield Wave alert**, **Upgrade unlocked toast**.

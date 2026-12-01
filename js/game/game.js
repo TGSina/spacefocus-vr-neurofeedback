@@ -9,11 +9,35 @@
 AFRAME.registerComponent('space-game', {
   init: function () {
     // 1. Audio & 3D/VR Subsystems
+    const sceneEl = document.getElementById('scene');
     this.sound = new window.SoundEffects();
     this.ship = new window.ShipController(
       document.getElementById('ship'),
       document.getElementById('camera-rig')
     );
+    this.platform = window.PlatformProfile ? new window.PlatformProfile(sceneEl, {
+      onEnterVR: () => this.onEnterVR(),
+      onExitVR: () => this.onExitVR()
+    }) : null;
+    this.xrInput = window.XRInputController ? new window.XRInputController(sceneEl, this.ship, {
+      onPrimaryAction: () => {
+        this.sound.init();
+        this.sound.resume();
+        if (this.state !== 'playing') {
+          this.startOrResume();
+        } else if (this.familiarActive) {
+          this.skipGettingFamiliar();
+        }
+      },
+      onTogglePause: () => this.togglePause(),
+      onRestartAction: () => {
+        if (this.state === 'paused' || this.state === 'gameover') {
+          this.sound.init();
+          this.sound.resume();
+          this.startFresh();
+        }
+      }
+    }) : null;
     this.cockpitFx = new window.CockpitEffects3D();
     this.asteroids = new window.AsteroidField(document.getElementById('asteroid-field'));
     this.environment = new window.SpaceEnvironment(document.getElementById('starfield'));
@@ -398,6 +422,18 @@ AFRAME.registerComponent('space-game', {
     this.sound.playShieldWave();
     this.ui.showShieldWaveBanner();
     this.cockpitFx.setShieldWaveVisible(true);
+    if (this.xrInput && this.platform && this.platform.isXRActive) {
+      this.xrInput.pulseHaptics(0.45, 95);
+    }
+  },
+
+  onEnterVR: function () {
+    this.ship.setVRMode(true);
+  },
+
+  onExitVR: function () {
+    this.ship.setVRMode(false);
+    if (this.xrInput) this.xrInput.resetAxes();
   },
 
   isHitFrozen: function () {
@@ -513,6 +549,9 @@ AFRAME.registerComponent('space-game', {
     this.hits++;
     this.sound.playImpact();
     this.ui.triggerImpactFlash();
+    if (this.xrInput && this.platform && this.platform.isXRActive) {
+      this.xrInput.pulseHaptics(0.70, 120);
+    }
 
     // Check if fatigue or consecutive hits trigger Safe Dock
     const shouldSafeDock = this.neuro.registerCollision(this.elapsed);
@@ -678,6 +717,8 @@ AFRAME.registerComponent('space-game', {
 
   remove: function () {
     window.removeEventListener('keydown', this.onKeys, true);
+    if (this.xrInput) this.xrInput.destroy();
+    if (this.platform) this.platform.destroy();
     this.ui.destroy();
     this.ship.destroy();
     this.asteroids.destroy();

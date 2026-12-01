@@ -19,8 +19,10 @@
 
   <!-- ===================================================================
        MODULE GROUP 2: 3D WEBXR & VR WORLD SUBSYSTEM (True-VR Branch Boundary)
-       Audio Synthesizer, 3D Ship, Obstacles, Distractors,FX & Environment
+       Platform/XR Input, Audio Synthesizer, 3D Ship, Obstacles, Distractors & Env
        =================================================================== -->
+  <script src="js/vr/platform-detector.js"></script>
+  <script src="js/vr/xr-input.js"></script>
   <script src="js/vr/audio.js"></script>
   <script src="js/vr/ship.js"></script>
   <script src="js/vr/cockpit-fx.js"></script>
@@ -392,7 +394,8 @@
            space-game
            renderer="antialias: true; colorManagement: true"
            background="color: #020514"
-           xr-mode-ui="enabled: false">
+           webxr="referenceSpaceType: local; optionalFeatures: local-floor"
+           xr-mode-ui="enabled: true">
     <a-ambient-light color="#8d9dbc" intensity="1.0"></a-ambient-light>
     <a-light type="directional" color="#e4edff" intensity="1.9" position="-8 12 8"></a-light>
     <a-light type="point" color="#45b5ff" intensity="1.2" position="5 2 6" distance="22"></a-light>
@@ -574,10 +577,12 @@
     <a-entity id="distractor-field"></a-entity>
     <a-entity id="starfield"></a-entity>
 
-    <!-- Camera Rig -->
+    <!-- Camera Rig & Meta Quest 3 Touch Plus Controllers -->
     <a-entity id="camera-rig" position="0 0 14">
       <a-camera id="main-camera" position="0 2 0" rotation="-7 0 0" fov="70"
                 look-controls="enabled: false" wasd-controls="enabled: false"></a-camera>
+      <a-entity id="left-hand" oculus-touch-controls="hand: left; model: true"></a-entity>
+      <a-entity id="right-hand" oculus-touch-controls="hand: right; model: true"></a-entity>
     </a-entity>
   </a-scene>
 </body>

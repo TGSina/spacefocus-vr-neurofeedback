@@ -57,6 +57,8 @@ def main():
             'neuro/neuro-effects.js',
             'neuro/neuro-panel.js',
             'neuro/neurofeedback.js',
+            'vr/platform-detector.js',
+            'vr/xr-input.js',
             'vr/audio.js',
             'vr/ship.js',
             'vr/cockpit-fx.js',

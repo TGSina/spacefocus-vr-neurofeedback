@@ -72,6 +72,7 @@ class GameHudUI {
   detectAndroidDevice() {
     if (typeof navigator === 'undefined') return false;
     const ua = navigator.userAgent || '';
+    if (/OculusBrowser|Quest/i.test(ua)) return false;
     const uaDataPlatform = navigator.userAgentData && navigator.userAgentData.platform;
     return /Android/i.test(ua) || uaDataPlatform === 'Android';
   }
