@@ -126,6 +126,10 @@ class GameHudUI {
       if (typeof this.callbacks.onSelectPet === 'function') this.callbacks.onSelectPet(val);
     });
 
+    this.bindCardGroup('#vr-view-selector .selection-card', 'vrview', (val) => {
+      if (typeof this.callbacks.onSelectVrView === 'function') this.callbacks.onSelectVrView(val);
+    });
+
     this.bindAndroidTouchControls();
   }
 

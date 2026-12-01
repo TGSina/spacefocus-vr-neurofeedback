@@ -67,22 +67,25 @@ Because GitHub Pages deploys **one branch per URL** and Meta Quest 3's browser (
   * Simulate `'enter-vr'` and `'exit-vr'` events; confirm camera rig switches cleanly between cockpit (`isXRActive === true`) and chase (`0 0 14`), `vrCockpitHud` updates text/bars, and 3D windshield fog matches `cockpitFogOpacity`.
 * **Neuro Isolation Check:** `git diff master -- js/neuro/` remains empty.
 * **Headset Check:** Open GitHub Pages link on Meta Quest 3 Browser, tap `ENTER VR`, verify stereoscopic depth clarity, HUD readability inside headset, and clean return on `exit-vr`.
+* **Milestone 2.5 (Implemented before Milestone 3):** Added **Pre-Flight VR Camera View Selector** (`#vr-view-selector`: **1st-Person Pilot Cockpit** default vs. **3rd-Person Chase View**), redesigned the 1st-person view into an unobstructed enclosed **Pilot Cockpit Box** (`#vr-pilot-cockpit`: angled glass windshield, perimeter frames, steering yoke, calm buttons matched to Ship `1/2/3` palette only, outer hull hidden during 1st-person VR, companion seated inside at `(0.50, 0.28, -0.82)`), and moved `#vr-cockpit-hud` onto `#camera-rig` for clear eye-relative HUD readability in both VR views.
 
 ---
 
-## Milestone 3: True 360° Cosmic Starfield & Guided Narrow VR Flight Corridor (Quest 3 + Android)
+## Milestone 3: True 360° Cosmic Starfield, 360° Surround Distractors, Expanded VR Playable Bounds & Guided Narrow VR Flight Corridor (Quest 3 + Android)
 
-**Goal:** Upgrade the 3D space environment from a flat forward-facing backdrop into a **true 360° spherical cosmos** surrounding the pilot in all directions—paired with a **crisp, narrow playable flight corridor** and subtle cockpit canopy framing for zero motion sickness in Quest 3 and Android browsers.
+**Goal:** Upgrade the 3D space environment from a flat forward-facing backdrop into a **true 360° spherical cosmos & 360° non-playable distractor surround** surrounding the pilot in all directions—paired with an **expanded Meta Quest 3 VR playable maneuver area**, **crisp narrow guided corridor rails**, and comfortable cockpit framing for zero motion sickness in Quest 3 and Android browsers.
 
 ### Implementation Steps
 1. **360° Spherical Starfield & Surround Celestial Bodies (`js/vr/environment.js`):**
    * Replace front-only box distribution (`z ∈ [-210, -20]`) with **full spherical 360° star shell layers** surrounding the camera (`r ∈ [45, 220]`, full azimuth `0..2π` and elevation `-π/2..+π/2`), recycling stars smoothly along `+Z` (or wrapping cleanly behind-to-front) so looking left, right, up, down, or behind in Quest 3 VR (or gyro/Cardboard on Android!) reveals seamless deep-space parallax everywhere.
    * Distribute Solar-System planets, rings, and additive nebulae across wide lateral and overhead/underneath celestial coordinates across all 3 themes (`Deep Cosmos`, `Crimson Expanse`, `Amethyst Void`), maintaining calm ADHD sensory hygiene.
    * **Optional Android Enhancement:** Enable clean A-Frame `look-controls` gyroscopic look option or Cardboard stereo view button strictly as an opt-in mobile toggle when `vr-cockpit-hud` is ready, so Android users also experience the 360° starfield cleanly!
-2. **Guided Narrow Corridor Rails & 3D Cockpit Frame (`js/vr/corridor-rails.js` + `js/vr/cockpit-fx.js`):**
-   * Render subtle, low-opacity holographic boundary rails / depth chevrons framing the playable tunnel (`X ∈ [-6.5, +6.5]`, `Y ∈ [-3.5, +3.5]`) extending along `-Z`, helping VR depth judgment for incoming asteroids without cluttering the center view.
-   * Enforce strict `PLAYABLE_EXCLUSION_ZONE` (`|X| <= 9.5, |Y| <= 4.8`) so peripheral 3D distractors stay outside the narrow rails in the pilot's periphery.
-   * Add a lightweight minimalist 3D cockpit canopy struts geometry (resting frame around FOV) during `isXRActive` to anchor vestibular balance and eliminate simulator sickness.
+2. **360° Non-Playable Distractor Window & Expanded Meta Quest 3 Playable Area (`js/vr/distractors.js` + `js/vr/ship.js` + `js/vr/asteroids.js`):**
+   * Expand `DistractorSystem` spawning from the narrow forward viewport into a **full 360° spherical surround window** (left, right, overhead, below, diagonal-aft peripheral arcs) outside the playable corridor shell so glancing around inside Quest 3 encounters non-playable attention distractors naturally across 360°.
+   * Expand the **Meta Quest 3 VR playable maneuver bounds** in `ShipController` & `AsteroidField` (wider `X`/`Y` bounds when `inVRMode === true` vs. desktop), giving headsets generous spatial freedom inside the corridor without feeling cramped, while keeping desktop bounds unchanged.
+3. **Guided Narrow Corridor Rails & Cockpit Frame Integration (`js/vr/corridor-rails.js` + `js/vr/cockpit-fx.js`):**
+   * Render subtle, low-opacity holographic boundary rails / depth chevrons framing the playable tunnel extending along `-Z`, helping VR depth judgment for incoming asteroids without cluttering the center view.
+   * Enforce strict `PLAYABLE_EXCLUSION_ZONE` around the active corridor rails so non-playable 360° distractors remain strictly outside the playable zone.
 
 ### Milestone 3 Tests & Checks
 * **Automated Node Suite:**

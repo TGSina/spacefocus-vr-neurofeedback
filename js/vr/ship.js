@@ -13,6 +13,7 @@ class ShipController {
     this.touchKeys = new Set();
     this.analogInput = { x: 0, y: 0 };
     this.inVRMode = false;
+    this.vrViewMode = 'first-person';
     this.baseSpeed = 6.8;
     this.lastPhysicalKey = null;
 
@@ -206,23 +207,39 @@ class ShipController {
     this.analogInput.y = 0;
   }
 
-  // Transition cleanly between 3rd-person Chase Cam (Desktop) and 1st-person Cockpit Cam (Quest 3 VR)
+  setVRViewMode(mode) {
+    this.vrViewMode = (mode === 'third-person') ? 'third-person' : 'first-person';
+    if (this.inVRMode) {
+      this.setVRMode(true);
+    }
+  }
+
+  // Transition cleanly between Desktop Chase Cam, VR 1st-Person Pilot Box, and VR 3rd-Person Chase Cam
   setVRMode(enabled) {
     this.inVRMode = !!enabled;
     const camEl = document.getElementById('main-camera');
 
     if (this.inVRMode) {
+      const isThirdPerson = this.vrViewMode === 'third-person';
       if (camEl && typeof camEl.setAttribute === 'function') {
-        camEl.setAttribute('position', '0 0 0');
-        camEl.setAttribute('rotation', '0 0 0');
+        camEl.setAttribute('position', isThirdPerson ? '0 1.4 0' : '0 0 0');
+        camEl.setAttribute('rotation', isThirdPerson ? '-5 0 0' : '0 0 0');
         camEl.setAttribute('look-controls', 'enabled: true');
         camEl.setAttribute('fov', '80.0');
       }
-      this.camera.position.set(
-        this.ship.position.x,
-        this.ship.position.y + 0.52,
-        this.ship.position.z - 0.15
-      );
+      if (isThirdPerson) {
+        this.camera.position.set(
+          this.ship.position.x * 0.35,
+          this.ship.position.y * 0.25 + 0.5,
+          11.5
+        );
+      } else {
+        this.camera.position.set(
+          this.ship.position.x,
+          this.ship.position.y + 0.52,
+          this.ship.position.z - 0.15
+        );
+      }
     } else {
       if (camEl && typeof camEl.setAttribute === 'function') {
         camEl.setAttribute('position', '0 2 0');
@@ -236,7 +253,16 @@ class ShipController {
 
   syncCameraRig(dt, isAutopilot = false) {
     if (this.inVRMode) {
-      // Lock camera rig smoothly inside spacecraft cockpit seat
+      if (this.vrViewMode === 'third-person') {
+        // Legacy 3rd-person chase view inside Meta Quest 3 VR
+        const targetX = isAutopilot ? 0 : this.ship.position.x * 0.35;
+        const targetY = isAutopilot ? 0.5 : this.ship.position.y * 0.25 + 0.5;
+        this.camera.position.x = THREE.MathUtils.lerp(this.camera.position.x, targetX, Math.min(1, dt * 2.5));
+        this.camera.position.y = THREE.MathUtils.lerp(this.camera.position.y, targetY, Math.min(1, dt * 2.5));
+        this.camera.position.z = 11.5;
+        return;
+      }
+      // Lock camera rig smoothly inside spacecraft Pilot Cockpit seat
       this.camera.position.set(
         this.ship.position.x,
         this.ship.position.y + 0.52,
@@ -278,7 +304,11 @@ class ShipController {
     this.ship.position.set(0, 0, 0);
     this.ship.rotation.set(0, 0, 0);
     if (this.inVRMode) {
-      this.camera.position.set(0, 0.52, -0.15);
+      if (this.vrViewMode === 'third-person') {
+        this.camera.position.set(0, 0.5, 11.5);
+      } else {
+        this.camera.position.set(0, 0.52, -0.15);
+      }
     } else {
       this.camera.position.set(0, 0, 14);
     }

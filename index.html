@@ -363,10 +363,32 @@
           </div>
         </div>
 
-        <!-- 4. Judge Keyboard Shortcuts Toggle -->
+        <!-- 4. VR Camera View Selection (Meta Quest 3 / WebXR) -->
         <div class="selection-section">
           <div class="selection-section-header">
             <span class="selection-num">4</span>
+            <span class="selection-heading">SELECT VR CAMERA VIEW (QUEST 3 XR)</span>
+          </div>
+          <div class="selection-grid" id="vr-view-selector" role="radiogroup" aria-label="VR Camera View Selection">
+            <div class="selection-card selected" data-vrview="first-person" role="radio" aria-checked="true" tabindex="0">
+              <div class="card-icon">🧑‍🚀</div>
+              <div class="card-title">1st-Person Pilot Cockpit</div>
+              <div class="card-desc">Inside cockpit glass with flight wheel, buttons & co-pilot companion</div>
+              <div class="card-tag">INSIDE COCKPIT</div>
+            </div>
+            <div class="selection-card" data-vrview="third-person" role="radio" aria-checked="false" tabindex="0">
+              <div class="card-icon">🛸</div>
+              <div class="card-title">3rd-Person Chase View</div>
+              <div class="card-desc">Classic stereo VR view behind your spaceship & modular upgrades</div>
+              <div class="card-tag">OUTER SHIP</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5. Judge Keyboard Shortcuts Toggle -->
+        <div class="selection-section">
+          <div class="selection-section-header">
+            <span class="selection-num">5</span>
             <span class="selection-heading">JUDGE KEYBOARD SHORTKEYS (TUNING & PRESETS)</span>
           </div>
           <div class="shortcut-toggle-container">
@@ -567,38 +589,57 @@
                  material="color: #00f0ff; shader: flat; transparent: true; opacity: 0" visible="false"></a-torus>
       </a-entity>
 
-      <!-- Diegetic 3D Cockpit HUD & VR Bio-Visors (Visible ONLY when immersive WebXR VR is active) -->
-      <a-entity id="vr-cockpit-hud" visible="false">
-        <!-- Lower Angled Telemetry Dash Console -->
-        <a-plane position="0 0.14 -1.05" rotation="-24 0 0" width="0.88" height="0.22"
-                 material="color: #06182c; opacity: 0.80; shader: flat; transparent: true">
-          <a-text id="vr-hud-stats" value="DODGED: 0   HULL: 0/3   TIME: 00:00   PTS: 0"
-                  align="center" position="0 0.064 0.005" width="1.28" color="#eaf6ff"></a-text>
-          <a-text id="vr-hud-level" value="LVL 1   0%"
-                  align="left" position="-0.36 0.020 0.005" width="1.18" color="#7fe4ff"></a-text>
-          <a-text id="vr-hud-flow" value="1.0x STANDARD"
-                  align="right" position="0.36 0.020 0.005" width="1.18" color="#8db8d2"></a-text>
-          <a-plane id="vr-hud-progress-track" position="0 -0.015 0.003" width="0.72" height="0.022"
-                   material="color: #0d2b45; shader: flat"></a-plane>
-          <a-plane id="vr-hud-progress-fill" position="-0.359 -0.015 0.005" width="0.72" height="0.022" scale="0.002 1 1"
-                   material="color: #3cd7ff; shader: flat"></a-plane>
-        </a-plane>
+      <!-- 1st-Person Pilot Cockpit Box Interior (Visible ONLY in VR 1st-Person mode; themed to Selected Ship) -->
+      <a-entity id="vr-pilot-cockpit" visible="false">
+        <!-- Angled Cockpit Glass Windshield separating pilot box from space -->
+        <a-plane id="vr-cockpit-glass" position="0 0.58 -0.97" rotation="19.4 0 0" width="1.80" height="1.13"
+                 material="color: #bfe8ff; transparent: true; opacity: 0.07; metalness: 0.35; roughness: 0.08; side: double; depthWrite: false"></a-plane>
 
-        <!-- Upper Canopy Alert Banner (Warmup, Safe Dock, Shield Wave, Pause, Upgrade) -->
-        <a-plane id="vr-hud-alert-panel" position="0 0.94 -1.35" rotation="16 0 0" width="1.36" height="0.14"
-                 material="color: #061b30; opacity: 0.78; shader: flat; transparent: true" visible="false">
-          <a-text id="vr-hud-alert-text" value="" align="center" position="0 0 0.005" width="1.52" color="#55ecff"></a-text>
-        </a-plane>
+        <!-- Window Canopy Frames (outer edges clear, colored per selected spaceship) -->
+        <a-box id="vr-frame-left" position="-0.90 0.58 -0.97" rotation="19.4 0 -4.2" width="0.065" height="1.15" depth="0.075"
+               material="color: #728eaa; metalness: 0.35; roughness: 0.38"></a-box>
+        <a-box id="vr-frame-right" position="0.90 0.58 -0.97" rotation="19.4 0 4.2" width="0.065" height="1.15" depth="0.075"
+               material="color: #728eaa; metalness: 0.35; roughness: 0.38"></a-box>
+        <a-box id="vr-frame-top" position="0 1.12 -0.78" width="1.78" height="0.055" depth="0.075"
+               material="color: #55c2f3; metalness: 0.35; roughness: 0.32"></a-box>
+        <a-box id="vr-frame-bottom" position="0 0.04 -1.16" width="1.88" height="0.065" depth="0.09"
+               material="color: #728eaa; metalness: 0.35; roughness: 0.38"></a-box>
 
-        <!-- 3D Cockpit Windshield Attention Fog (driven by NeuroEffectEngine cockpitFogOpacity) -->
-        <a-plane id="vr-windshield-fog" position="0 0.54 -1.55" width="3.8" height="2.0"
-                 material="color: #9ecce8; shader: flat; transparent: true; opacity: 0; depthWrite: false" visible="false"></a-plane>
+        <!-- Pilot Box Lower Dash Deck & Side Coaming Sills -->
+        <a-box id="vr-console-base" position="0 0.02 -0.82" rotation="-12 0 0" width="1.84" height="0.06" depth="0.72"
+               material="color: #162231; metalness: 0.3; roughness: 0.55"></a-box>
+        <a-box id="vr-sill-left" position="-0.88 0.09 -0.68" width="0.08" height="0.14" depth="0.95"
+               material="color: #2b3b4c; metalness: 0.3; roughness: 0.45"></a-box>
+        <a-box id="vr-sill-right" position="0.88 0.09 -0.68" width="0.08" height="0.14" depth="0.95"
+               material="color: #2b3b4c; metalness: 0.3; roughness: 0.45"></a-box>
 
-        <!-- 3D Peripheral Visor Distraction Strips (driven by NeuroEffectEngine noiseOpacity) -->
-        <a-plane id="vr-peripheral-left" position="-1.32 0.52 -0.95" rotation="0 42 0" width="0.10" height="1.15"
-                 material="color: #ff2d78; shader: flat; transparent: true; opacity: 0; side: double" visible="false"></a-plane>
-        <a-plane id="vr-peripheral-right" position="1.32 0.52 -0.95" rotation="0 -42 0" width="0.10" height="1.15"
-                 material="color: #00f0ff; shader: flat; transparent: true; opacity: 0; side: double" visible="false"></a-plane>
+        <!-- Lower Flight Steering Yoke / Wheel & Calm Subtle Console Buttons -->
+        <a-cylinder id="vr-yoke-stem" position="0 0.09 -0.64" rotation="-28 0 0" radius="0.032" height="0.18"
+                    material="color: #2b3b4c; metalness: 0.4; roughness: 0.4"></a-cylinder>
+        <a-entity id="vr-cockpit-yoke" position="0 0.16 -0.58" rotation="-24 0 0">
+          <a-torus id="vr-yoke-ring" radius="0.125" radius-tubular="0.015" segments-radial="10" segments-tubular="28"
+                   material="color: #728eaa; metalness: 0.4; roughness: 0.32"></a-torus>
+          <a-cylinder id="vr-yoke-hub" rotation="90 0 0" radius="0.042" height="0.026"
+                      material="color: #55c2f3; metalness: 0.35; roughness: 0.3"></a-cylinder>
+          <a-box id="vr-yoke-spoke-l" position="-0.068 0 0" width="0.09" height="0.018" depth="0.018"
+                 material="color: #d5e9f4; metalness: 0.3"></a-box>
+          <a-box id="vr-yoke-spoke-r" position="0.068 0 0" width="0.09" height="0.018" depth="0.018"
+                 material="color: #d5e9f4; metalness: 0.3"></a-box>
+          <a-cylinder id="vr-yoke-grip-l" position="-0.122 0 0.008" radius="0.018" height="0.08"
+                      material="color: #55c2f3; metalness: 0.35; roughness: 0.3"></a-cylinder>
+          <a-cylinder id="vr-yoke-grip-r" position="0.122 0 0.008" radius="0.018" height="0.08"
+                      material="color: #55c2f3; metalness: 0.35; roughness: 0.3"></a-cylinder>
+        </a-entity>
+
+        <!-- Subtle Non-Distracting Console Buttons matching Ship Palette -->
+        <a-cylinder id="vr-btn-1" position="-0.34 0.068 -0.66" rotation="12 0 0" radius="0.018" height="0.016"
+                    material="color: #55c2f3; roughness: 0.4"></a-cylinder>
+        <a-cylinder id="vr-btn-2" position="-0.27 0.068 -0.66" rotation="12 0 0" radius="0.018" height="0.016"
+                    material="color: #d5e9f4; roughness: 0.4"></a-cylinder>
+        <a-cylinder id="vr-btn-3" position="0.27 0.068 -0.66" rotation="12 0 0" radius="0.018" height="0.016"
+                    material="color: #d5e9f4; roughness: 0.4"></a-cylinder>
+        <a-cylinder id="vr-btn-4" position="0.34 0.068 -0.66" rotation="12 0 0" radius="0.018" height="0.016"
+                    material="color: #55c2f3; roughness: 0.4"></a-cylinder>
       </a-entity>
     </a-entity>
 
@@ -618,6 +659,40 @@
                 look-controls="enabled: false" wasd-controls="enabled: false"></a-camera>
       <a-entity id="left-hand" oculus-touch-controls="hand: left; model: true"></a-entity>
       <a-entity id="right-hand" oculus-touch-controls="hand: right; model: true"></a-entity>
+
+      <!-- Diegetic 3D HUD & VR Bio-Visors (Eye-relative on Camera Rig for BOTH 1st-Person & 3rd-Person VR) -->
+      <a-entity id="vr-cockpit-hud" visible="false">
+        <!-- Lower Angled Telemetry Dash Console -->
+        <a-plane position="0 -0.24 -0.78" rotation="-22 0 0" width="0.72" height="0.18"
+                 material="color: #06182c; opacity: 0.80; shader: flat; transparent: true">
+          <a-text id="vr-hud-stats" value="DODGED: 0   HULL: 0/3   TIME: 00:00   PTS: 0"
+                  align="center" position="0 0.052 0.005" width="1.05" color="#eaf6ff"></a-text>
+          <a-text id="vr-hud-level" value="LVL 1   0%"
+                  align="left" position="-0.30 0.015 0.005" width="0.96" color="#7fe4ff"></a-text>
+          <a-text id="vr-hud-flow" value="1.0x STANDARD"
+                  align="right" position="0.30 0.015 0.005" width="0.96" color="#8db8d2"></a-text>
+          <a-plane id="vr-hud-progress-track" position="0 -0.015 0.003" width="0.60" height="0.018"
+                   material="color: #0d2b45; shader: flat"></a-plane>
+          <a-plane id="vr-hud-progress-fill" position="-0.299 -0.015 0.005" width="0.60" height="0.018" scale="0.002 1 1"
+                   material="color: #3cd7ff; shader: flat"></a-plane>
+        </a-plane>
+
+        <!-- Upper Canopy Alert Banner (Warmup, Safe Dock, Shield Wave, Pause, Upgrade) -->
+        <a-plane id="vr-hud-alert-panel" position="0 0.42 -1.05" rotation="14 0 0" width="1.15" height="0.11"
+                 material="color: #061b30; opacity: 0.78; shader: flat; transparent: true" visible="false">
+          <a-text id="vr-hud-alert-text" value="" align="center" position="0 0 0.005" width="1.28" color="#55ecff"></a-text>
+        </a-plane>
+
+        <!-- 3D Cockpit Windshield Attention Fog (driven by NeuroEffectEngine cockpitFogOpacity) -->
+        <a-plane id="vr-windshield-fog" position="0 0.02 -0.92" width="3.2" height="1.9"
+                 material="color: #9ecce8; shader: flat; transparent: true; opacity: 0; depthWrite: false" visible="false"></a-plane>
+
+        <!-- 3D Peripheral Visor Distraction Strips (driven by NeuroEffectEngine noiseOpacity) -->
+        <a-plane id="vr-peripheral-left" position="-0.96 0 -0.76" rotation="0 42 0" width="0.08" height="0.95"
+                 material="color: #ff2d78; shader: flat; transparent: true; opacity: 0; side: double" visible="false"></a-plane>
+        <a-plane id="vr-peripheral-right" position="0.96 0 -0.76" rotation="0 -42 0" width="0.08" height="0.95"
+                 material="color: #00f0ff; shader: flat; transparent: true; opacity: 0; side: double" visible="false"></a-plane>
+      </a-entity>
     </a-entity>
   </a-scene>
 </body>

@@ -16,15 +16,118 @@ class CockpitEffects3D {
     this.engineLeft = document.getElementById('engine-left');
     this.engineRight = document.getElementById('engine-right');
     this.engineCenter = document.getElementById('engine-center');
+
+    // 1st-Person Pilot Cockpit Box Elements
+    this.vrPilotCockpit = document.getElementById('vr-pilot-cockpit');
+    this.vrCockpitYoke = document.getElementById('vr-cockpit-yoke');
+    this.vrFrameLeft = document.getElementById('vr-frame-left');
+    this.vrFrameRight = document.getElementById('vr-frame-right');
+    this.vrFrameTop = document.getElementById('vr-frame-top');
+    this.vrFrameBottom = document.getElementById('vr-frame-bottom');
+    this.vrConsoleBase = document.getElementById('vr-console-base');
+    this.vrSillLeft = document.getElementById('vr-sill-left');
+    this.vrSillRight = document.getElementById('vr-sill-right');
+    this.vrYokeStem = document.getElementById('vr-yoke-stem');
+    this.vrYokeRing = document.getElementById('vr-yoke-ring');
+    this.vrYokeHub = document.getElementById('vr-yoke-hub');
+    this.vrYokeSpokeL = document.getElementById('vr-yoke-spoke-l');
+    this.vrYokeSpokeR = document.getElementById('vr-yoke-spoke-r');
+    this.vrYokeGripL = document.getElementById('vr-yoke-grip-l');
+    this.vrYokeGripR = document.getElementById('vr-yoke-grip-r');
+    this.vrBtn1 = document.getElementById('vr-btn-1');
+    this.vrBtn2 = document.getElementById('vr-btn-2');
+    this.vrBtn3 = document.getElementById('vr-btn-3');
+    this.vrBtn4 = document.getElementById('vr-btn-4');
+    this.shipVariantEls = ['1', '2', '3'].map((id) => ({
+      id,
+      el: document.getElementById(`ship-variant-${id}`)
+    }));
+
     this.inVRMode = false;
+    this.vrViewMode = 'first-person';
+    this.selectedShip = '1';
   }
 
-  setVRMode(enabled) {
-    this.inVRMode = !!enabled;
-    const x = this.inVRMode ? 0.68 : 1.15;
-    const y = this.inVRMode ? 0.36 : 0.55;
-    const z = this.inVRMode ? -1.02 : -0.4;
-    const s = this.inVRMode ? 0.28 : 0.45;
+  isPilotBoxActive() {
+    return this.inVRMode && this.vrViewMode === 'first-person';
+  }
+
+  setVRViewMode(mode, selectedShip) {
+    this.vrViewMode = (mode === 'third-person') ? 'third-person' : 'first-person';
+    if (selectedShip) this.selectedShip = String(selectedShip);
+    this.applyCockpitShipTheme(this.selectedShip);
+    this.syncPilotBoxState(this.inVRMode, this.selectedShip);
+  }
+
+  applyCockpitShipTheme(shipId) {
+    this.selectedShip = String(shipId || this.selectedShip || '1');
+    const palettes = {
+      '1': {
+        frame: '#728eaa',
+        trim: '#55c2f3',
+        spoke: '#d5e9f4',
+        deck: '#162231',
+        sill: '#2b3b4c',
+        buttonA: '#55c2f3',
+        buttonB: '#d5e9f4'
+      },
+      '2': {
+        frame: '#3b4e5d',
+        trim: '#2de69c',
+        spoke: '#1c5240',
+        deck: '#15242d',
+        sill: '#2b3944',
+        buttonA: '#2de69c',
+        buttonB: '#1c5240'
+      },
+      '3': {
+        frame: '#ff2d78',
+        trim: '#ff80bf',
+        spoke: '#ffd6e7',
+        deck: '#3d0b20',
+        sill: '#8c1d48',
+        buttonA: '#ff3399',
+        buttonB: '#ffd6e7'
+      }
+    };
+    const p = palettes[this.selectedShip] || palettes['1'];
+
+    const setColor = (el, color) => {
+      if (el && typeof el.setAttribute === 'function') {
+        el.setAttribute('material', 'color', color);
+      }
+    };
+
+    setColor(this.vrFrameLeft, p.frame);
+    setColor(this.vrFrameRight, p.frame);
+    setColor(this.vrFrameBottom, p.frame);
+    setColor(this.vrFrameTop, p.trim);
+    setColor(this.vrConsoleBase, p.deck);
+    setColor(this.vrSillLeft, p.sill);
+    setColor(this.vrSillRight, p.sill);
+    setColor(this.vrYokeStem, p.sill);
+    setColor(this.vrYokeRing, p.frame);
+    setColor(this.vrYokeHub, p.trim);
+    setColor(this.vrYokeSpokeL, p.spoke);
+    setColor(this.vrYokeSpokeR, p.spoke);
+    setColor(this.vrYokeGripL, p.trim);
+    setColor(this.vrYokeGripR, p.trim);
+    setColor(this.vrBtn1, p.buttonA);
+    setColor(this.vrBtn2, p.buttonB);
+    setColor(this.vrBtn3, p.buttonB);
+    setColor(this.vrBtn4, p.buttonA);
+  }
+
+  syncPilotBoxState(inVRMode, selectedShip) {
+    this.inVRMode = !!inVRMode;
+    if (selectedShip) this.selectedShip = String(selectedShip);
+    const pilotBoxActive = this.isPilotBoxActive();
+
+    // Place companion INSIDE the pilot box for 1st-person VR, or outside wing for 3rd-person
+    const x = pilotBoxActive ? 0.50 : 1.15;
+    const y = pilotBoxActive ? 0.28 : 0.55;
+    const z = pilotBoxActive ? -0.82 : -0.4;
+    const s = pilotBoxActive ? 0.22 : 0.45;
 
     for (const pet of [this.cockpitPetCat, this.cockpitPetDrone]) {
       if (!pet) continue;
@@ -35,6 +138,33 @@ class CockpitEffects3D {
         pet.object3D.scale.setScalar(s);
       }
     }
+
+    if (this.vrPilotCockpit) {
+      this.vrPilotCockpit.setAttribute('visible', pilotBoxActive);
+    }
+
+    // In 1st-person Pilot Box mode, hide outer hull & aft thrusters so no nose obstructs view;
+    // in 3rd-person VR or Desktop, restore the selected outer spacecraft and thrusters.
+    for (const { id, el } of this.shipVariantEls) {
+      if (el) {
+        el.setAttribute('visible', !pilotBoxActive && id === this.selectedShip);
+      }
+    }
+    if (this.engineLeft) this.engineLeft.setAttribute('visible', !pilotBoxActive);
+    if (this.engineRight) this.engineRight.setAttribute('visible', !pilotBoxActive);
+    if (this.engineCenter) {
+      this.engineCenter.setAttribute('visible', !pilotBoxActive && this.selectedShip === '3');
+    }
+  }
+
+  setVRMode(enabled, selectedShip) {
+    this.syncPilotBoxState(enabled, selectedShip);
+  }
+
+  updatePilotYoke(shipRotZ, shipRotX) {
+    if (!this.isPilotBoxActive() || !this.vrCockpitYoke || !this.vrCockpitYoke.object3D) return;
+    this.vrCockpitYoke.object3D.rotation.z = (shipRotZ || 0) * 1.4;
+    this.vrCockpitYoke.object3D.rotation.x = -0.4189 + (shipRotX || 0) * 0.45;
   }
 
   updatePetVisuals(selectedPet, petUpgraded) {
@@ -101,6 +231,7 @@ class CockpitEffects3D {
   }
 
   updateEnginePlasma(elapsed, selectedShip, isFocused, engineUpgraded) {
+    if (this.isPilotBoxActive()) return;
     let flameColor = isFocused ? '#55ecff' : '#ff9e42';
     if (selectedShip === '2') {
       flameColor = isFocused ? '#22ff88' : '#e08833';
@@ -128,8 +259,9 @@ class CockpitEffects3D {
   }
 
   updateCompanions(dt, elapsed) {
-    const baseY = this.inVRMode ? 0.36 : 0.55;
-    const hoverAmp = this.inVRMode ? 0.035 : 0.08;
+    const pilotBoxActive = this.isPilotBoxActive();
+    const baseY = pilotBoxActive ? 0.28 : 0.55;
+    const hoverAmp = pilotBoxActive ? 0.025 : 0.08;
 
     // Astro-Cat animation
     if (this.cockpitPetCat && this.cockpitPetCat.getAttribute('visible') === 'true') {

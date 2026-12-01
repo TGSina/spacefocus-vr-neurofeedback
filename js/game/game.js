@@ -62,6 +62,7 @@ AFRAME.registerComponent('space-game', {
     this.selectedShip = '1';
     this.selectedSpace = 'deep-cosmos';
     this.selectedPet = 'cat';
+    this.selectedVrView = 'first-person';
     this.shipUpgrades = { wings: false, engine: false, shield: false, pet: false };
 
     // 4. 2D HUD & UI Overlay Controller
@@ -79,6 +80,10 @@ AFRAME.registerComponent('space-game', {
       onSelectShip: (shipId) => {
         this.selectedShip = shipId;
         this.ship.setVariant(this.selectedShip);
+        if (this.cockpitFx && this.cockpitFx.applyCockpitShipTheme) {
+          this.cockpitFx.applyCockpitShipTheme(this.selectedShip);
+          this.cockpitFx.syncPilotBoxState(this.ship.inVRMode, this.selectedShip);
+        }
       },
       onSelectSpace: (spaceId) => {
         this.selectedSpace = spaceId;
@@ -87,6 +92,13 @@ AFRAME.registerComponent('space-game', {
       onSelectPet: (petId) => {
         this.selectedPet = petId;
         this.updatePetVisibility();
+      },
+      onSelectVrView: (vrView) => {
+        this.selectedVrView = (vrView === 'third-person') ? 'third-person' : 'first-person';
+        this.ship.setVRViewMode(this.selectedVrView);
+        if (this.cockpitFx && this.cockpitFx.setVRViewMode) {
+          this.cockpitFx.setVRViewMode(this.selectedVrView, this.selectedShip);
+        }
       },
       onTouchDirection: (dir, pressed) => {
         if (pressed) {
@@ -168,6 +180,10 @@ AFRAME.registerComponent('space-game', {
     this.ship.setVariant(this.selectedShip);
     this.environment.setTheme(this.selectedSpace);
     this.updatePetVisibility();
+    this.ship.setVRViewMode(this.selectedVrView);
+    if (this.cockpitFx && this.cockpitFx.setVRViewMode) {
+      this.cockpitFx.setVRViewMode(this.selectedVrView, this.selectedShip);
+    }
     this.reset();
   },
 
@@ -443,9 +459,11 @@ AFRAME.registerComponent('space-game', {
   },
 
   onEnterVR: function () {
+    this.ship.setVRViewMode(this.selectedVrView);
     this.ship.setVRMode(true);
-    if (this.cockpitFx && this.cockpitFx.setVRMode) {
-      this.cockpitFx.setVRMode(true);
+    if (this.cockpitFx && this.cockpitFx.setVRViewMode) {
+      this.cockpitFx.setVRViewMode(this.selectedVrView, this.selectedShip);
+      this.cockpitFx.setVRMode(true, this.selectedShip);
     }
     if (this.vrHud) {
       this.vrHud.setVisible(true);
@@ -455,8 +473,9 @@ AFRAME.registerComponent('space-game', {
 
   onExitVR: function () {
     this.ship.setVRMode(false);
+    this.ship.setVariant(this.selectedShip);
     if (this.cockpitFx && this.cockpitFx.setVRMode) {
-      this.cockpitFx.setVRMode(false);
+      this.cockpitFx.setVRMode(false, this.selectedShip);
     }
     if (this.vrHud) {
       this.vrHud.setVisible(false);
@@ -755,6 +774,9 @@ AFRAME.registerComponent('space-game', {
     // 10. 3D Cosmic Environment & Cockpit Companion Animations
     this.environment.update(dt);
     this.cockpitFx.updateCompanions(dt, this.elapsed);
+    if (this.cockpitFx.updatePilotYoke) {
+      this.cockpitFx.updatePilotYoke(this.ship.ship.rotation.z, this.ship.ship.rotation.x);
+    }
 
     this.updateHud();
   },

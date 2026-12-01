@@ -1024,33 +1024,69 @@ if (questGame.platform.isXRActive || questGame.ship.inVRMode || questGame.ship.c
 }
 console.log('PASS: Quest 3 Touch Plus controllers (A/Trigger/B/Thumbstick) & exit-vr recovery verified');
 
-console.log('\n--- TEST 13: DIEGETIC 3D COCKPIT HUD, 3D BIO-VISORS & VR PET POSITIONING ---');
+console.log('\n--- TEST 13: DIEGETIC 3D COCKPIT HUD, 1ST-PERSON PILOT BOX, SHIP THEMING & 3RD-PERSON VR VIEW ---');
 const vrHudRoot = document.getElementById('vr-cockpit-hud');
 const vrStatsEl = document.getElementById('vr-hud-stats');
 const vrFogEl = document.getElementById('vr-windshield-fog');
 const vrLeftGlowEl = document.getElementById('vr-peripheral-left');
 const vrCatEl = document.getElementById('cockpit-pet-cat');
+const vrPilotBoxEl = document.getElementById('vr-pilot-cockpit');
+const vrFrameLeftEl = document.getElementById('vr-frame-left');
+const vrFrameTopEl = document.getElementById('vr-frame-top');
+const vrYokeEl = document.getElementById('vr-cockpit-yoke');
+const vrYokeRingEl = document.getElementById('vr-yoke-ring');
+const vrBtn1El = document.getElementById('vr-btn-1');
+const outerShip1El = document.getElementById('ship-variant-1');
+const outerShip3El = document.getElementById('ship-variant-3');
+const engineLeftEl = document.getElementById('engine-left');
 
-// 1. Outside VR, 3D VR HUD must remain hidden
-if (questGame.vrHud.visible !== false || vrHudRoot.getAttribute('visible') !== false) {
-  throw new Error('FAIL: Diegetic VR HUD must remain hidden outside XR session');
+// 1. Outside VR, 3D VR HUD & 1st-person pilot box must remain hidden
+if (questGame.vrHud.visible !== false || vrHudRoot.getAttribute('visible') !== false ||
+    vrPilotBoxEl.getAttribute('visible') !== false) {
+  throw new Error('FAIL: Diegetic VR HUD & 1st-person pilot box must remain hidden outside XR session');
+}
+if (questGame.selectedVrView !== 'first-person') {
+  throw new Error(`FAIL: Default VR camera view should be first-person, got ${questGame.selectedVrView}`);
 }
 
-// 2. Enter VR -> shows 3D HUD & tucks companion pet onto cockpit dashboard
+// 2. Enter VR (1st-person Pilot Box) -> hides outer nose hull, shows Pilot Box, places companion inside
 sceneEl.dispatchEvent({ type: 'enter-vr' });
-if (!questGame.vrHud.visible || vrHudRoot.getAttribute('visible') !== true) {
-  throw new Error('FAIL: enter-vr should reveal 3D cockpit HUD');
+if (!questGame.vrHud.visible || vrHudRoot.getAttribute('visible') !== true ||
+    vrPilotBoxEl.getAttribute('visible') !== true) {
+  throw new Error('FAIL: enter-vr in 1st-person should reveal 3D cockpit HUD and Pilot Cockpit Box');
 }
-if (Math.abs(vrCatEl.object3D.position.z - (-1.02)) > 0.01) {
-  throw new Error(`FAIL: VR mode should tuck companion onto dash z=-1.02, got ${vrCatEl.object3D.position.z}`);
+if (outerShip1El.getAttribute('visible') !== false || engineLeftEl.getAttribute('visible') !== false) {
+  throw new Error('FAIL: 1st-person Pilot Box must hide outer ship hull and external engine flames');
+}
+if (Math.abs(vrCatEl.object3D.position.x - 0.50) > 0.01 ||
+    Math.abs(vrCatEl.object3D.position.y - 0.28) > 0.01 ||
+    Math.abs(vrCatEl.object3D.position.z - (-0.82)) > 0.01) {
+  throw new Error(`FAIL: Pilot Box mode should place companion inside at (0.50, 0.28, -0.82), got (${vrCatEl.object3D.position.x}, ${vrCatEl.object3D.position.y}, ${vrCatEl.object3D.position.z})`);
 }
 
-// 3. Telemetry & Mode syncing + Low Attention 3D Fog + Distraction 3D Peripheral Visor Glow
+// 2b. Ship material/color syncing & steering yoke response inside Pilot Box
+questGame.ui.callbacks.onSelectShip('3');
+if (vrFrameLeftEl.getAttribute('material.color') !== '#ff2d78' ||
+    vrFrameTopEl.getAttribute('material.color') !== '#ff80bf' ||
+    vrYokeRingEl.getAttribute('material.color') !== '#ff2d78' ||
+    vrBtn1El.getAttribute('material.color') !== '#ff3399') {
+  throw new Error('FAIL: Pilot Box frames, yoke & buttons must match selected Ship 3 (Solaris Phantom) palette');
+}
+if (outerShip3El.getAttribute('visible') !== false) {
+  throw new Error('FAIL: Selecting Ship 3 while in 1st-person Pilot Box must keep outer hull hidden');
+}
+
+// 3. Telemetry & Mode syncing + Low Attention 3D Fog + Distraction 3D Peripheral Visor Glow + Yoke Banking
 questGame.neuro.values.attention = 0.25;
 questGame.neuro.values.distractionLevel = 0.85;
 questGame.points = 420;
+questGame.ship.ship.rotation.z = 0.25;
 questGame.tick(200, 50);
 
+if (vrYokeEl.object3D.rotation.z <= 0.1 ||
+    Math.abs(vrYokeEl.object3D.rotation.z - (questGame.ship.ship.rotation.z * 1.4)) > 0.001) {
+  throw new Error(`FAIL: Pilot steering yoke should respond to ship bank rotation, got z=${vrYokeEl.object3D.rotation.z}`);
+}
 if (!String(vrStatsEl.getAttribute('value')).includes('PTS: 420')) {
   throw new Error(`FAIL: VR HUD telemetry did not sync neuro points: ${vrStatsEl.getAttribute('value')}`);
 }
@@ -1061,7 +1097,24 @@ if (vrLeftGlowEl.getAttribute('visible') !== true) {
   throw new Error('FAIL: High distraction (0.85) should activate 3D peripheral VR visor glow');
 }
 
-// 4. Safe Dock recovery alert in VR HUD
+// 4. Switch to Legacy 3rd-Person Chase View inside Quest 3 VR
+questGame.ui.callbacks.onSelectVrView('third-person');
+if (vrPilotBoxEl.getAttribute('visible') !== false ||
+    outerShip3El.getAttribute('visible') !== true ||
+    engineLeftEl.getAttribute('visible') !== true) {
+  throw new Error('FAIL: 3rd-person VR view should hide Pilot Box and restore selected outer Ship 3');
+}
+if (Math.abs(questGame.ship.camera.position.z - 11.5) > 0.01) {
+  throw new Error(`FAIL: 3rd-person VR view should position chase camera at z=11.5, got ${questGame.ship.camera.position.z}`);
+}
+if (Math.abs(vrCatEl.object3D.position.z - (-0.4)) > 0.01) {
+  throw new Error('FAIL: 3rd-person VR view should place companion outside hull at z=-0.4');
+}
+
+// Switch back to 1st-person Pilot Box before testing Safe Dock & exit
+questGame.ui.callbacks.onSelectVrView('first-person');
+
+// 5. Safe Dock recovery alert in VR HUD
 questGame.triggerSafeDock('VR Fatigue Check');
 if (!questGame.vrHud.lastAlertString.includes('SAFE DOCK RECOVERY')) {
   throw new Error(`FAIL: Safe Dock alert missing from VR HUD: ${questGame.vrHud.lastAlertString}`);
@@ -1070,15 +1123,16 @@ if (vrLeftGlowEl.getAttribute('visible') !== false) {
   throw new Error('FAIL: Peripheral visor glow must turn off during Safe Dock recovery');
 }
 
-// 5. Exit VR cleanly hides 3D HUD, fog, glow, and restores 3rd-person companion position
+// 6. Exit VR cleanly hides 3D HUD & Pilot Box, restores outer Ship 3 & 3rd-person companion position
 sceneEl.dispatchEvent({ type: 'exit-vr' });
-if (questGame.vrHud.visible !== false || vrHudRoot.getAttribute('visible') !== false) {
-  throw new Error('FAIL: exit-vr should hide diegetic 3D cockpit HUD');
+if (questGame.vrHud.visible !== false || vrHudRoot.getAttribute('visible') !== false ||
+    vrPilotBoxEl.getAttribute('visible') !== false) {
+  throw new Error('FAIL: exit-vr should hide diegetic 3D cockpit HUD and Pilot Box');
 }
-if (Math.abs(vrCatEl.object3D.position.z - (-0.4)) > 0.01) {
-  throw new Error('FAIL: exit-vr should restore 3rd-person companion position z=-0.4');
+if (outerShip3El.getAttribute('visible') !== true || Math.abs(vrCatEl.object3D.position.z - (-0.4)) > 0.01) {
+  throw new Error('FAIL: exit-vr should restore outer Ship 3 and 3rd-person companion position z=-0.4');
 }
-console.log('PASS: Diegetic 3D cockpit HUD, 3D windshield fog, peripheral visor bars & VR pet placement verified!');
+console.log('PASS: 1st-person Pilot Box, Ship 3 theming, Steering Yoke, 3rd-person VR switch, 3D HUD & exit-vr verified!');
 
 // Restore navigator
 if (origNavDesc) {

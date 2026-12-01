@@ -25,7 +25,7 @@ class VRCockpitHUD {
     this.transientAlertColor = '#4ef2ff';
     this.alertTimeout = null;
     this.lastAlertString = '';
-    this.progressTrackWidth = 0.72;
+    this.progressTrackWidth = 0.60;
 
     this.setVisible(false);
   }
