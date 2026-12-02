@@ -57,18 +57,18 @@ class CorridorRails3D {
       [1, -1]
     ];
 
-    // 1. Four sleek longitudinal corner boundary rails (z from -68 to +2)
+    // 1. Four ultra-subtle longitudinal corner boundary rays (z from -68 to +2)
     for (const [sx, sy] of cornerSigns) {
       const rail = document.createElement('a-box');
       rail.setAttribute('position', { x: sx * maxX, y: sy * maxY, z: -33 });
-      rail.setAttribute('width', '0.032');
-      rail.setAttribute('height', '0.032');
+      rail.setAttribute('width', '0.012');
+      rail.setAttribute('height', '0.012');
       rail.setAttribute('depth', '70');
       rail.setAttribute('material', {
         color,
         shader: 'flat',
         transparent: true,
-        opacity: 0.22,
+        opacity: 0.06,
         depthWrite: false
       });
       if (rail.object3D && rail.object3D.position && rail.object3D.position.set) {
@@ -78,7 +78,7 @@ class CorridorRails3D {
       this.rails.push(rail);
     }
 
-    // 2. Subtle receding depth bracket gates (corner L-ticks for stereoscopic distance cues)
+    // 2. Whisper-faint receding depth bracket ticks (subtle spatial boundary cue)
     for (const zPos of this.gatePositionsZ) {
       const gateEl = document.createElement('a-entity');
       gateEl.setAttribute('position', { x: 0, y: 0, z: zPos });
@@ -89,30 +89,30 @@ class CorridorRails3D {
       const tickParts = [];
       for (const [sx, sy] of cornerSigns) {
         const horizTick = document.createElement('a-box');
-        horizTick.setAttribute('position', { x: sx * (maxX - 0.55), y: sy * maxY, z: 0 });
-        horizTick.setAttribute('width', '1.10');
-        horizTick.setAttribute('height', '0.028');
-        horizTick.setAttribute('depth', '0.028');
+        horizTick.setAttribute('position', { x: sx * (maxX - 0.225), y: sy * maxY, z: 0 });
+        horizTick.setAttribute('width', '0.45');
+        horizTick.setAttribute('height', '0.012');
+        horizTick.setAttribute('depth', '0.012');
         horizTick.setAttribute('material', {
           color,
           shader: 'flat',
           transparent: true,
-          opacity: 0.26,
+          opacity: 0.08,
           depthWrite: false
         });
         gateEl.appendChild(horizTick);
         tickParts.push(horizTick);
 
         const vertTick = document.createElement('a-box');
-        vertTick.setAttribute('position', { x: sx * maxX, y: sy * (maxY - 0.42), z: 0 });
-        vertTick.setAttribute('width', '0.028');
-        vertTick.setAttribute('height', '0.84');
-        vertTick.setAttribute('depth', '0.028');
+        vertTick.setAttribute('position', { x: sx * maxX, y: sy * (maxY - 0.175), z: 0 });
+        vertTick.setAttribute('width', '0.012');
+        vertTick.setAttribute('height', '0.35');
+        vertTick.setAttribute('depth', '0.012');
         vertTick.setAttribute('material', {
           color,
           shader: 'flat',
           transparent: true,
-          opacity: 0.26,
+          opacity: 0.08,
           depthWrite: false
         });
         gateEl.appendChild(vertTick);

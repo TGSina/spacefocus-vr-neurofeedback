@@ -595,56 +595,40 @@
                  material="color: #00f0ff; shader: flat; transparent: true; opacity: 0" visible="false"></a-torus>
       </a-entity>
 
-      <!-- 1st-Person Minimalist Open-Sky Pilot Cockpit (Visible ONLY in VR 1st-Person mode; themed to Selected Ship) -->
+      <!-- 1st-Person Frameless Minimalist Pilot View (Visible ONLY in VR 1st-Person mode; themed to Selected Ship) -->
       <a-entity id="vr-pilot-cockpit" visible="false">
-        <!-- Whisper-Thin Panoramic Canopy Glass separating pilot from space without dimming stars -->
+        <!-- Whisper-Thin Panoramic Canopy Glass separating pilot from space without any frames or borders -->
         <a-plane id="vr-cockpit-glass" position="0 0.56 -1.12" rotation="12 0 0" width="2.10" height="1.15"
-                 material="color: #bfe8ff; transparent: true; opacity: 0.035; metalness: 0.25; roughness: 0.08; side: double; depthWrite: false"></a-plane>
+                 material="color: #bfe8ff; transparent: true; opacity: 0.022; metalness: 0.2; roughness: 0.08; side: double; depthWrite: false"></a-plane>
 
-        <!-- Hairline Peripheral Canopy Ribs (center & upper cosmos 100% open; colored per selected spaceship) -->
-        <a-box id="vr-frame-left" position="-1.06 0.54 -0.92" rotation="14 10 -6" width="0.018" height="1.05" depth="0.020"
-               material="color: #728eaa; metalness: 0.35; roughness: 0.42"></a-box>
-        <a-box id="vr-frame-right" position="1.06 0.54 -0.92" rotation="14 -10 6" width="0.018" height="1.05" depth="0.020"
-               material="color: #728eaa; metalness: 0.35; roughness: 0.42"></a-box>
-        <a-box id="vr-frame-top" position="0 1.24 -0.74" width="1.15" height="0.016" depth="0.022"
-               material="color: #55c2f3; metalness: 0.35; roughness: 0.38"></a-box>
-        <a-box id="vr-frame-bottom" position="0 -0.02 -1.08" width="1.45" height="0.018" depth="0.024"
-               material="color: #728eaa; metalness: 0.35; roughness: 0.42"></a-box>
-
-        <!-- Compact Minimalist Floating Wrist Bar & Slim Edge Accents (NO blocky desk or side walls) -->
-        <a-box id="vr-console-base" position="0 0.02 -0.58" rotation="-22 0 0" width="0.50" height="0.018" depth="0.08"
+        <!-- Low-Mounted Compact Yoke Base Mount & Subtle Flight Steering Wheel / Micro-Buttons -->
+        <a-box id="vr-console-base" position="0 0.02 -0.58" rotation="-22 0 0" width="0.46" height="0.014" depth="0.06"
                material="color: #162231; metalness: 0.3; roughness: 0.55"></a-box>
-        <a-box id="vr-sill-left" position="-0.32 0.02 -0.60" width="0.025" height="0.022" depth="0.14"
-               material="color: #2b3b4c; metalness: 0.3; roughness: 0.45"></a-box>
-        <a-box id="vr-sill-right" position="0.32 0.02 -0.60" width="0.025" height="0.022" depth="0.14"
-               material="color: #2b3b4c; metalness: 0.3; roughness: 0.45"></a-box>
-
-        <!-- Low-Mounted Compact Flight Steering Yoke / Wheel & Calm Micro-Buttons -->
-        <a-cylinder id="vr-yoke-stem" position="0 0.02 -0.58" rotation="-28 0 0" radius="0.020" height="0.11"
+        <a-cylinder id="vr-yoke-stem" position="0 0.02 -0.58" rotation="-28 0 0" radius="0.018" height="0.10"
                     material="color: #2b3b4c; metalness: 0.4; roughness: 0.4"></a-cylinder>
         <a-entity id="vr-cockpit-yoke" position="0 0.06 -0.55" rotation="-26 0 0">
-          <a-torus id="vr-yoke-ring" radius="0.095" radius-tubular="0.010" segments-radial="10" segments-tubular="28"
+          <a-torus id="vr-yoke-ring" radius="0.092" radius-tubular="0.010" segments-radial="10" segments-tubular="28"
                    material="color: #728eaa; metalness: 0.4; roughness: 0.36"></a-torus>
-          <a-cylinder id="vr-yoke-hub" rotation="90 0 0" radius="0.032" height="0.020"
+          <a-cylinder id="vr-yoke-hub" rotation="90 0 0" radius="0.030" height="0.020"
                       material="color: #55c2f3; metalness: 0.35; roughness: 0.34"></a-cylinder>
-          <a-box id="vr-yoke-spoke-l" position="-0.052 0 0" width="0.068" height="0.014" depth="0.014"
+          <a-box id="vr-yoke-spoke-l" position="-0.050 0 0" width="0.064" height="0.014" depth="0.014"
                  material="color: #d5e9f4; metalness: 0.3"></a-box>
-          <a-box id="vr-yoke-spoke-r" position="0.052 0 0" width="0.068" height="0.014" depth="0.014"
+          <a-box id="vr-yoke-spoke-r" position="0.050 0 0" width="0.064" height="0.014" depth="0.014"
                  material="color: #d5e9f4; metalness: 0.3"></a-box>
-          <a-cylinder id="vr-yoke-grip-l" position="-0.092 0 0.006" radius="0.013" height="0.060"
+          <a-cylinder id="vr-yoke-grip-l" position="-0.090 0 0.006" radius="0.012" height="0.056"
                       material="color: #55c2f3; metalness: 0.35; roughness: 0.34"></a-cylinder>
-          <a-cylinder id="vr-yoke-grip-r" position="0.092 0 0.006" radius="0.013" height="0.060"
+          <a-cylinder id="vr-yoke-grip-r" position="0.090 0 0.006" radius="0.012" height="0.056"
                       material="color: #55c2f3; metalness: 0.35; roughness: 0.34"></a-cylinder>
         </a-entity>
 
         <!-- Subtle Low-Profile Console Micro-Buttons matching Selected Ship Palette -->
-        <a-cylinder id="vr-btn-1" position="-0.21 0.028 -0.57" rotation="22 0 0" radius="0.011" height="0.010"
+        <a-cylinder id="vr-btn-1" position="-0.20 0.028 -0.57" rotation="22 0 0" radius="0.010" height="0.010"
                     material="color: #55c2f3; roughness: 0.45"></a-cylinder>
-        <a-cylinder id="vr-btn-2" position="-0.16 0.028 -0.57" rotation="22 0 0" radius="0.011" height="0.010"
+        <a-cylinder id="vr-btn-2" position="-0.155 0.028 -0.57" rotation="22 0 0" radius="0.010" height="0.010"
                     material="color: #d5e9f4; roughness: 0.45"></a-cylinder>
-        <a-cylinder id="vr-btn-3" position="0.16 0.028 -0.57" rotation="22 0 0" radius="0.011" height="0.010"
+        <a-cylinder id="vr-btn-3" position="0.155 0.028 -0.57" rotation="22 0 0" radius="0.010" height="0.010"
                     material="color: #d5e9f4; roughness: 0.45"></a-cylinder>
-        <a-cylinder id="vr-btn-4" position="0.21 0.028 -0.57" rotation="22 0 0" radius="0.011" height="0.010"
+        <a-cylinder id="vr-btn-4" position="0.20 0.028 -0.57" rotation="22 0 0" radius="0.010" height="0.010"
                     material="color: #55c2f3; roughness: 0.45"></a-cylinder>
       </a-entity>
     </a-entity>

@@ -1032,10 +1032,9 @@ const vrFogEl = document.getElementById('vr-windshield-fog');
 const vrLeftGlowEl = document.getElementById('vr-peripheral-left');
 const vrCatEl = document.getElementById('cockpit-pet-cat');
 const vrPilotBoxEl = document.getElementById('vr-pilot-cockpit');
-const vrFrameLeftEl = document.getElementById('vr-frame-left');
-const vrFrameTopEl = document.getElementById('vr-frame-top');
 const vrYokeEl = document.getElementById('vr-cockpit-yoke');
 const vrYokeRingEl = document.getElementById('vr-yoke-ring');
+const vrYokeHubEl = document.getElementById('vr-yoke-hub');
 const vrBtn1El = document.getElementById('vr-btn-1');
 const outerShip1El = document.getElementById('ship-variant-1');
 const outerShip3El = document.getElementById('ship-variant-3');
@@ -1065,13 +1064,12 @@ if (Math.abs(vrCatEl.object3D.position.x - 0.48) > 0.01 ||
   throw new Error(`FAIL: Pilot Box mode should place companion inside at (0.48, 0.24, -0.82), got (${vrCatEl.object3D.position.x}, ${vrCatEl.object3D.position.y}, ${vrCatEl.object3D.position.z})`);
 }
 
-// 2b. Ship material/color syncing & steering yoke response inside Pilot Box
+// 2b. Ship material/color syncing & steering yoke response inside frameless 1st-person Cockpit
 questGame.ui.callbacks.onSelectShip('3');
-if (vrFrameLeftEl.getAttribute('material.color') !== '#ff2d78' ||
-    vrFrameTopEl.getAttribute('material.color') !== '#ff80bf' ||
+if (vrYokeHubEl.getAttribute('material.color') !== '#ff80bf' ||
     vrYokeRingEl.getAttribute('material.color') !== '#ff2d78' ||
     vrBtn1El.getAttribute('material.color') !== '#ff3399') {
-  throw new Error('FAIL: Pilot Box frames, yoke & buttons must match selected Ship 3 (Solaris Phantom) palette');
+  throw new Error('FAIL: Cockpit yoke & buttons must match selected Ship 3 (Solaris Phantom) palette');
 }
 if (outerShip3El.getAttribute('visible') !== false || outerShip3El.object3D.visible !== false) {
   throw new Error('FAIL: Selecting Ship 3 while in 1st-person Pilot Box must keep outer hull hidden');
@@ -1149,6 +1147,9 @@ if (updatedHtml.includes('<aside id="neuro-panel"') &&
     /<aside id="neuro-panel"[\s\S]{0,120}<details\s+open/i.test(updatedHtml)) {
   throw new Error('FAIL: Judge Neuro-Simulation panel must be minimized (no open attr) by default');
 }
+if (updatedHtml.includes('id="vr-frame-')) {
+  throw new Error('FAIL: Window frame bars (#vr-frame-*) must be removed from frameless 1st-person VR view');
+}
 if (!updatedHtml.includes('id="vr-enter-btn"') || !updatedHtml.includes('id="preflight-vr-btn"')) {
   throw new Error('FAIL: VR entry buttons (#vr-enter-btn, #preflight-vr-btn) missing from index.html');
 }
@@ -1193,6 +1194,10 @@ if (questGame.corridorRails.rails.length !== 4 || questGame.corridorRails.gates.
 }
 if (Math.abs(questGame.corridorRails.rails[0].object3D.position.x) !== 6.5) {
   throw new Error(`FAIL: Desktop corridor rail should sit at |x|=6.5, got ${questGame.corridorRails.rails[0].object3D.position.x}`);
+}
+const railMat = questGame.corridorRails.rails[0].getAttribute('material');
+if (!railMat || railMat.opacity > 0.10) {
+  throw new Error(`FAIL: Corridor rails should stay subtle (opacity <= 0.10), got ${railMat && railMat.opacity}`);
 }
 
 sceneEl.dispatchEvent({ type: 'enter-vr' });

@@ -17,16 +17,10 @@ class CockpitEffects3D {
     this.engineRight = document.getElementById('engine-right');
     this.engineCenter = document.getElementById('engine-center');
 
-    // 1st-Person Pilot Cockpit Box Elements
+    // 1st-Person Frameless Minimalist Pilot Cockpit Elements
     this.vrPilotCockpit = document.getElementById('vr-pilot-cockpit');
     this.vrCockpitYoke = document.getElementById('vr-cockpit-yoke');
-    this.vrFrameLeft = document.getElementById('vr-frame-left');
-    this.vrFrameRight = document.getElementById('vr-frame-right');
-    this.vrFrameTop = document.getElementById('vr-frame-top');
-    this.vrFrameBottom = document.getElementById('vr-frame-bottom');
     this.vrConsoleBase = document.getElementById('vr-console-base');
-    this.vrSillLeft = document.getElementById('vr-sill-left');
-    this.vrSillRight = document.getElementById('vr-sill-right');
     this.vrYokeStem = document.getElementById('vr-yoke-stem');
     this.vrYokeRing = document.getElementById('vr-yoke-ring');
     this.vrYokeHub = document.getElementById('vr-yoke-hub');
@@ -98,13 +92,7 @@ class CockpitEffects3D {
       }
     };
 
-    setColor(this.vrFrameLeft, p.frame);
-    setColor(this.vrFrameRight, p.frame);
-    setColor(this.vrFrameBottom, p.frame);
-    setColor(this.vrFrameTop, p.trim);
     setColor(this.vrConsoleBase, p.deck);
-    setColor(this.vrSillLeft, p.sill);
-    setColor(this.vrSillRight, p.sill);
     setColor(this.vrYokeStem, p.sill);
     setColor(this.vrYokeRing, p.frame);
     setColor(this.vrYokeHub, p.trim);
