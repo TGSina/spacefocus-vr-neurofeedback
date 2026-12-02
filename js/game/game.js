@@ -31,12 +31,11 @@ AFRAME.registerComponent('space-game', {
       },
       onTogglePause: () => this.togglePause(),
       onRestartAction: () => {
-        if (this.state === 'paused' || this.state === 'gameover') {
-          this.sound.init();
-          this.sound.resume();
-          this.startFresh();
-        }
-      }
+        this.sound.init();
+        this.sound.resume();
+        this.startFresh();
+      },
+      onNeuroPreset: (presetName) => this.applyControllerNeuroPreset(presetName)
     }) : null;
     this.cockpitFx = new window.CockpitEffects3D();
     this.vrHud = window.VRCockpitHUD ? new window.VRCockpitHUD() : null;
@@ -120,6 +119,9 @@ AFRAME.registerComponent('space-game', {
         this.ship.setVRViewMode(this.selectedVrView);
         if (this.cockpitFx && this.cockpitFx.setVRViewMode) {
           this.cockpitFx.setVRViewMode(this.selectedVrView, this.selectedShip);
+        }
+        if (this.vrHud && this.vrHud.setPeripheralBarsAllowed) {
+          this.vrHud.setPeripheralBarsAllowed(this.selectedVrView !== 'first-person');
         }
       },
       onTouchDirection: (dir, pressed) => {
@@ -224,6 +226,9 @@ AFRAME.registerComponent('space-game', {
     this.ship.setVRViewMode(this.selectedVrView);
     if (this.cockpitFx && this.cockpitFx.setVRViewMode) {
       this.cockpitFx.setVRViewMode(this.selectedVrView, this.selectedShip);
+    }
+    if (this.vrHud && this.vrHud.setPeripheralBarsAllowed) {
+      this.vrHud.setPeripheralBarsAllowed(this.selectedVrView !== 'first-person');
     }
     this.reset();
   },
@@ -394,6 +399,40 @@ AFRAME.registerComponent('space-game', {
     }
   },
 
+  applyControllerNeuroPreset: function (presetName) {
+    this.sound.init();
+    this.sound.resume();
+    if (!this.neuro) return;
+
+    if (presetName === 'reset') {
+      this.neuro.resetValues();
+      if (this.ui) this.ui.setLastKey('XR RESET [B]');
+      if (this.vrHud && this.vrHud.visible) {
+        this.vrHud.showTransientAlert('ALL SIGNALS RESET TO DEFAULT', '#7fe4ff', 2200);
+      }
+    } else {
+      this.neuro.applyPreset(presetName);
+      const labels = {
+        flow: 'DEEP FLOW (2x)',
+        adhd_inattention: 'LOW ATTENTION',
+        high_fatigue: 'SAFE DOCK PRESET',
+        distractor_storm: 'DISTRACTOR STORM'
+      };
+      const tag = labels[presetName] || presetName;
+      if (this.ui) this.ui.setLastKey(`XR: ${tag}`);
+      if (this.vrHud && this.vrHud.visible && !(presetName === 'high_fatigue' && this.safeDockActive)) {
+        const alertColor = presetName === 'flow' ? '#4df8be'
+          : (presetName === 'distractor_storm' ? '#ff78a8' : '#ffd166');
+        this.vrHud.showTransientAlert(`PRESET: ${tag}`, alertColor, 2200);
+      }
+    }
+
+    if (this.xrInput && this.platform && this.platform.isXRActive) {
+      this.xrInput.pulseHaptics(0.22, 45);
+    }
+    this.updateHud();
+  },
+
   handlePresetApplied: function (presetName) {
     if (presetName === 'high_fatigue') {
       if (this.state === 'playing' && !this.safeDockActive) {
@@ -528,6 +567,9 @@ AFRAME.registerComponent('space-game', {
       this.ui.setVREnterState(true);
     }
     if (this.vrHud) {
+      if (this.vrHud.setPeripheralBarsAllowed) {
+        this.vrHud.setPeripheralBarsAllowed(this.selectedVrView !== 'first-person');
+      }
       this.vrHud.setVisible(true);
       this.updateHud();
     }

@@ -1018,12 +1018,43 @@ if (questGame.state !== 'playing') {
   throw new Error('FAIL: Quest B button again should resume flight');
 }
 
+// Left Touch Controller: 5 Judge Quick Test Presets (X, Y, Trigger, Grip, Stick Click)
+leftHand.dispatchEvent({ type: 'xbuttondown' });
+if (Math.abs(questGame.neuro.getAttention() - 0.85) > 0.01 ||
+    Math.abs(questGame.neuro.getRelaxation() - 0.75) > 0.01) {
+  throw new Error('FAIL: Left Controller X should apply Deep Flow preset');
+}
+leftHand.dispatchEvent({ type: 'ybuttondown' });
+if (Math.abs(questGame.neuro.getAttention() - 0.25) > 0.01) {
+  throw new Error('FAIL: Left Controller Y should apply Low Attention preset');
+}
+leftHand.dispatchEvent({ type: 'triggerdown' });
+if (!questGame.safeDockActive || Math.abs(questGame.neuro.getFatigue() - 0.85) > 0.01) {
+  throw new Error('FAIL: Left Controller Trigger should apply Fatigue/Safe Dock preset');
+}
+leftHand.dispatchEvent({ type: 'gripdown' });
+if (questGame.safeDockActive || Math.abs(questGame.neuro.getDistractionLevel() - 0.85) > 0.01) {
+  throw new Error('FAIL: Left Controller Grip should apply Distractor Storm preset and exit Safe Dock');
+}
+leftHand.dispatchEvent({ type: 'thumbstickdown' });
+if (Math.abs(questGame.neuro.getAttention() - 0.70) > 0.01 ||
+    Math.abs(questGame.neuro.getDistractionLevel() - 0.30) > 0.01) {
+  throw new Error('FAIL: Left Controller Stick Click should reset all neuro signals to default');
+}
+
+// Right Controller Grip: Refresh / Restart fresh mission cleanly
+questGame.points = 123;
+rightHand.dispatchEvent({ type: 'gripdown' });
+if (questGame.points !== 0 || !questGame.familiarActive || questGame.state !== 'playing') {
+  throw new Error('FAIL: Right Controller Grip should refresh/restart mission into Getting Familiar warmup');
+}
+
 // exit-vr restores 3rd-person desktop chase view
 sceneEl.dispatchEvent({ type: 'exit-vr' });
 if (questGame.platform.isXRActive || questGame.ship.inVRMode || questGame.ship.camera.position.z !== 14) {
   throw new Error('FAIL: exit-vr should restore 3rd-person chase camera at z=14');
 }
-console.log('PASS: Quest 3 Touch Plus controllers (A/Trigger/B/Thumbstick) & exit-vr recovery verified');
+console.log('PASS: Quest 3 Touch Plus controllers (Flight + 5 Left-Hand Judge Presets + Right-Hand Refresh) & exit-vr recovery verified');
 
 console.log('\n--- TEST 13: DIEGETIC 3D COCKPIT HUD, 1ST-PERSON PILOT BOX, SHIP THEMING & 3RD-PERSON VR VIEW ---');
 const vrHudRoot = document.getElementById('vr-cockpit-hud');
@@ -1100,16 +1131,20 @@ if (!String(vrStatsEl.getAttribute('value')).includes('PTS: 420')) {
 if (vrFogEl.getAttribute('visible') !== true || Number(vrFogEl.getAttribute('material')) === 0) {
   throw new Error('FAIL: Low attention (0.25) should activate 3D VR windshield fog');
 }
-if (vrLeftGlowEl.getAttribute('visible') !== true) {
-  throw new Error('FAIL: High distraction (0.85) should activate 3D peripheral VR visor glow');
+if (vrLeftGlowEl.getAttribute('visible') !== false) {
+  throw new Error('FAIL: Annoying left/right edge plank bars must remain hidden in 1st-person VR view');
 }
 
 // 4. Switch to Legacy 3rd-Person Chase View inside Quest 3 VR
 questGame.ui.callbacks.onSelectVrView('third-person');
+questGame.tick(250, 50);
 if (vrPilotBoxEl.getAttribute('visible') !== false ||
     outerShip3El.getAttribute('visible') !== true ||
     engineLeftEl.getAttribute('visible') !== true) {
   throw new Error('FAIL: 3rd-person VR view should hide Pilot Box and restore selected outer Ship 3');
+}
+if (vrLeftGlowEl.getAttribute('visible') !== true) {
+  throw new Error('FAIL: High distraction (0.85) peripheral glow bar may appear in 3rd-person chase VR');
 }
 if (Math.abs(questGame.ship.camera.position.z - 11.5) > 0.01) {
   throw new Error(`FAIL: 3rd-person VR view should position chase camera at z=11.5, got ${questGame.ship.camera.position.z}`);
@@ -1149,6 +1184,9 @@ if (updatedHtml.includes('<aside id="neuro-panel"') &&
 }
 if (updatedHtml.includes('id="vr-frame-')) {
   throw new Error('FAIL: Window frame bars (#vr-frame-*) must be removed from frameless 1st-person VR view');
+}
+if (!updatedHtml.includes('id="vr-hud-console" position="0 0.43 -0.96"')) {
+  throw new Error('FAIL: VR HUD telemetry/progress console should be mounted at upper view (y=0.43, z=-0.96)');
 }
 if (!updatedHtml.includes('id="vr-enter-btn"') || !updatedHtml.includes('id="preflight-vr-btn"')) {
   throw new Error('FAIL: VR entry buttons (#vr-enter-btn, #preflight-vr-btn) missing from index.html');

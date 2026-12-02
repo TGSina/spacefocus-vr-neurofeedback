@@ -21,6 +21,7 @@ class VRCockpitHUD {
     this.peripheralRightEl = document.getElementById('vr-peripheral-right');
 
     this.visible = false;
+    this.peripheralBarsAllowed = true;
     this.transientAlertText = null;
     this.transientAlertColor = '#4ef2ff';
     this.alertTimeout = null;
@@ -28,6 +29,13 @@ class VRCockpitHUD {
     this.progressTrackWidth = 0.60;
 
     this.setVisible(false);
+  }
+
+  setPeripheralBarsAllowed(allowed) {
+    this.peripheralBarsAllowed = !!allowed;
+    if (!this.peripheralBarsAllowed) {
+      this.setPeripheralGlow(0);
+    }
   }
 
   setVisible(active) {
@@ -79,7 +87,7 @@ class VRCockpitHUD {
       const ratio = Math.max(0.002, Math.min(1, progress / 100));
       this.progressFillEl.setAttribute('scale', `${ratio.toFixed(3)} 1 1`);
       const xOffset = -((this.progressTrackWidth / 2) * (1 - ratio));
-      this.progressFillEl.setAttribute('position', `${xOffset.toFixed(4)} -0.015 0.005`);
+      this.progressFillEl.setAttribute('position', `${xOffset.toFixed(4)} -0.018 0.005`);
     }
 
     if (this.flowTextEl) {
@@ -165,10 +173,11 @@ class VRCockpitHUD {
   }
 
   // Subtle peripheral edge glow strips driven by NeuroEffectEngine distractors.noiseOpacity
+  // Automatically suppressed in 1st-person VR where 360° 3D surround distractors handle immersion cleanly
   setPeripheralGlow(opacityInput) {
     const raw = Math.max(0, Math.min(1, Number(opacityInput) || 0));
     const vrOpacity = Number((raw * 0.65).toFixed(3));
-    const show = this.visible && vrOpacity > 0.01;
+    const show = this.visible && this.peripheralBarsAllowed && vrOpacity > 0.01;
 
     for (const bar of [this.peripheralLeftEl, this.peripheralRightEl]) {
       if (!bar) continue;

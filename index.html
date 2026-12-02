@@ -653,25 +653,25 @@
 
       <!-- Diegetic 3D HUD & VR Bio-Visors (Eye-relative on Camera Rig for BOTH 1st-Person & 3rd-Person VR) -->
       <a-entity id="vr-cockpit-hud" visible="false">
-        <!-- Lower Angled Telemetry Dash Console -->
-        <a-plane position="0 -0.24 -0.78" rotation="-22 0 0" width="0.72" height="0.18"
-                 material="color: #06182c; opacity: 0.80; shader: flat; transparent: true">
+        <!-- Upper Canopy Telemetry Dash Console (Positioned cleanly at top of user view so forward cosmos is 100% open) -->
+        <a-plane id="vr-hud-console" position="0 0.43 -0.96" rotation="16 0 0" width="0.76" height="0.145"
+                 material="color: #06182c; opacity: 0.72; shader: flat; transparent: true">
           <a-text id="vr-hud-stats" value="DODGED: 0   HULL: 0/3   TIME: 00:00   PTS: 0"
-                  align="center" position="0 0.052 0.005" width="1.05" color="#eaf6ff"></a-text>
+                  align="center" position="0 0.044 0.005" width="1.00" color="#eaf6ff"></a-text>
           <a-text id="vr-hud-level" value="LVL 1   0%"
-                  align="left" position="-0.30 0.015 0.005" width="0.96" color="#7fe4ff"></a-text>
+                  align="left" position="-0.30 0.010 0.005" width="0.92" color="#7fe4ff"></a-text>
           <a-text id="vr-hud-flow" value="1.0x STANDARD"
-                  align="right" position="0.30 0.015 0.005" width="0.96" color="#8db8d2"></a-text>
-          <a-plane id="vr-hud-progress-track" position="0 -0.015 0.003" width="0.60" height="0.018"
+                  align="right" position="0.30 0.010 0.005" width="0.92" color="#8db8d2"></a-text>
+          <a-plane id="vr-hud-progress-track" position="0 -0.018 0.003" width="0.60" height="0.016"
                    material="color: #0d2b45; shader: flat"></a-plane>
-          <a-plane id="vr-hud-progress-fill" position="-0.299 -0.015 0.005" width="0.60" height="0.018" scale="0.002 1 1"
+          <a-plane id="vr-hud-progress-fill" position="-0.299 -0.018 0.005" width="0.60" height="0.016" scale="0.002 1 1"
                    material="color: #3cd7ff; shader: flat"></a-plane>
         </a-plane>
 
-        <!-- Upper Canopy Alert Banner (Warmup, Safe Dock, Shield Wave, Pause, Upgrade) -->
-        <a-plane id="vr-hud-alert-panel" position="0 0.42 -1.05" rotation="14 0 0" width="1.15" height="0.11"
+        <!-- Upper Canopy Alert Banner (Warmup, Safe Dock, Shield Wave, Pause, Controller Presets) -->
+        <a-plane id="vr-hud-alert-panel" position="0 0.56 -0.96" rotation="20 0 0" width="1.06" height="0.095"
                  material="color: #061b30; opacity: 0.78; shader: flat; transparent: true" visible="false">
-          <a-text id="vr-hud-alert-text" value="" align="center" position="0 0 0.005" width="1.28" color="#55ecff"></a-text>
+          <a-text id="vr-hud-alert-text" value="" align="center" position="0 0 0.005" width="1.22" color="#55ecff"></a-text>
         </a-plane>
 
         <!-- 3D Cockpit Windshield Attention Fog (driven by NeuroEffectEngine cockpitFogOpacity) -->

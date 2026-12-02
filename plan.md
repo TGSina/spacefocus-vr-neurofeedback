@@ -107,9 +107,9 @@ Because GitHub Pages deploys **one branch per URL** and Meta Quest 3's browser (
      * Uses continuous `[-1, 1]` axes fed directly through `NeuroEffectEngine`'s exact `speedFactor`, `responsiveness`, and `tiltSmoothingRate` formulas.
      * Registers seamlessly with `ShipController.isMovingInputActive()` so active VR thumbstick flight satisfies the anti-idling check cleanly.
    * Map **Controller Buttons:**
-     * `A` / `Trigger`: Start mission, Resume from pause, or Skip `Getting Familiar` warmup (`[Space]` equivalent).
-     * `B` / `Y` / `Grip`: Pause / Continue toggle (`[P]` equivalent).
-     * `X`: Recenter headset horizon / toggle subtle Head-Tilt Assist mode (optional tilt steering when thumbsticks are idle).
+     * **Right Hand (Flight & Session):** `A` / `Trigger` = Start / Resume / Skip Warmup; `B` = Pause / Continue Toggle (`[P]`); `Grip` / `Stick Click` = Refresh / Restart Mission (`[R]`).
+     * **Left Hand (5 Judge Quick Test Presets — implemented):** `X` = Deep Flow (`[Z]`); `Y` = Low Attention (`[X]`); `Left Trigger` = Safe Dock (`[C]`); `Left Grip` = Distractor Storm (`[V]`); `Left Stick Click` = Reset All Signals (`[B]`).
+   * **Optional Quest 3 Polish Remaining in Milestone 4:** Add `laser-controls` raycaster pointer (visible in menus/pause) and optional Head-Tilt Assist / Horizon Recenter toggle.
    * **Haptic Feedback:** Trigger `gamepad.hapticActuators[0].pulse(intensity, durationMs)` on asteroid impact (`onHit`), Shield Wave blast, and mid-session 3D upgrade gifts.
 2. **In-VR Interactive Pre-Flight, Pause & EEG Status Panel (`js/vr/vr-cockpit-hud.js`):**
    * Add raycaster-clickable 3D UI cards inside VR for Pre-Flight configuration (**Ship**, **Environment**, **Companion**, **BEGIN FLIGHT**), **Pause / Resume / Restart**, and an **In-VR EEG Telemetry Strip** displaying read-only live status (`SIMULATOR` vs `LIVE EEG STREAM`) + live Attention/Relaxation/Workload/Fatigue/Distraction bars read purely from `neuro.step()`.

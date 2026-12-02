@@ -1,11 +1,17 @@
 /* Stage 4 / Quest 3 Initialization: WebXR Touch Plus Controller Driver
  * Connects Meta Quest 3 Left/Right controllers (`oculus-touch-controls`) to:
- * - Analog 2D thumbstick ship steering (with deadzone, handedness-agnostic)
- * - Controller buttons mirroring desktop flight keys:
- *     A / Trigger  -> Start Mission / Resume / Skip Getting Familiar ([Enter] / [Space])
- *     B / Y        -> Pause / Continue Toggle ([P])
- *     X            -> Restart Mission Fresh when Paused/GameOver ([R])
- * - WebXR Gamepad haptic actuators for impact & Shield Wave feedback */
+ * - Both Left & Right Thumbsticks -> Analog 2D ship steering (WASD / Arrows)
+ * - Right Controller (Flight & Session Lifecycle):
+ *     A / Right Trigger           -> Start / Resume / Skip Getting Familiar
+ *     B                           -> Pause / Continue Toggle
+ *     Right Grip / Stick Click    -> Refresh / Restart Mission Fresh
+ * - Left Controller (Judge Quick Test Presets — 5 dedicated buttons):
+ *     X                           -> Preset: Deep Flow (2x) [Z]
+ *     Y                           -> Preset: Low Attention [X]
+ *     Left Trigger                -> Preset: Trigger Safe Dock [C]
+ *     Left Grip                   -> Preset: Distractor Storm [V]
+ *     Left Stick Click            -> Reset All Neuro Signals to Default [B]
+ * - WebXR Gamepad haptic actuators for impact, Shield Wave, & preset taps */
 class XRInputController {
   constructor(sceneEl, shipController, callbacks = {}) {
     this.sceneEl = sceneEl;
@@ -85,12 +91,27 @@ class XRInputController {
         this.callbacks.onRestartAction();
       }
     };
+    const onPreset = (presetName) => {
+      if (typeof this.callbacks.onNeuroPreset === 'function') {
+        this.callbacks.onNeuroPreset(presetName);
+      }
+    };
 
-    this.addListener(handEl, 'abuttondown', onPrimary);
-    this.addListener(handEl, 'triggerdown', onPrimary);
-    this.addListener(handEl, 'bbuttondown', onPauseToggle);
-    this.addListener(handEl, 'ybuttondown', onPauseToggle);
-    this.addListener(handEl, 'xbuttondown', onSecondaryRestart);
+    if (side === 'left') {
+      // Left Touch Controller: 5 dedicated Judge Quick Test Preset buttons
+      this.addListener(handEl, 'xbuttondown', () => onPreset('flow'));
+      this.addListener(handEl, 'ybuttondown', () => onPreset('adhd_inattention'));
+      this.addListener(handEl, 'triggerdown', () => onPreset('high_fatigue'));
+      this.addListener(handEl, 'gripdown', () => onPreset('distractor_storm'));
+      this.addListener(handEl, 'thumbstickdown', () => onPreset('reset'));
+    } else {
+      // Right Touch Controller: Flight & Lifecycle buttons
+      this.addListener(handEl, 'abuttondown', onPrimary);
+      this.addListener(handEl, 'triggerdown', onPrimary);
+      this.addListener(handEl, 'bbuttondown', onPauseToggle);
+      this.addListener(handEl, 'gripdown', onSecondaryRestart);
+      this.addListener(handEl, 'thumbstickdown', onSecondaryRestart);
+    }
   }
 
   resetAxes() {
