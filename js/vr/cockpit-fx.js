@@ -19,6 +19,7 @@ class CockpitEffects3D {
 
     // 1st-Person Frameless Minimalist Pilot Cockpit Elements
     this.vrPilotCockpit = document.getElementById('vr-pilot-cockpit');
+    this.vrCockpitGlass = document.getElementById('vr-cockpit-glass');
     this.vrCockpitYoke = document.getElementById('vr-cockpit-yoke');
     this.vrConsoleBase = document.getElementById('vr-console-base');
     this.vrYokeStem = document.getElementById('vr-yoke-stem');
@@ -40,6 +41,52 @@ class CockpitEffects3D {
     this.inVRMode = false;
     this.vrViewMode = 'first-person';
     this.selectedShip = '1';
+    this.ovalCanopyTexture = null;
+    this.applyOvalGlassTexture();
+  }
+
+  applyOvalGlassTexture() {
+    if (typeof document === 'undefined' || !this.vrCockpitGlass ||
+        typeof document.createElement !== 'function' || typeof THREE === 'undefined' || !THREE.CanvasTexture) {
+      return;
+    }
+    const canvas = document.createElement('canvas');
+    if (!canvas || typeof canvas.getContext !== 'function') return;
+    canvas.width = 512;
+    canvas.height = 512;
+    const ctx = canvas.getContext('2d');
+    if (!ctx || typeof ctx.createRadialGradient !== 'function' || typeof ctx.arc !== 'function') return;
+
+    const grad = ctx.createRadialGradient(256, 256, 80, 256, 256, 252);
+    grad.addColorStop(0.0, 'rgba(191, 232, 255, 0.01)');
+    grad.addColorStop(0.72, 'rgba(191, 232, 255, 0.03)');
+    grad.addColorStop(0.92, 'rgba(140, 224, 255, 0.14)');
+    grad.addColorStop(1.0, 'rgba(140, 224, 255, 0.0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 512, 512);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    if (typeof THREE.SRGBColorSpace !== 'undefined') tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    this.ovalCanopyTexture = tex;
+
+    const attach = () => {
+      const mesh = this.vrCockpitGlass && this.vrCockpitGlass.getObject3D ? this.vrCockpitGlass.getObject3D('mesh') : null;
+      if (mesh && mesh.material) {
+        mesh.material.map = tex;
+        mesh.material.transparent = true;
+        mesh.material.opacity = 1.0;
+        mesh.material.depthWrite = false;
+        mesh.material.needsUpdate = true;
+        return true;
+      }
+      return false;
+    };
+    if (!attach() && typeof this.vrCockpitGlass.addEventListener === 'function') {
+      this.vrCockpitGlass.addEventListener('object3dset', (evt) => {
+        if (evt && evt.detail && evt.detail.type === 'mesh') attach();
+      });
+    }
   }
 
   isPilotBoxActive() {
@@ -134,6 +181,7 @@ class CockpitEffects3D {
     };
 
     setVis(this.vrPilotCockpit, pilotBoxActive);
+    setVis(this.vrCockpitGlass, pilotBoxActive);
 
     // In 1st-person Minimal Cockpit mode, hide ALL outer ship hulls & aft thrusters
     // (both A-Frame attribute and Three.js object3D.visible) so zero outer hull protrudes;

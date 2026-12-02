@@ -58,10 +58,32 @@ class AsteroidField {
     return clearedCount;
   }
 
+  getLevelSeverityProfile(level = 1) {
+    const lv = Math.max(1, Number(level) || 1);
+    if (lv === 1) return { speedMult: 0.56, intervalMult: 1.65, maxDensity: 1 };
+    if (lv === 2) return { speedMult: 0.62, intervalMult: 1.50, maxDensity: 1 };
+    if (lv === 3) return { speedMult: 0.68, intervalMult: 1.38, maxDensity: 2 };
+    if (lv <= 6) {
+      const t = (lv - 3) / 3;
+      return {
+        speedMult: THREE.MathUtils.lerp(0.74, 0.88, t),
+        intervalMult: THREE.MathUtils.lerp(1.28, 1.12, t),
+        maxDensity: 2
+      };
+    }
+    const masterT = Math.min(1, (lv - 7) / 17); // Smooth climb across Levels 7..24
+    return {
+      speedMult: THREE.MathUtils.lerp(0.94, 1.20, masterT),
+      intervalMult: THREE.MathUtils.lerp(1.05, 0.84, masterT),
+      maxDensity: 3
+    };
+  }
+
   update(dt, shipPosition, onHit, onAvoided, modifiers = { speedScale: 1, intervalScale: 1, density: 1, safeDock: false, gettingFamiliar: false, isStationary: false }) {
     const activeBounds = (modifiers && modifiers.bounds) ? modifiers.bounds : { maxX: 6.5, maxY: 3.5 };
     const boundX = Number(activeBounds.maxX) || 6.5;
     const boundY = Number(activeBounds.maxY) || 3.5;
+    const levelProfile = this.getLevelSeverityProfile(modifiers && modifiers.level);
 
     // If in Getting Familiar warmup mode, completely suppress spawning and clear any obstacles
     if (modifiers.gettingFamiliar) {
@@ -92,7 +114,8 @@ class AsteroidField {
     }
 
     if (this.spawnClock <= 0) {
-      const count = modifiers.density || 1;
+      const requestedCount = modifiers.density || 1;
+      const count = Math.max(1, Math.min(requestedCount, levelProfile.maxDensity));
 
       // Anti-camping & stationary detection scaled proportionally to active playable corridor
       const shipX = shipPosition ? shipPosition.x : 0;
@@ -125,9 +148,9 @@ class AsteroidField {
         this.spawn(-68 - c * 7.0, spawnX, spawnY);
       }
 
-      // Interval scaled: 0.42s (intense) to 2.4s (sparse cruise)
+      // Interval scaled gently in early levels, tighter at high levels while preserving Cognitive Workload adaptation
       const baseInterval = 1.25;
-      let interval = Math.max(0.42, baseInterval * (modifiers.intervalScale || 1.0));
+      let interval = Math.max(0.42, baseInterval * (modifiers.intervalScale || 1.0) * levelProfile.intervalMult);
       // If stationary, keep pressure on by capping interval at 0.75s
       if (isStationary) {
         interval = Math.min(interval, 0.75);
@@ -135,7 +158,7 @@ class AsteroidField {
       this.spawnClock = interval;
     }
 
-    const currentSpeed = this.baseTravelSpeed * (modifiers.speedScale || 1.0);
+    const currentSpeed = this.baseTravelSpeed * (modifiers.speedScale || 1.0) * levelProfile.speedMult;
 
     for (let i = this.asteroids.length - 1; i >= 0; i--) {
       const item = this.asteroids[i];

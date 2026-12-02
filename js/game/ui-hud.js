@@ -422,6 +422,7 @@ class GameHudUI {
     points,
     level,
     progress,
+    maxLevel = 24,
     is2xMultiplier,
     safeDockActive,
     familiarActive,
@@ -449,7 +450,7 @@ class GameHudUI {
       this.progressPctEl.textContent = `${Math.round(progress)}%`;
     }
     if (this.levelEl) {
-      this.levelEl.textContent = `LVL ${level}`;
+      this.levelEl.textContent = `LVL ${level}/${maxLevel}`;
     }
 
     if (this.multiplierBadge) {

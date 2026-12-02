@@ -119,14 +119,7 @@ AFRAME.registerComponent('space-game', {
         this.updateHud();
       },
       onSelectVrView: (vrView) => {
-        this.selectedVrView = (vrView === 'third-person') ? 'third-person' : 'first-person';
-        this.ship.setVRViewMode(this.selectedVrView);
-        if (this.cockpitFx && this.cockpitFx.setVRViewMode) {
-          this.cockpitFx.setVRViewMode(this.selectedVrView, this.selectedShip);
-        }
-        if (this.vrHud && this.vrHud.setPeripheralBarsAllowed) {
-          this.vrHud.setPeripheralBarsAllowed(this.selectedVrView !== 'first-person');
-        }
+        this.applyVrViewSelection(vrView);
         this.updateHud();
       },
       onTouchDirection: (dir, pressed) => {
@@ -171,9 +164,11 @@ AFRAME.registerComponent('space-game', {
     this.shieldWaveAnimTime = 0;
     this.shieldWaveActive = false;
 
-    // Cumulative Progression & Gift Milestone Spacing (Every 4 level upgrades)
+    // Cumulative Progression & Gift Milestone Spacing (Every 4 level upgrades up to Level 24)
     this.level = 1;
+    this.maxLevel = 24;
     this.progress = 0;
+    this.levelProgressScale = 0.72;
     this.levelsPerGift = 4;
     this.levelUpgradesCount = 0;
 
@@ -228,13 +223,7 @@ AFRAME.registerComponent('space-game', {
     this.ship.setVariant(this.selectedShip);
     this.environment.setTheme(this.selectedSpace);
     this.updatePetVisibility();
-    this.ship.setVRViewMode(this.selectedVrView);
-    if (this.cockpitFx && this.cockpitFx.setVRViewMode) {
-      this.cockpitFx.setVRViewMode(this.selectedVrView, this.selectedShip);
-    }
-    if (this.vrHud && this.vrHud.setPeripheralBarsAllowed) {
-      this.vrHud.setPeripheralBarsAllowed(this.selectedVrView !== 'first-person');
-    }
+    this.applyVrViewSelection(this.selectedVrView);
     this.reset();
   },
 
@@ -408,6 +397,23 @@ AFRAME.registerComponent('space-game', {
     }
   },
 
+  applyVrViewSelection: function (vrView) {
+    this.selectedVrView = (vrView === 'third-person') ? 'third-person' : 'first-person';
+    const isFirstPerson = this.selectedVrView === 'first-person';
+    this.ship.setVRViewMode(this.selectedVrView);
+    if (this.cockpitFx && this.cockpitFx.setVRViewMode) {
+      this.cockpitFx.setVRViewMode(this.selectedVrView, this.selectedShip);
+    }
+    if (this.vrHud) {
+      if (this.vrHud.setPeripheralBarsAllowed) {
+        this.vrHud.setPeripheralBarsAllowed(!isFirstPerson);
+      }
+      if (this.vrHud.setWindshieldFogAllowed) {
+        this.vrHud.setWindshieldFogAllowed(isFirstPerson);
+      }
+    }
+  },
+
   handleVrMenuAction: function (actionStr) {
     if (!actionStr) return;
     this.sound.init();
@@ -432,14 +438,8 @@ AFRAME.registerComponent('space-game', {
       this.selectedPet = order[nextIdx];
       this.updatePetVisibility();
     } else if (actionStr === 'vrview:toggle') {
-      this.selectedVrView = (this.selectedVrView === 'first-person') ? 'third-person' : 'first-person';
-      this.ship.setVRViewMode(this.selectedVrView);
-      if (this.cockpitFx && this.cockpitFx.setVRViewMode) {
-        this.cockpitFx.setVRViewMode(this.selectedVrView, this.selectedShip);
-      }
-      if (this.vrHud && this.vrHud.setPeripheralBarsAllowed) {
-        this.vrHud.setPeripheralBarsAllowed(this.selectedVrView !== 'first-person');
-      }
+      const nextView = (this.selectedVrView === 'first-person') ? 'third-person' : 'first-person';
+      this.applyVrViewSelection(nextView);
     } else if (actionStr === 'tilt:toggle') {
       if (this.ship && typeof this.ship.setHeadTiltAssist === 'function') {
         this.ship.setHeadTiltAssist(!this.ship.headTiltAssist);
@@ -637,6 +637,9 @@ AFRAME.registerComponent('space-game', {
       if (this.vrHud.setPeripheralBarsAllowed) {
         this.vrHud.setPeripheralBarsAllowed(this.selectedVrView !== 'first-person');
       }
+      if (this.vrHud.setWindshieldFogAllowed) {
+        this.vrHud.setWindshieldFogAllowed(this.selectedVrView === 'first-person');
+      }
       this.vrHud.setVisible(true);
       this.updateHud();
     }
@@ -768,6 +771,10 @@ AFRAME.registerComponent('space-game', {
 
   levelUp: function () {
     if (this.state !== 'playing' || this.safeDockActive) return;
+    if (this.level >= this.maxLevel) {
+      this.progress = 100;
+      return;
+    }
     this.level++;
     this.levelUpgradesCount++;
     this.progress = Math.max(0, this.progress - 100);
@@ -775,6 +782,12 @@ AFRAME.registerComponent('space-game', {
 
     if (this.levelUpgradesCount % this.levelsPerGift === 0) {
       this.awardMidSessionGift();
+    } else if (this.level === 20) {
+      this.points += 300;
+      this.showUpgradeToast('NEURAL VANGUARD TIER (LVL 20)', '+300 Neuro Focus Surge Awarded!');
+    } else if (this.level === this.maxLevel) {
+      this.points += 500;
+      this.showUpgradeToast('COSMIC MASTER REACHED (LVL 24)', '+500 Peak Mastery Bonus Awarded!');
     }
   },
 
@@ -814,7 +827,7 @@ AFRAME.registerComponent('space-game', {
 
     const reward = this.neuro.evaluateAvoidanceReward();
     this.points += reward.points;
-    this.addProgress(reward.progressAmount);
+    this.addProgress(reward.progressAmount * this.levelProgressScale);
     this.sound.playAvoid(reward.multiplier);
   },
 
@@ -826,6 +839,7 @@ AFRAME.registerComponent('space-game', {
       elapsed: this.elapsed,
       points: this.points,
       level: this.level,
+      maxLevel: this.maxLevel,
       progress: this.progress,
       is2xMultiplier: this.neuro.getRewardMultiplier() >= 2.0,
       safeDockActive: this.safeDockActive,
@@ -860,7 +874,7 @@ AFRAME.registerComponent('space-game', {
 
     // Continuous progress trickling (inactive in warmup, safe dock, 0.4s hit freeze, or stationary idle)
     if (!this.safeDockActive && !this.familiarActive && !this.isHitFrozen() && !this.isStationary) {
-      this.addProgress(dt * directives.progression.continuousProgressRate);
+      this.addProgress(dt * directives.progression.continuousProgressRate * this.levelProgressScale);
     }
 
     // Check if fatigue crossed critical threshold
@@ -946,10 +960,11 @@ AFRAME.registerComponent('space-game', {
       );
     }
 
-    // 9. Asteroid Field with Workload-Mapped Modifiers, Active Bounds & Stationary Targeting
+    // 9. Asteroid Field with Workload-Mapped Modifiers, Level Severity Ramp & Active Bounds
     const activeBounds = this.ship.getPlayableBounds();
     const obstacleMods = {
       ...directives.obstacles,
+      level: this.level,
       bounds: activeBounds,
       safeDock: this.safeDockActive,
       gettingFamiliar: this.familiarActive,
@@ -969,7 +984,13 @@ AFRAME.registerComponent('space-game', {
     // 10. 3D Cosmic Environment, Guided Corridor Rails & Companion Animations
     this.environment.update(dt);
     if (this.corridorRails) {
-      this.corridorRails.update(dt, this.asteroids.baseTravelSpeed * ((directives.obstacles && directives.obstacles.speedScale) || 1.0));
+      const lvlProfile = this.asteroids.getLevelSeverityProfile
+        ? this.asteroids.getLevelSeverityProfile(this.level)
+        : { speedMult: 1.0 };
+      this.corridorRails.update(
+        dt,
+        this.asteroids.baseTravelSpeed * ((directives.obstacles && directives.obstacles.speedScale) || 1.0) * lvlProfile.speedMult
+      );
     }
     this.cockpitFx.updateCompanions(dt, this.elapsed);
     if (this.cockpitFx.updatePilotYoke) {

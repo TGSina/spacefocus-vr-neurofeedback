@@ -597,9 +597,9 @@
 
       <!-- 1st-Person Frameless Minimalist Pilot View (Visible ONLY in VR 1st-Person mode; themed to Selected Ship) -->
       <a-entity id="vr-pilot-cockpit" visible="false">
-        <!-- Whisper-Thin Panoramic Canopy Glass separating pilot from space without any frames or borders -->
-        <a-plane id="vr-cockpit-glass" position="0 0.56 -1.12" rotation="12 0 0" width="2.10" height="1.15"
-                 material="color: #bfe8ff; transparent: true; opacity: 0.022; metalness: 0.2; roughness: 0.08; side: double; depthWrite: false"></a-plane>
+        <!-- Wide Smooth Oval Panoramic Canopy Glass (ONLY visible in 1st-person VR; soft crystal edge) -->
+        <a-circle id="vr-cockpit-glass" position="0 0.56 -1.08" rotation="10 0 0" radius="1.45" segments="64" scale="1.48 1.0 1"
+                  material="color: #bfe8ff; transparent: true; opacity: 0.04; metalness: 0.15; roughness: 0.08; side: double; depthWrite: false"></a-circle>
 
         <!-- Low-Mounted Compact Yoke Base Mount & Subtle Flight Steering Wheel / Micro-Buttons -->
         <a-box id="vr-console-base" position="0 0.02 -0.58" rotation="-22 0 0" width="0.46" height="0.014" depth="0.06"
@@ -724,9 +724,9 @@
                   align="center" anchor="center" position="0 -0.32 0.006" width="1.18" wrap-count="64" color="#7fa9c3"></a-text>
         </a-entity>
 
-        <!-- 3D Cockpit Windshield Attention Fog (driven by NeuroEffectEngine cockpitFogOpacity) -->
-        <a-plane id="vr-windshield-fog" position="0 0.02 -0.92" width="3.2" height="1.9"
-                 material="color: #9ecce8; shader: flat; transparent: true; opacity: 0; depthWrite: false" visible="false"></a-plane>
+        <!-- 3D 1st-Person Oval Attention Fog Veil (driven by NeuroEffectEngine cockpitFogOpacity; hidden in 3rd-person VR) -->
+        <a-circle id="vr-windshield-fog" position="0 0 -0.92" radius="1.35" segments="64" scale="1.55 1.05 1"
+                  material="color: #9ecce8; shader: flat; transparent: true; opacity: 0; depthWrite: false" visible="false"></a-circle>
 
         <!-- 3D Peripheral Visor Distraction Strips (driven by NeuroEffectEngine noiseOpacity) -->
         <a-plane id="vr-peripheral-left" position="-0.96 0 -0.76" rotation="0 42 0" width="0.08" height="0.95"

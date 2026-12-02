@@ -41,6 +41,7 @@ class VRCockpitHUD {
 
     this.visible = false;
     this.peripheralBarsAllowed = true;
+    this.windshieldFogAllowed = true;
     this.transientAlertText = null;
     this.transientAlertColor = '#4ef2ff';
     this.alertTimeout = null;
@@ -53,6 +54,8 @@ class VRCockpitHUD {
     this.lastMenuKey = '';
     this.consoleCanvasSurf = this.createCanvasSurface(1024, 224, this.consolePanelEl);
     this.alertCanvasSurf = this.createCanvasSurface(1024, 112, this.alertPanelEl);
+    this.fogOvalTexture = null;
+    this.applySoftOvalFogTexture();
     this.menuCardSurfaces = new Map();
 
     // Hide raw MSDF text children when Hi-DPI CanvasTexture renders cleanly on the parent plane
@@ -128,6 +131,54 @@ class VRCockpitHUD {
     }
   }
 
+  setWindshieldFogAllowed(allowed) {
+    this.windshieldFogAllowed = !!allowed;
+    if (!this.windshieldFogAllowed) {
+      this.setWindshieldFog(0);
+    }
+  }
+
+  applySoftOvalFogTexture() {
+    if (typeof document === 'undefined' || !this.windshieldFogEl ||
+        typeof THREE === 'undefined' || !THREE.CanvasTexture) return;
+    const canvas = document.createElement('canvas');
+    if (!canvas || typeof canvas.getContext !== 'function') return;
+    canvas.width = 512;
+    canvas.height = 512;
+    const ctx = canvas.getContext('2d');
+    if (!ctx || typeof ctx.createRadialGradient !== 'function') return;
+
+    const grad = ctx.createRadialGradient(256, 256, 40, 256, 256, 252);
+    grad.addColorStop(0.0, 'rgba(158, 204, 232, 0.35)');
+    grad.addColorStop(0.55, 'rgba(158, 204, 232, 0.72)');
+    grad.addColorStop(0.84, 'rgba(158, 204, 232, 0.88)');
+    grad.addColorStop(1.0, 'rgba(158, 204, 232, 0.0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 512, 512);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    if (typeof THREE.SRGBColorSpace !== 'undefined') tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    this.fogOvalTexture = tex;
+
+    const attach = () => {
+      const mesh = this.windshieldFogEl.getObject3D ? this.windshieldFogEl.getObject3D('mesh') : null;
+      if (mesh && mesh.material) {
+        mesh.material.map = tex;
+        mesh.material.transparent = true;
+        mesh.material.depthWrite = false;
+        mesh.material.needsUpdate = true;
+        return true;
+      }
+      return false;
+    };
+    if (!attach() && typeof this.windshieldFogEl.addEventListener === 'function') {
+      this.windshieldFogEl.addEventListener('object3dset', (evt) => {
+        if (evt && evt.detail && evt.detail.type === 'mesh') attach();
+      });
+    }
+  }
+
   setVisible(active) {
     this.visible = !!active;
     if (this.root && typeof this.root.setAttribute === 'function') {
@@ -150,6 +201,7 @@ class VRCockpitHUD {
       elapsed = 0,
       points = 0,
       level = 1,
+      maxLevel = 24,
       progress = 0,
       is2xMultiplier = false,
       safeDockActive = false,
@@ -165,7 +217,7 @@ class VRCockpitHUD {
     const hullStr = safeDockActive ? 'DOCK' : (familiarActive ? 'WARM' : `${hits}/3`);
     const pct = Math.max(0, Math.min(100, Math.round(progress)));
     const statsSummary = `DODGED: ${passed}   HULL: ${hullStr}   TIME: ${timeStr}   PTS: ${points}`;
-    const levelSummary = `LVL ${level}   ${pct}%`;
+    const levelSummary = `LVL ${level}/${maxLevel}   ${pct}%`;
     const flowSummary = is2xMultiplier ? '2.0x FLOW ACTIVE' : '1.0x STANDARD';
 
     const nv = neuroValues || {};
@@ -203,6 +255,7 @@ class VRCockpitHUD {
       timeStr,
       points,
       level,
+      maxLevel,
       pct,
       progress,
       is2xMultiplier,
@@ -249,7 +302,7 @@ class VRCockpitHUD {
     if (!this.consoleCanvasSurf) return;
     const key = [
       data.passed, data.hullStr, data.timeStr, data.points,
-      data.level, data.pct, data.is2xMultiplier, data.isStream,
+      data.level, data.maxLevel, data.pct, data.is2xMultiplier, data.isStream,
       data.attPct, data.relPct, data.loadPct, data.fatPct, data.distPct
     ].join('|');
     if (key === this.lastConsoleKey) return;
@@ -294,10 +347,10 @@ class VRCockpitHUD {
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    ctx.font = '800 22px Inter, "Segoe UI", Arial, sans-serif';
+    ctx.font = '800 20px Inter, "Segoe UI", Arial, sans-serif';
     ctx.fillStyle = '#8bebfc';
     ctx.textAlign = 'center';
-    ctx.fillText(`LVL ${data.level} · ${data.pct}%`, 121, 118);
+    ctx.fillText(`LVL ${data.level}/${data.maxLevel || 24} · ${data.pct}%`, 121, 118);
 
     // Progress Track & Gradient Fill
     const trackX = 230;
@@ -490,14 +543,17 @@ class VRCockpitHUD {
     this.applyAlertDisplay('', '#55ecff');
   }
 
-  // Translucent 3D cockpit windshield fog driven by NeuroEffectEngine cockpitFogOpacity
+  // Translucent 3D 1st-person oval windshield attention fog driven by NeuroEffectEngine cockpitFogOpacity
   setWindshieldFog(opacityInput) {
     const raw = Math.max(0, Math.min(1, Number(opacityInput) || 0));
     const vrOpacity = Number((raw * 0.72).toFixed(3));
     if (!this.windshieldFogEl) return;
 
-    const show = this.visible && vrOpacity > 0.01;
+    const show = this.visible && this.windshieldFogAllowed && vrOpacity > 0.01;
     this.windshieldFogEl.setAttribute('visible', show);
+    if (this.windshieldFogEl.object3D) {
+      this.windshieldFogEl.object3D.visible = show;
+    }
     if (show) {
       this.windshieldFogEl.setAttribute('material', 'opacity', vrOpacity);
     } else {
@@ -523,6 +579,7 @@ class VRCockpitHUD {
     clearTimeout(this.alertTimeout);
     if (this.consoleCanvasSurf && this.consoleCanvasSurf.texture) this.consoleCanvasSurf.texture.dispose();
     if (this.alertCanvasSurf && this.alertCanvasSurf.texture) this.alertCanvasSurf.texture.dispose();
+    if (this.fogOvalTexture) this.fogOvalTexture.dispose();
     for (const surf of this.menuCardSurfaces.values()) {
       if (surf && surf.texture) surf.texture.dispose();
     }

@@ -246,15 +246,15 @@ class ShipController {
     if (this.inVRMode) {
       const isThirdPerson = this.vrViewMode === 'third-person';
       if (camEl && typeof camEl.setAttribute === 'function') {
-        camEl.setAttribute('position', isThirdPerson ? '0 1.4 0' : '0 0 0');
-        camEl.setAttribute('rotation', isThirdPerson ? '-5 0 0' : '0 0 0');
+        camEl.setAttribute('position', '0 0 0');
+        camEl.setAttribute('rotation', '0 0 0');
         camEl.setAttribute('look-controls', 'enabled: true');
         camEl.setAttribute('fov', '80.0');
       }
       if (isThirdPerson) {
         this.camera.position.set(
           this.ship.position.x * 0.35,
-          this.ship.position.y * 0.25 + 0.5,
+          this.ship.position.y * 0.25 + 1.25,
           11.5
         );
       } else {
@@ -281,9 +281,9 @@ class ShipController {
   syncCameraRig(dt, isAutopilot = false) {
     if (this.inVRMode) {
       if (this.vrViewMode === 'third-person') {
-        // Legacy 3rd-person chase view inside Meta Quest 3 VR
+        // Legacy 3rd-person chase view inside Meta Quest 3 VR (keep #main-camera at eye origin 0,0,0)
         const targetX = isAutopilot ? 0 : this.ship.position.x * 0.35;
-        const targetY = isAutopilot ? 0.5 : this.ship.position.y * 0.25 + 0.5;
+        const targetY = isAutopilot ? 1.25 : this.ship.position.y * 0.25 + 1.25;
         this.camera.position.x = THREE.MathUtils.lerp(this.camera.position.x, targetX, Math.min(1, dt * 2.5));
         this.camera.position.y = THREE.MathUtils.lerp(this.camera.position.y, targetY, Math.min(1, dt * 2.5));
         this.camera.position.z = 11.5;
@@ -332,7 +332,7 @@ class ShipController {
     this.ship.rotation.set(0, 0, 0);
     if (this.inVRMode) {
       if (this.vrViewMode === 'third-person') {
-        this.camera.position.set(0, 0.5, 11.5);
+        this.camera.position.set(0, 1.25, 11.5);
       } else {
         this.camera.position.set(0, 0.52, -0.15);
       }

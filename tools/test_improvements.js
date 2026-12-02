@@ -1138,10 +1138,17 @@ if (vrLeftGlowEl.getAttribute('visible') !== false) {
 // 4. Switch to Legacy 3rd-Person Chase View inside Quest 3 VR
 questGame.ui.callbacks.onSelectVrView('third-person');
 questGame.tick(250, 50);
+const vrGlassEl = document.getElementById('vr-cockpit-glass');
+const mainCamPos = document.getElementById('main-camera').getAttribute('position');
 if (vrPilotBoxEl.getAttribute('visible') !== false ||
+    vrGlassEl.getAttribute('visible') !== false ||
+    vrFogEl.getAttribute('visible') !== false ||
     outerShip3El.getAttribute('visible') !== true ||
     engineLeftEl.getAttribute('visible') !== true) {
-  throw new Error('FAIL: 3rd-person VR view should hide Pilot Box and restore selected outer Ship 3');
+  throw new Error('FAIL: 3rd-person VR view must disable 1st-person glass/fog windows and restore selected outer Ship 3');
+}
+if (mainCamPos !== '0 0 0' || Math.abs(questGame.ship.camera.position.y - 1.25) > 0.15) {
+  throw new Error(`FAIL: 3rd-person VR camera should keep #main-camera at 0 0 0 and elevate #camera-rig to y~1.25, got cam=${mainCamPos}, rigY=${questGame.ship.camera.position.y}`);
 }
 if (vrLeftGlowEl.getAttribute('visible') !== true) {
   throw new Error('FAIL: High distraction (0.85) peripheral glow bar may appear in 3rd-person chase VR');
@@ -1187,6 +1194,9 @@ if (updatedHtml.includes('id="vr-frame-')) {
 }
 if (!updatedHtml.includes('id="vr-hud-console" position="0 0.59 -0.96"')) {
   throw new Error('FAIL: VR HUD telemetry/progress console should be mounted higher at upper view (y=0.59, z=-0.96)');
+}
+if (!updatedHtml.includes('<a-circle id="vr-cockpit-glass"') || !updatedHtml.includes('<a-circle id="vr-windshield-fog"')) {
+  throw new Error('FAIL: 1st-person canopy window and attention fog should use wide smooth oval <a-circle> geometry');
 }
 if (!updatedHtml.includes('id="vr-enter-btn"') || !updatedHtml.includes('id="preflight-vr-btn"')) {
   throw new Error('FAIL: VR entry buttons (#vr-enter-btn, #preflight-vr-btn) missing from index.html');
@@ -1416,12 +1426,40 @@ if (hapticLog.length - hapticsBeforeEvents < 3) {
   throw new Error(`FAIL: Expected haptics on Shield Wave, Mid-Session Gift & Impact, got ${hapticLog.length - hapticsBeforeEvents}`);
 }
 
+// 6. Expanded Level Progression (maxLevel = 24) & Gentle Early-Level Obstacle Severity
+const lv1Profile = questGame.asteroids.getLevelSeverityProfile(1);
+const lv18Profile = questGame.asteroids.getLevelSeverityProfile(18);
+if (lv1Profile.speedMult >= 0.70 || lv1Profile.intervalMult <= 1.4 || lv1Profile.maxDensity !== 1 ||
+    lv18Profile.speedMult <= lv1Profile.speedMult) {
+  throw new Error(`FAIL: Level 1 severity should be gentle (speedMult < 0.7, maxDensity=1) and ramp by Lv18, got ${JSON.stringify(lv1Profile)} vs ${JSON.stringify(lv18Profile)}`);
+}
+// Verify Level 1 caps asteroid burst count at 1 even if low cognitive load requests density 3
+questGame.asteroids.resetEmpty();
+questGame.asteroids.spawnClock = 0;
+questGame.asteroids.update(0.05, { x: 0, y: 0, z: 0 }, () => {}, () => {}, { level: 1, density: 3, speedScale: 1, intervalScale: 1 });
+if (questGame.asteroids.asteroids.length !== 1) {
+  throw new Error(`FAIL: Level 1 should cap spawn burst at 1 obstacle, got ${questGame.asteroids.asteroids.length}`);
+}
+// Advance levelUp cleanly up to maxLevel = 24 (1 -> 24, then caps at 24)
+questGame.reset();
+questGame.setState('playing');
+questGame.familiarActive = false;
+if (questGame.maxLevel !== 24) {
+  throw new Error(`FAIL: Expected maxLevel === 24, got ${questGame.maxLevel}`);
+}
+for (let step = 0; step < 30; step++) {
+  questGame.levelUp();
+}
+if (questGame.level !== 24) {
+  throw new Error(`FAIL: Game levels should expand and cap at maxLevel 24, got ${questGame.level}`);
+}
+
 // Restore defaults cleanly
 questGame.neuro.setSignalProvider(null);
 questGame.ship.setHeadTiltAssist(false);
 sceneEl.xrSession = null;
 sceneEl.dispatchEvent({ type: 'exit-vr' });
-console.log('PASS: Milestone 4 Complete — In-VR Menu, Raycaster Triggers, Head-Tilt Assist, Gift/Impact Haptics & Live EEG VR Pipeline verified!');
+console.log('PASS: Milestone 4 + Level 1-24 Gentle Ramp + 3rd-Person Oval Window Fixes verified!');
 
 // Restore navigator
 if (origNavDesc) {
