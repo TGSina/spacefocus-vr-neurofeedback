@@ -252,16 +252,18 @@
 
   <!-- Android Mobile Touch Controls (Visible ONLY on Android browsers during flight/pause) -->
   <div id="android-controls" class="android-controls" aria-label="Touch Flight Controls" hidden>
-    <div id="touch-dpad" class="touch-dpad" role="group" aria-label="Spaceship directional pad">
-      <button id="touch-up" type="button" class="touch-dir-btn touch-up" data-dir="ArrowUp" aria-label="Move Up">▲</button>
-      <div class="touch-dpad-mid">
-        <button id="touch-left" type="button" class="touch-dir-btn touch-left" data-dir="ArrowLeft" aria-label="Move Left">◀</button>
-        <div class="touch-dpad-core" aria-hidden="true"></div>
-        <button id="touch-right" type="button" class="touch-dir-btn touch-right" data-dir="ArrowRight" aria-label="Move Right">▶</button>
-      </div>
-      <button id="touch-down" type="button" class="touch-dir-btn touch-down" data-dir="ArrowDown" aria-label="Move Down">▼</button>
+    <div id="touch-joystick" class="touch-joystick" role="application" aria-label="Spaceship Analog Joystick">
+      <div class="touch-joystick-crosshair" aria-hidden="true"></div>
+      <div id="touch-joystick-knob" class="touch-joystick-knob" aria-hidden="true"></div>
     </div>
-    <button id="android-pause-btn" type="button" class="android-pause-btn" aria-label="Pause or Continue Flight">⏸ PAUSE</button>
+    <div class="android-action-stack">
+      <button id="android-vr-btn" type="button" class="android-util-btn android-vr-btn" aria-label="Toggle 360 VR Stereo Mode">🥽 VR 360°</button>
+      <div class="android-sensor-row">
+        <button id="android-look-btn" type="button" class="android-util-btn android-look-btn" aria-label="Toggle 360 Phone Sensor Look">🧭 360°: ON</button>
+        <button id="android-recenter-btn" type="button" class="android-util-btn android-recenter-btn" aria-label="Recenter 360 Sensor View">⌖</button>
+      </div>
+      <button id="android-pause-btn" type="button" class="android-pause-btn" aria-label="Pause or Continue Flight">⏸ PAUSE</button>
+    </div>
   </div>
 
   <!-- Start / Selection / Pause / GameOver Screen -->
@@ -392,7 +394,7 @@
            space-game
            renderer="antialias: true; colorManagement: true"
            background="color: #020514"
-           xr-mode-ui="enabled: false">
+           xr-mode-ui="enabled: true">
     <a-ambient-light color="#8d9dbc" intensity="1.0"></a-ambient-light>
     <a-light type="directional" color="#e4edff" intensity="1.9" position="-8 12 8"></a-light>
     <a-light type="point" color="#45b5ff" intensity="1.2" position="5 2 6" distance="22"></a-light>

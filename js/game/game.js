@@ -38,6 +38,8 @@ AFRAME.registerComponent('space-game', {
     this.selectedSpace = 'deep-cosmos';
     this.selectedPet = 'cat';
     this.shipUpgrades = { wings: false, engine: false, shield: false, pet: false };
+    this.inVRMode = false;
+    this.androidSensor360 = false;
 
     // 4. 2D HUD & UI Overlay Controller
     this.ui = new window.GameHudUI({
@@ -63,14 +65,33 @@ AFRAME.registerComponent('space-game', {
         this.selectedPet = petId;
         this.updatePetVisibility();
       },
-      onTouchDirection: (dir, pressed) => {
-        if (pressed) {
+      onTouchJoystick: (ax, ay) => {
+        if (Math.hypot(ax, ay) > 0.05) {
           this.sound.init();
           this.sound.resume();
         }
-        if (this.state === 'playing' || !pressed) {
-          this.ship.setTouchKey(dir, pressed);
+        if (this.state === 'playing') {
+          this.ship.setAnalogInput(ax, ay);
+        } else {
+          this.ship.clearAnalogInput();
         }
+      },
+      onToggleAndroidSensor: () => {
+        this.sound.init();
+        this.sound.resume();
+        return this.toggleAndroidSensor360();
+      },
+      onRecenterAndroidSensor: () => {
+        this.sound.init();
+        this.sound.resume();
+        if (this.ship && this.ship.recenterSensorView) {
+          this.ship.recenterSensorView();
+        }
+      },
+      onToggleAndroidVR: () => {
+        this.sound.init();
+        this.sound.resume();
+        this.toggleAndroidVR();
       },
       onTogglePause: () => {
         this.sound.init();
@@ -78,6 +99,27 @@ AFRAME.registerComponent('space-game', {
         this.togglePause();
       }
     });
+
+    this.androidSensor360 = !!(this.ui && this.ui.isAndroid);
+    this.sceneEl = this.el || document.getElementById('scene');
+    this.onEnterVr = () => {
+      this.inVRMode = true;
+      if (this.ship && this.ship.setVRMode) this.ship.setVRMode(true);
+      if (this.distractors && this.distractors.setSurround360) {
+        this.distractors.setSurround360(true, { maxX: 6.5, maxY: 3.5 });
+      }
+      if (this.ui && this.ui.setAndroidVRState) this.ui.setAndroidVRState(true);
+    };
+    this.onExitVr = () => {
+      this.inVRMode = false;
+      if (this.ship && this.ship.setVRMode) this.ship.setVRMode(false);
+      if (this.ui && this.ui.setAndroidVRState) this.ui.setAndroidVRState(false);
+      this.syncAndroid360State();
+    };
+    if (this.sceneEl && typeof this.sceneEl.addEventListener === 'function') {
+      this.sceneEl.addEventListener('enter-vr', this.onEnterVr);
+      this.sceneEl.addEventListener('exit-vr', this.onExitVr);
+    }
 
     // Core Gameplay State
     this.state = 'ready';
@@ -165,6 +207,39 @@ AFRAME.registerComponent('space-game', {
     return mapping[(key || '').toLowerCase()] || mapping[key] || key || '';
   },
 
+  syncAndroid360State: function () {
+    const sensorActive = !!(this.ui && this.ui.isAndroid && this.androidSensor360);
+    if (this.ship && this.ship.setAndroidSensor360) {
+      this.ship.setAndroidSensor360(sensorActive);
+    }
+    if (this.distractors && this.distractors.setSurround360) {
+      this.distractors.setSurround360(sensorActive || this.inVRMode, { maxX: 6.5, maxY: 3.5 });
+    }
+    if (this.ui && this.ui.setAndroidSensorState) {
+      this.ui.setAndroidSensorState(sensorActive);
+    }
+  },
+
+  toggleAndroidSensor360: function () {
+    this.androidSensor360 = !this.androidSensor360;
+    this.syncAndroid360State();
+    return this.androidSensor360;
+  },
+
+  toggleAndroidVR: function () {
+    if (this.inVRMode) {
+      if (this.sceneEl && typeof this.sceneEl.exitVR === 'function') {
+        Promise.resolve(this.sceneEl.exitVR()).catch(() => this.onExitVr());
+      } else {
+        this.onExitVr();
+      }
+    } else if (this.sceneEl && typeof this.sceneEl.enterVR === 'function') {
+      Promise.resolve(this.sceneEl.enterVR()).catch(() => this.onEnterVr());
+    } else {
+      this.onEnterVr();
+    }
+  },
+
   updatePetVisibility: function () {
     this.cockpitFx.updatePetVisuals(this.selectedPet, !!this.shipUpgrades.pet);
     this.ui.updatePetBadge(this.selectedPet, !!this.shipUpgrades.pet);
@@ -179,6 +254,7 @@ AFRAME.registerComponent('space-game', {
     if (state !== 'playing') {
       this.ship.keys.clear();
       if (this.ship.clearTouchKeys) this.ship.clearTouchKeys();
+      if (this.ship.clearAnalogInput) this.ship.clearAnalogInput();
     }
   },
 
@@ -216,6 +292,7 @@ AFRAME.registerComponent('space-game', {
     this.environment.setTheme(this.selectedSpace);
     this.asteroids.reset();
     this.distractors.reset();
+    this.syncAndroid360State();
     this.neuro.resetTracking();
     this.updateHud();
 
@@ -678,6 +755,10 @@ AFRAME.registerComponent('space-game', {
 
   remove: function () {
     window.removeEventListener('keydown', this.onKeys, true);
+    if (this.sceneEl && typeof this.sceneEl.removeEventListener === 'function') {
+      this.sceneEl.removeEventListener('enter-vr', this.onEnterVr);
+      this.sceneEl.removeEventListener('exit-vr', this.onExitVr);
+    }
     this.ui.destroy();
     this.ship.destroy();
     this.asteroids.destroy();

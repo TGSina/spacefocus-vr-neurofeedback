@@ -11,7 +11,14 @@ class ShipController {
     this.camera = cameraRigEl.object3D;
     this.keys = new Set();
     this.touchKeys = new Set();
+    this.analogInput = { x: 0, y: 0 };
     this.baseSpeed = 6.8;
+    this.inVRMode = false;
+    this.androidSensor360Enabled = false;
+    this.sensorLookOffset = { pitch: 0, yaw: 0, roll: 0 };
+    this.sensorBaselineEuler = null;
+    this.sensorCalibrating = false;
+    this.sensorSampleCount = 0;
     this.lastPhysicalKey = null;
 
     // Ship Variants & Upgrades
@@ -35,13 +42,17 @@ class ShipController {
     this.onBlur = () => {
       this.keys.clear();
       this.touchKeys.clear();
+      this.clearAnalogInput();
     };
     this.onResize = () => this.updateCameraFov();
+    this.onDeviceOrientation = (event) => this.handleDeviceOrientation(event);
     window.addEventListener('keydown', this.onKeyDown, true);
     window.addEventListener('keyup', this.onKeyUp, true);
     window.addEventListener('blur', this.onBlur);
     window.addEventListener('resize', this.onResize);
     window.addEventListener('orientationchange', this.onResize);
+    window.addEventListener('deviceorientation', this.onDeviceOrientation);
+    window.addEventListener('deviceorientationabsolute', this.onDeviceOrientation);
 
     this.setVariant('1');
     this.updateCameraFov();
@@ -164,6 +175,213 @@ class ShipController {
     }
   }
 
+  setAnalogInput(ax, ay) {
+    if (this.inAutopilot) {
+      this.analogInput.x = 0;
+      this.analogInput.y = 0;
+      return;
+    }
+    let x = THREE.MathUtils.clamp(Number(ax) || 0, -1, 1);
+    let y = THREE.MathUtils.clamp(Number(ay) || 0, -1, 1);
+    const mag = Math.hypot(x, y);
+    if (mag > 1.0) {
+      x /= mag;
+      y /= mag;
+    }
+    this.analogInput.x = x;
+    this.analogInput.y = y;
+  }
+
+  clearAnalogInput() {
+    this.analogInput.x = 0;
+    this.analogInput.y = 0;
+  }
+
+  // Pure W3C DeviceOrientation -> world YXZ Euler (independent of THREE optional globals)
+  _quatFromYXZEuler(x, y, z) {
+    const c1 = Math.cos(x * 0.5), c2 = Math.cos(y * 0.5), c3 = Math.cos(z * 0.5);
+    const s1 = Math.sin(x * 0.5), s2 = Math.sin(y * 0.5), s3 = Math.sin(z * 0.5);
+    return {
+      x: s1 * c2 * c3 + c1 * s2 * s3,
+      y: c1 * s2 * c3 - s1 * c2 * s3,
+      z: c1 * c2 * s3 - s1 * s2 * c3,
+      w: c1 * c2 * c3 + s1 * s2 * s3
+    };
+  }
+
+  _quatMultiply(a, b) {
+    return {
+      x: a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+      y: a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+      z: a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
+      w: a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z
+    };
+  }
+
+  _quatToYXZEuler(q) {
+    const x = q.x, y = q.y, z = q.z, w = q.w;
+    const m12 = 2 * (y * z - w * x);
+    const m02 = 2 * (x * z + w * y);
+    const m22 = 1 - 2 * (x * x + y * y);
+    const m10 = 2 * (x * y + w * z);
+    const m11 = 1 - 2 * (x * x + z * z);
+
+    const pitch = Math.asin(-THREE.MathUtils.clamp(m12, -1, 1));
+    const nearPole = Math.abs(m12) >= 0.9999;
+    const yaw = nearPole ? 0 : Math.atan2(m02, m22);
+    const roll = nearPole ? 0 : Math.atan2(m10, m11);
+    return { pitch, yaw, roll };
+  }
+
+  _wrapAngle(rad) {
+    return Math.atan2(Math.sin(rad), Math.cos(rad));
+  }
+
+  handleDeviceOrientation(event) {
+    if (!event || !this.androidSensor360Enabled || this.inVRMode) return;
+    if (event.alpha === null || event.alpha === undefined ||
+        event.beta === null || event.beta === undefined ||
+        event.gamma === null || event.gamma === undefined) {
+      return;
+    }
+    const deg2rad = Math.PI / 180;
+    const alpha = Number(event.alpha) * deg2rad;
+    const beta = Number(event.beta) * deg2rad;
+    const gamma = Number(event.gamma) * deg2rad;
+    if (!Number.isFinite(alpha) || !Number.isFinite(beta) || !Number.isFinite(gamma)) return;
+
+    const screenAngle = (window.screen && window.screen.orientation && Number(window.screen.orientation.angle)) ||
+      Number(window.orientation) || 0;
+    const orient = screenAngle * deg2rad;
+
+    // Align flat screen-up reference to forward -Z and adjust for screen orientation
+    const qBase = this._quatFromYXZEuler(beta, alpha, -gamma);
+    const qCamAlign = { x: -Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 }; // -90deg around X
+    const qScreen = { x: 0, y: 0, z: -Math.sin(orient * 0.5), w: Math.cos(orient * 0.5) };
+    const qWorld = this._quatMultiply(this._quatMultiply(qBase, qCamAlign), qScreen);
+    const worldEuler = this._quatToYXZEuler(qWorld);
+
+    if (!this.sensorBaselineEuler || this.sensorCalibrating) {
+      this.sensorBaselineEuler = { ...worldEuler };
+      this.sensorCalibrating = false;
+      this.sensorLookOffset = { pitch: 0, yaw: 0, roll: 0 };
+    } else {
+      this.sensorLookOffset = {
+        pitch: THREE.MathUtils.clamp(worldEuler.pitch - this.sensorBaselineEuler.pitch, -1.35, 1.35),
+        yaw: this._wrapAngle(worldEuler.yaw - this.sensorBaselineEuler.yaw),
+        roll: THREE.MathUtils.clamp(this._wrapAngle(worldEuler.roll - this.sensorBaselineEuler.roll) * 0.25, -0.35, 0.35)
+      };
+    }
+    this.sensorSampleCount++;
+  }
+
+  setAndroidSensor360(enabled) {
+    this.androidSensor360Enabled = !!enabled;
+    const camEl = document.getElementById('main-camera');
+
+    if (this.androidSensor360Enabled) {
+      this.sensorCalibrating = true;
+      if (camEl && typeof camEl.setAttribute === 'function' && !this.inVRMode) {
+        camEl.setAttribute('look-controls', 'enabled: true; magicWindowTrackingEnabled: false; touchEnabled: true');
+      }
+    } else {
+      this.sensorLookOffset = { pitch: 0, yaw: 0, roll: 0 };
+      this.sensorBaselineEuler = null;
+      this.sensorCalibrating = false;
+      if (this.camera && this.camera.rotation) {
+        this.camera.rotation.set(0, 0, 0);
+      }
+      if (camEl && typeof camEl.setAttribute === 'function' && !this.inVRMode) {
+        camEl.setAttribute('position', '0 2 0');
+        camEl.setAttribute('rotation', '-7 0 0');
+        camEl.setAttribute('look-controls', 'enabled: false');
+      }
+    }
+    return this.androidSensor360Enabled;
+  }
+
+  recenterSensorView() {
+    this.sensorBaselineEuler = null;
+    this.sensorCalibrating = true;
+    this.sensorLookOffset = { pitch: 0, yaw: 0, roll: 0 };
+    if (this.camera && this.camera.rotation) {
+      this.camera.rotation.order = 'YXZ';
+      this.camera.rotation.set(0, 0, 0);
+    }
+    const camEl = document.getElementById('main-camera');
+    if (camEl && typeof camEl.setAttribute === 'function' && !this.inVRMode) {
+      camEl.setAttribute('rotation', '-7 0 0');
+    }
+  }
+
+  // Transition between Android 360° handheld 3rd-person view and Stereo WebXR/Cardboard 3rd-person VR
+  setVRMode(enabled) {
+    this.inVRMode = !!enabled;
+    const camEl = document.getElementById('main-camera');
+
+    if (this.inVRMode) {
+      if (this.camera && this.camera.rotation) {
+        this.camera.rotation.order = 'YXZ';
+        this.camera.rotation.set(0, 0, 0);
+      }
+      if (camEl && typeof camEl.setAttribute === 'function') {
+        camEl.setAttribute('position', '0 0 0');
+        camEl.setAttribute('rotation', '0 0 0');
+        camEl.setAttribute('look-controls', 'enabled: true; magicWindowTrackingEnabled: true; touchEnabled: true');
+        camEl.setAttribute('fov', '80.0');
+      }
+      this.camera.position.set(
+        this.ship.position.x * 0.35,
+        this.ship.position.y * 0.25 + 1.25,
+        11.5
+      );
+    } else {
+      if (camEl && typeof camEl.setAttribute === 'function') {
+        camEl.setAttribute('position', '0 2 0');
+        camEl.setAttribute('rotation', '-7 0 0');
+        camEl.setAttribute(
+          'look-controls',
+          this.androidSensor360Enabled
+            ? 'enabled: true; magicWindowTrackingEnabled: false; touchEnabled: true'
+            : 'enabled: false'
+        );
+      }
+      if (this.androidSensor360Enabled) {
+        this.sensorCalibrating = true;
+        this.sensorBaselineEuler = null;
+      }
+      this.camera.position.set(0, 0, 14);
+      this.updateCameraFov();
+    }
+  }
+
+  syncCameraRig(dt, isAutopilot = false) {
+    if (this.inVRMode) {
+      const targetX = isAutopilot ? 0 : this.ship.position.x * 0.35;
+      const targetY = isAutopilot ? 1.25 : this.ship.position.y * 0.25 + 1.25;
+      this.camera.position.x = THREE.MathUtils.lerp(this.camera.position.x, targetX, Math.min(1, dt * 2.5));
+      this.camera.position.y = THREE.MathUtils.lerp(this.camera.position.y, targetY, Math.min(1, dt * 2.5));
+      this.camera.position.z = 11.5;
+      return;
+    }
+
+    const targetX = isAutopilot ? 0 : this.ship.position.x * 0.25;
+    const targetY = isAutopilot ? 0 : this.ship.position.y * 0.18;
+    this.camera.position.x = THREE.MathUtils.lerp(this.camera.position.x, targetX, Math.min(1, dt * 2.2));
+    this.camera.position.y = THREE.MathUtils.lerp(this.camera.position.y, targetY, Math.min(1, dt * 2.2));
+    this.camera.position.z = 14;
+
+    if (this.androidSensor360Enabled && this.camera.rotation) {
+      const smooth = Math.min(1, dt * 12);
+      this.camera.rotation.order = 'YXZ';
+      const nextX = THREE.MathUtils.lerp(this.camera.rotation.x || 0, this.sensorLookOffset.pitch, smooth);
+      const yawDiff = this._wrapAngle(this.sensorLookOffset.yaw - (this.camera.rotation.y || 0));
+      const nextY = this._wrapAngle((this.camera.rotation.y || 0) + yawDiff * smooth);
+      const nextZ = THREE.MathUtils.lerp(this.camera.rotation.z || 0, this.sensorLookOffset.roll, smooth);
+      this.camera.rotation.set(nextX, nextY, nextZ);
+    }
+  }
+
   updateCameraFov() {
     const camEl = document.getElementById('main-camera');
     if (!camEl || typeof camEl.setAttribute !== 'function') return;
@@ -188,6 +406,7 @@ class ShipController {
         this.keys.clear();
       }
       this.clearTouchKeys();
+      this.clearAnalogInput();
       this.vx = 0;
       this.vy = 0;
     }
@@ -196,16 +415,27 @@ class ShipController {
   reset() {
     this.keys.clear();
     this.clearTouchKeys();
+    this.clearAnalogInput();
     this.vx = 0;
     this.vy = 0;
     this.inAutopilot = false;
     this.autopilotTimer = 0;
     this.ship.position.set(0, 0, 0);
     this.ship.rotation.set(0, 0, 0);
-    this.camera.position.set(0, 0, 14);
+    if (this.inVRMode) {
+      this.camera.position.set(0, 1.25, 11.5);
+    } else {
+      this.camera.position.set(0, 0, 14);
+    }
+    if (this.androidSensor360Enabled) {
+      this.recenterSensorView();
+    } else if (this.camera.rotation) {
+      this.camera.rotation.set(0, 0, 0);
+    }
   }
 
   isMovingInputActive() {
+    if (Math.hypot(this.analogInput.x, this.analogInput.y) > 0.01) return true;
     if (this.touchKeys && this.touchKeys.size > 0) return true;
     if (!this.keys) return false;
     if (this.keys.size > 0) return true;
@@ -226,8 +456,7 @@ class ShipController {
       this.ship.position.y = THREE.MathUtils.lerp(this.ship.position.y, targetY, Math.min(1, dt * 3.5));
       this.ship.rotation.z = THREE.MathUtils.lerp(this.ship.rotation.z, Math.sin(this.autopilotTimer * 1.5) * 0.05, Math.min(1, dt * 4));
       this.ship.rotation.x = THREE.MathUtils.lerp(this.ship.rotation.x, 0, Math.min(1, dt * 4));
-      this.camera.position.x = THREE.MathUtils.lerp(this.camera.position.x, 0, Math.min(1, dt * 2));
-      this.camera.position.y = THREE.MathUtils.lerp(this.camera.position.y, 0, Math.min(1, dt * 2));
+      this.syncCameraRig(dt, true);
       return;
     }
 
@@ -246,16 +475,16 @@ class ShipController {
       ? flightInput.tiltSmoothingRate
       : (4.0 + 8.0 * attentionValue);
 
-    // Normal flight steering (physical keyboard OR Android touch directional buttons)
+    // Normal flight steering (physical keyboard OR Android analog joystick)
     const rightHeld = this.keys.has('KeyD') || this.keys.has('ArrowRight') || this.touchKeys.has('KeyD') || this.touchKeys.has('ArrowRight');
     const leftHeld = this.keys.has('KeyA') || this.keys.has('ArrowLeft') || this.touchKeys.has('KeyA') || this.touchKeys.has('ArrowLeft');
     const upHeld = this.keys.has('KeyW') || this.keys.has('ArrowUp') || this.touchKeys.has('KeyW') || this.touchKeys.has('ArrowUp');
     const downHeld = this.keys.has('KeyS') || this.keys.has('ArrowDown') || this.touchKeys.has('KeyS') || this.touchKeys.has('ArrowDown');
 
-    let inputX = Number(rightHeld) - Number(leftHeld);
-    let inputY = Number(upHeld) - Number(downHeld);
+    let inputX = (Number(rightHeld) - Number(leftHeld)) + this.analogInput.x;
+    let inputY = (Number(upHeld) - Number(downHeld)) + this.analogInput.y;
     const magnitude = Math.hypot(inputX, inputY);
-    if (magnitude > 0) { inputX /= magnitude; inputY /= magnitude; }
+    if (magnitude > 1.0) { inputX /= magnitude; inputY /= magnitude; }
 
     // Wing upgrade grants +10% agility boost
     const wingBonus = this.upgrades.wings ? 1.10 : 1.0;
@@ -280,8 +509,7 @@ class ShipController {
     this.ship.rotation.z = THREE.MathUtils.lerp(this.ship.rotation.z, -(this.vx / this.baseSpeed) * 0.28, tiltSmoothing);
     this.ship.rotation.x = THREE.MathUtils.lerp(this.ship.rotation.x, (this.vy / this.baseSpeed) * 0.16, tiltSmoothing);
 
-    this.camera.position.x = THREE.MathUtils.lerp(this.camera.position.x, this.ship.position.x * 0.25, Math.min(1, dt * 2.2));
-    this.camera.position.y = THREE.MathUtils.lerp(this.camera.position.y, this.ship.position.y * 0.18, Math.min(1, dt * 2.2));
+    this.syncCameraRig(dt, false);
   }
 
   destroy() {
@@ -290,6 +518,8 @@ class ShipController {
     window.removeEventListener('blur', this.onBlur);
     window.removeEventListener('resize', this.onResize);
     window.removeEventListener('orientationchange', this.onResize);
+    window.removeEventListener('deviceorientation', this.onDeviceOrientation);
+    window.removeEventListener('deviceorientationabsolute', this.onDeviceOrientation);
   }
 }
 

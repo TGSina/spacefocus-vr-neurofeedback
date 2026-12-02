@@ -668,84 +668,123 @@ body.android-device .a-enter-ar {
   display: none !important;
 }
 
-.touch-dpad {
+.touch-joystick {
   position: fixed;
-  left: max(14px, env(safe-area-inset-left));
+  left: max(16px, env(safe-area-inset-left));
   bottom: max(16px, env(safe-area-inset-bottom));
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  background: radial-gradient(circle at center, rgba(16, 52, 92, 0.42), rgba(7, 22, 42, 0.72));
+  border: 1.5px solid rgba(98, 232, 255, 0.48);
+  box-shadow: inset 0 0 22px rgba(78, 242, 255, 0.14), 0 6px 20px rgba(0, 0, 0, 0.52);
+  backdrop-filter: blur(8px);
   pointer-events: auto;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
-  transition: opacity 200ms ease;
+  transition: opacity 200ms ease, border-color 160ms ease, box-shadow 160ms ease;
 }
-.touch-dpad[hidden] { display: none !important; }
-body.safedock .touch-dpad {
+.touch-joystick[hidden] { display: none !important; }
+.touch-joystick.active {
+  border-color: #62e8ff;
+  box-shadow: inset 0 0 26px rgba(85, 238, 255, 0.25), 0 0 20px rgba(85, 238, 255, 0.35);
+}
+body.safedock .touch-joystick {
   opacity: 0.30;
   pointer-events: none;
 }
 
-.touch-dpad-mid {
+.touch-joystick-crosshair {
+  position: absolute;
+  inset: 14px;
+  border-radius: 50%;
+  border: 1px dashed rgba(139, 235, 252, 0.22);
+  pointer-events: none;
+}
+.touch-joystick-crosshair::before,
+.touch-joystick-crosshair::after {
+  content: "";
+  position: absolute;
+  background: rgba(139, 235, 252, 0.18);
+}
+.touch-joystick-crosshair::before {
+  left: 50%; top: 4px; bottom: 4px; width: 1px; transform: translateX(-50%);
+}
+.touch-joystick-crosshair::after {
+  top: 50%; left: 4px; right: 4px; height: 1px; transform: translateY(-50%);
+}
+
+.touch-joystick-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 32%, #a5f6ff 0%, #34b8e8 58%, #0d4b78 100%);
+  border: 1.5px solid rgba(208, 251, 255, 0.85);
+  box-shadow: 0 0 16px rgba(85, 238, 255, 0.55), 0 4px 10px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+  will-change: transform;
+}
+
+.android-action-stack {
+  position: fixed;
+  right: max(14px, env(safe-area-inset-right));
+  bottom: max(14px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.android-sensor-row {
   display: flex;
   align-items: center;
   gap: 6px;
 }
-.touch-dpad-core {
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
-  background: rgba(7, 25, 44, 0.38);
-  border: 1px solid rgba(98, 232, 255, 0.25);
-}
 
-.touch-dir-btn {
+.android-util-btn {
   margin: 0;
   min-width: 0;
-  width: 52px;
-  height: 52px;
-  padding: 0;
-  border-radius: 14px;
-  display: grid;
-  place-items: center;
-  font-size: 18px;
-  line-height: 1;
-  font-weight: 900;
-  background: rgba(10, 32, 58, 0.65);
-  color: #8bebfc;
-  border: 1.5px solid rgba(98, 232, 255, 0.55);
+  pointer-events: auto;
+  padding: 7px 12px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  background: rgba(9, 28, 52, 0.84);
+  color: #8fdcff;
+  border: 1px solid rgba(98, 232, 255, 0.48);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(6px);
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
+  backdrop-filter: blur(8px);
 }
-.touch-dir-btn:hover {
-  background: rgba(16, 48, 84, 0.78);
+.android-util-btn:hover {
+  background: rgba(20, 56, 96, 0.94);
   color: #ffffff;
-  transform: none;
 }
-.touch-dir-btn.pressed,
-.touch-dir-btn:active {
-  background: rgba(24, 98, 150, 0.88);
-  color: #ffffff;
-  border-color: #62e8ff;
-  box-shadow: 0 0 18px rgba(85, 238, 255, 0.75);
-  transform: scale(0.94);
+.android-look-btn.active,
+.android-vr-btn.active {
+  background: rgba(10, 74, 62, 0.9);
+  color: #7bf7c0;
+  border-color: #4df8be;
+  box-shadow: 0 0 14px rgba(77, 248, 190, 0.42);
+}
+.android-recenter-btn {
+  padding: 7px 10px;
+  font-size: 12px;
+  line-height: 1;
 }
 
 .android-pause-btn {
   margin: 0;
   min-width: 0;
-  position: fixed;
-  right: max(14px, env(safe-area-inset-right));
-  bottom: max(22px, env(safe-area-inset-bottom));
   pointer-events: auto;
-  padding: 11px 16px;
+  padding: 10px 15px;
   border-radius: 50px;
   font-size: 11px;
   font-weight: 900;
@@ -812,10 +851,10 @@ body.paused .android-pause-btn {
   #neuro-panel { top: auto; bottom: 65px; right: 8px; width: min(290px, calc(100vw - 16px)); max-height: min(52vh, 400px); max-height: min(50dvh, 380px); }
   body.android-device #neuro-panel {
     top: auto;
-    bottom: 196px;
+    bottom: 172px;
     right: 8px;
     width: min(300px, calc(100vw - 16px));
-    max-height: calc(100dvh - 335px);
+    max-height: calc(100dvh - 315px);
   }
   .neuro-content { padding: 10px 12px 12px; }
   #neuro-panel summary { padding: 9px 12px; font-size: 11px; }
@@ -834,10 +873,12 @@ body.paused .android-pause-btn {
   .stat strong { font-size: 13.5px; margin-top: 1px; }
   .progression-banner { margin-top: 5px; gap: 6px; max-width: 520px; }
   .panel.selection-panel { max-height: 92dvh; padding: 16px 20px; }
-  .touch-dir-btn { width: 44px; height: 44px; font-size: 15px; border-radius: 12px; }
-  .touch-dpad-core { width: 34px; height: 34px; }
-  .android-pause-btn { padding: 9px 14px; bottom: max(14px, env(safe-area-inset-bottom)); }
+  .touch-joystick { width: 92px; height: 92px; }
+  .touch-joystick-knob { width: 38px; height: 38px; margin: -19px 0 0 -19px; }
+  .android-action-stack { right: max(12px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); gap: 6px; }
+  .android-util-btn { padding: 6px 10px; font-size: 9px; }
+  .android-pause-btn { padding: 8px 13px; font-size: 10px; }
   .familiar-banner, .safe-dock-banner, .shield-wave-banner { top: 98px; padding: 8px 14px; width: min(86vw, 440px); }
   .upgrade-toast-banner { top: 154px; padding: 8px 16px; width: min(86vw, 440px); }
-  body.android-device #neuro-panel { top: 46px; bottom: auto; right: 10px; width: min(260px, 44vw); max-height: calc(100dvh - 115px); }
+  body.android-device #neuro-panel { top: 46px; bottom: auto; right: 10px; width: min(260px, 44vw); max-height: calc(100dvh - 185px); }
 }
