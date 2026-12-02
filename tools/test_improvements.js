@@ -1185,8 +1185,8 @@ if (updatedHtml.includes('<aside id="neuro-panel"') &&
 if (updatedHtml.includes('id="vr-frame-')) {
   throw new Error('FAIL: Window frame bars (#vr-frame-*) must be removed from frameless 1st-person VR view');
 }
-if (!updatedHtml.includes('id="vr-hud-console" position="0 0.43 -0.96"')) {
-  throw new Error('FAIL: VR HUD telemetry/progress console should be mounted at upper view (y=0.43, z=-0.96)');
+if (!updatedHtml.includes('id="vr-hud-console" position="0 0.59 -0.96"')) {
+  throw new Error('FAIL: VR HUD telemetry/progress console should be mounted higher at upper view (y=0.59, z=-0.96)');
 }
 if (!updatedHtml.includes('id="vr-enter-btn"') || !updatedHtml.includes('id="preflight-vr-btn"')) {
   throw new Error('FAIL: VR entry buttons (#vr-enter-btn, #preflight-vr-btn) missing from index.html');
@@ -1321,6 +1321,107 @@ if (questGame.mobileGyroLookEnabled || camAttrAfterOff !== 'enabled: false') {
   throw new Error('FAIL: Toggling mobile 360° gyro off should disable look-controls cleanly');
 }
 console.log('PASS: 360° Surround Distractors, Expanded Exclusion Zone, Dynamic Corridor Rails & Android 360° Look Toggle verified!');
+
+console.log('\n--- TEST 15: MILESTONE 4 — IN-VR RAYCASTER MENUS, HEAD-TILT STEER, HAPTICS & LIVE EEG QUEST 3 WORKFLOW ---');
+
+// Reset cleanly into ready state and enter Quest 3 VR
+questGame.reset();
+sceneEl.dispatchEvent({ type: 'enter-vr' });
+
+const vrMenuEl = document.getElementById('vr-menu-panel');
+const vrEegStripEl = document.getElementById('vr-hud-eeg-strip');
+const menuShip2El = document.getElementById('vr-menu-ship-2');
+menuShip2El.setAttribute('data-vr-action', 'ship:2');
+const menuSpaceCrimsonEl = document.getElementById('vr-menu-space-crimson');
+menuSpaceCrimsonEl.setAttribute('data-vr-action', 'space:crimson-nebula');
+const menuPetEl = document.getElementById('vr-menu-pet');
+menuPetEl.setAttribute('data-vr-action', 'pet:toggle');
+const menuTiltEl = document.getElementById('vr-menu-tilt');
+menuTiltEl.setAttribute('data-vr-action', 'tilt:toggle');
+const menuPrimaryEl = document.getElementById('vr-menu-primary');
+menuPrimaryEl.setAttribute('data-vr-action', 'primary');
+
+// 1. In-VR menu must be visible & controller pointer rays active during ready state
+if (vrMenuEl.getAttribute('visible') !== true || !questGame.xrInput.menuPointerActive ||
+    !String(rightHand.getAttribute('raycaster')).includes('showLine: true')) {
+  throw new Error('FAIL: In-VR interactive menu and controller pointer rays should be active in ready state');
+}
+
+// 2. Raycaster hover + Trigger pull selects Ship 2, Crimson Space, Cyber-Drone Pet, and Head-Tilt Assist
+const hapticLog = [];
+sceneEl.xrSession = {
+  inputSources: [{
+    gamepad: { hapticActuators: [{ pulse(i, d) { hapticLog.push({ i, d }); } }] }
+  }]
+};
+
+rightHand.dispatchEvent({ type: 'raycaster-intersection', detail: { els: [menuShip2El] } });
+rightHand.dispatchEvent({ type: 'triggerdown' });
+rightHand.dispatchEvent({ type: 'raycaster-intersection', detail: { els: [menuSpaceCrimsonEl] } });
+rightHand.dispatchEvent({ type: 'triggerdown' });
+rightHand.dispatchEvent({ type: 'raycaster-intersection', detail: { els: [menuPetEl] } });
+rightHand.dispatchEvent({ type: 'triggerdown' });
+rightHand.dispatchEvent({ type: 'raycaster-intersection', detail: { els: [menuTiltEl] } });
+rightHand.dispatchEvent({ type: 'triggerdown' });
+rightHand.dispatchEvent({ type: 'raycaster-intersection-cleared' });
+
+if (questGame.selectedShip !== '2' || questGame.selectedSpace !== 'crimson-nebula' ||
+    questGame.selectedPet !== 'drone' || !questGame.ship.headTiltAssist) {
+  throw new Error(`FAIL: VR raycaster menu clicks failed (ship=${questGame.selectedShip}, space=${questGame.selectedSpace}, pet=${questGame.selectedPet}, tilt=${questGame.ship.headTiltAssist})`);
+}
+if (hapticLog.length < 4) {
+  throw new Error('FAIL: Menu selections should pulse subtle haptic confirmation');
+}
+
+// 3. Head-Tilt Assist gently steers when camera rolls right in VR without thumbstick input
+const camRot = document.getElementById('main-camera').object3D.rotation;
+camRot.z = -0.22; // Tilt right
+const beforeTiltX = questGame.ship.ship.position.x;
+rightHand.dispatchEvent({ type: 'raycaster-intersection', detail: { els: [menuPrimaryEl] } });
+rightHand.dispatchEvent({ type: 'triggerdown' });
+rightHand.dispatchEvent({ type: 'raycaster-intersection-cleared' });
+questGame.skipGettingFamiliar();
+
+if (vrMenuEl.getAttribute('visible') !== false || questGame.xrInput.menuPointerActive ||
+    !String(rightHand.getAttribute('raycaster')).includes('showLine: false')) {
+  throw new Error('FAIL: Entering active flight must hide #vr-menu-panel and turn off controller pointer lasers');
+}
+questGame.tick(100, 50);
+questGame.tick(150, 50);
+if (questGame.ship.ship.position.x <= beforeTiltX || !questGame.ship.isMovingInputActive()) {
+  throw new Error('FAIL: Head-Tilt Assist should steer ship laterally inside VR when thumbsticks are idle');
+}
+camRot.z = 0;
+
+// 4. Attach external Live EEG Stream Provider (Muse 2 / Emotiv simulation) & verify end-to-end Quest 3 pipeline
+let streamSample = { attention: 0.92, relaxation: 0.88, cognitiveLoad: 0.45, fatigue: 0.12, distractionLevel: 0.85 };
+questGame.neuro.setSignalProvider({ sample: () => streamSample });
+questGame.distractors.spawnPeripheralDistractor(0.8);
+questGame.points = 100;
+for (let k = 1; k <= 8; k++) {
+  questGame.tick(200 + k * 50, 50);
+}
+if (!String(vrEegStripEl.getAttribute('value')).includes('LIVE EEG STREAM') ||
+    !String(vrEegStripEl.getAttribute('value')).includes('ATT 92%')) {
+  throw new Error(`FAIL: In-VR EEG strip should show LIVE EEG STREAM & ATT 92%, got ${vrEegStripEl.getAttribute('value')}`);
+}
+
+// 5. Verify Gift Haptics & Shield Wave Haptics + Impact Haptics
+const hapticsBeforeEvents = hapticLog.length;
+questGame.triggerShieldWave();
+questGame.awardMidSessionGift();
+questGame.lastImpact = -100;
+questGame.onHit();
+if (hapticLog.length - hapticsBeforeEvents < 3) {
+  throw new Error(`FAIL: Expected haptics on Shield Wave, Mid-Session Gift & Impact, got ${hapticLog.length - hapticsBeforeEvents}`);
+}
+
+// Restore defaults cleanly
+questGame.neuro.setSignalProvider(null);
+questGame.ship.setHeadTiltAssist(false);
+sceneEl.xrSession = null;
+sceneEl.dispatchEvent({ type: 'exit-vr' });
+console.log('PASS: Milestone 4 Complete — In-VR Menu, Raycaster Triggers, Head-Tilt Assist, Gift/Impact Haptics & Live EEG VR Pipeline verified!');
 
 // Restore navigator
 if (origNavDesc) {

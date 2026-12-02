@@ -21,6 +21,8 @@ class XRInputController {
 
     this.leftStick = { x: 0, y: 0 };
     this.rightStick = { x: 0, y: 0 };
+    this.menuPointerActive = false;
+    this.hoveredByHand = { left: null, right: null };
 
     this.leftHandEl = document.getElementById('left-hand');
     this.rightHandEl = document.getElementById('right-hand');
@@ -28,6 +30,52 @@ class XRInputController {
 
     this.bindHand(this.leftHandEl, 'left');
     this.bindHand(this.rightHandEl, 'right');
+    this.bindClickableCards();
+  }
+
+  setMenuPointerActive(active) {
+    this.menuPointerActive = !!active;
+    for (const handEl of [this.leftHandEl, this.rightHandEl]) {
+      if (handEl && typeof handEl.setAttribute === 'function') {
+        handEl.setAttribute('raycaster', `objects: .vr-clickable; far: 12; showLine: ${this.menuPointerActive}`);
+      }
+    }
+    if (!this.menuPointerActive) {
+      this.hoveredByHand.left = null;
+      this.hoveredByHand.right = null;
+    }
+  }
+
+  getActiveHoveredTarget(handEl, side) {
+    if (handEl && handEl.components && handEl.components.raycaster &&
+        Array.isArray(handEl.components.raycaster.intersectedEls) &&
+        handEl.components.raycaster.intersectedEls.length > 0) {
+      return handEl.components.raycaster.intersectedEls[0];
+    }
+    return this.hoveredByHand[side] || null;
+  }
+
+  dispatchRayClick(targetEl) {
+    if (!targetEl) return false;
+    const action = (targetEl.dataset && targetEl.dataset.vrAction) ||
+                   (typeof targetEl.getAttribute === 'function' && targetEl.getAttribute('data-vr-action'));
+    if (!action) return false;
+    if (typeof this.callbacks.onMenuAction === 'function') {
+      this.callbacks.onMenuAction(action);
+      this.pulseHaptics(0.20, 35);
+      return true;
+    }
+    return false;
+  }
+
+  bindClickableCards() {
+    if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
+    const cards = Array.from(document.querySelectorAll('.vr-clickable') || []);
+    for (const card of cards) {
+      this.addListener(card, 'click', () => {
+        this.dispatchRayClick(card);
+      });
+    }
   }
 
   addListener(el, type, fn) {
@@ -97,17 +145,35 @@ class XRInputController {
       }
     };
 
+    this.addListener(handEl, 'raycaster-intersection', (evt) => {
+      const els = evt && evt.detail && evt.detail.els;
+      this.hoveredByHand[side] = (els && els.length > 0) ? els[0] : null;
+    });
+    this.addListener(handEl, 'raycaster-intersection-cleared', () => {
+      this.hoveredByHand[side] = null;
+    });
+
     if (side === 'left') {
-      // Left Touch Controller: 5 dedicated Judge Quick Test Preset buttons
+      // Left Touch Controller: Ray menu click when hovering in VR menu; otherwise 5 Judge Quick Test Presets
       this.addListener(handEl, 'xbuttondown', () => onPreset('flow'));
       this.addListener(handEl, 'ybuttondown', () => onPreset('adhd_inattention'));
-      this.addListener(handEl, 'triggerdown', () => onPreset('high_fatigue'));
+      this.addListener(handEl, 'triggerdown', () => {
+        if (this.menuPointerActive && this.dispatchRayClick(this.getActiveHoveredTarget(handEl, side))) {
+          return;
+        }
+        onPreset('high_fatigue');
+      });
       this.addListener(handEl, 'gripdown', () => onPreset('distractor_storm'));
       this.addListener(handEl, 'thumbstickdown', () => onPreset('reset'));
     } else {
-      // Right Touch Controller: Flight & Lifecycle buttons
+      // Right Touch Controller: Ray menu click when hovering in VR menu; otherwise Flight & Lifecycle buttons
       this.addListener(handEl, 'abuttondown', onPrimary);
-      this.addListener(handEl, 'triggerdown', onPrimary);
+      this.addListener(handEl, 'triggerdown', () => {
+        if (this.menuPointerActive && this.dispatchRayClick(this.getActiveHoveredTarget(handEl, side))) {
+          return;
+        }
+        onPrimary();
+      });
       this.addListener(handEl, 'bbuttondown', onPauseToggle);
       this.addListener(handEl, 'gripdown', onSecondaryRestart);
       this.addListener(handEl, 'thumbstickdown', onSecondaryRestart);

@@ -96,23 +96,21 @@ Because GitHub Pages deploys **one branch per URL** and Meta Quest 3's browser (
 
 ---
 
-## Milestone 4: Full Meta Quest 3 Controllers, VR Menus & Final EEG-Ready Workflow
+## Milestone 4: Full Meta Quest 3 Controllers, VR Menus & Final EEG-Ready Workflow — ✅ Implemented on `quest3-compatible-true-vr`
 
-**Goal:** Deliver complete hands-on **Meta Quest 3 Touch Plus controller** gameplay, in-VR menus, haptics, and verify the end-to-end **True-VR EEG Neurofeedback workflow** ready for Muse 2.0 / Emotiv Insight 1.0 integration.
+**Goal:** Deliver complete hands-on **Meta Quest 3 Touch Plus controller** gameplay, in-VR menus, haptics, and verify the end-to-end **True-VR EEG Neurofeedback workflow** ready for Muse 2.0 / Emotiv Insight 1.0 integration. *(Note: branch merging into `android-mobile-compatible` and `master` is intentionally deferred until explicit user approval after physical Meta Quest 3 headset testing.)*
 
 ### Implementation Steps
 1. **Meta Quest 3 Controller Driver (`js/vr/xr-input.js`) + Analog Steering (`js/vr/ship.js`):**
-   * Attach `<a-entity id="left-hand" oculus-touch-controls="hand: left">` and `<a-entity id="right-hand" oculus-touch-controls="hand: right">` with `laser-controls` (visible in menus/pause).
-   * Map **Thumbsticks (Left or Right, 0.12 deadzone)** to `ShipController.setAnalogInput(ax, ay)`:
-     * Uses continuous `[-1, 1]` axes fed directly through `NeuroEffectEngine`'s exact `speedFactor`, `responsiveness`, and `tiltSmoothingRate` formulas.
-     * Registers seamlessly with `ShipController.isMovingInputActive()` so active VR thumbstick flight satisfies the anti-idling check cleanly.
+   * Added `raycaster="objects: .vr-clickable; far: 12; showLine: ..."` and visible pointer line on `#left-hand` / `#right-hand` during In-VR menus (`ready` / `paused` / `gameover`), hidden automatically during active flight.
+   * Map **Thumbsticks (Left or Right, 0.15 deadzone)** to `ShipController.setAnalogInput(ax, ay)` + optional **Head-Tilt Assist (`recenterHorizon()` + `setHeadTiltAssist`)** when thumbsticks are idle.
    * Map **Controller Buttons:**
-     * **Right Hand (Flight & Session):** `A` / `Trigger` = Start / Resume / Skip Warmup; `B` = Pause / Continue Toggle (`[P]`); `Grip` / `Stick Click` = Refresh / Restart Mission (`[R]`).
-     * **Left Hand (5 Judge Quick Test Presets — implemented):** `X` = Deep Flow (`[Z]`); `Y` = Low Attention (`[X]`); `Left Trigger` = Safe Dock (`[C]`); `Left Grip` = Distractor Storm (`[V]`); `Left Stick Click` = Reset All Signals (`[B]`).
-   * **Optional Quest 3 Polish Remaining in Milestone 4:** Add `laser-controls` raycaster pointer (visible in menus/pause) and optional Head-Tilt Assist / Horizon Recenter toggle.
-   * **Haptic Feedback:** Trigger `gamepad.hapticActuators[0].pulse(intensity, durationMs)` on asteroid impact (`onHit`), Shield Wave blast, and mid-session 3D upgrade gifts.
+     * **Right Hand (Flight & Session):** `A` / `Trigger` = Start / Resume / Skip Warmup (or click hovered VR menu card when pointer active); `B` = Pause / Continue Toggle (`[P]`); `Grip` / `Stick Click` = Refresh / Restart Mission (`[R]`).
+     * **Left Hand (5 Judge Quick Test Presets):** `X` = Deep Flow (`[Z]`); `Y` = Low Attention (`[X]`); `Left Trigger` = Safe Dock (`[C]`, or click hovered VR menu card when menu pointer active); `Left Grip` = Distractor Storm (`[V]`); `Left Stick Click` = Reset All Signals (`[B]`).
+   * **Haptic Feedback:** Trigger `gamepad.hapticActuators[0].pulse(intensity, durationMs)` on asteroid impact (`onHit`), Shield Wave blast, menu selections, and mid-session 3D upgrade gifts.
 2. **In-VR Interactive Pre-Flight, Pause & EEG Status Panel (`js/vr/vr-cockpit-hud.js`):**
-   * Add raycaster-clickable 3D UI cards inside VR for Pre-Flight configuration (**Ship**, **Environment**, **Companion**, **BEGIN FLIGHT**), **Pause / Resume / Restart**, and an **In-VR EEG Telemetry Strip** displaying read-only live status (`SIMULATOR` vs `LIVE EEG STREAM`) + live Attention/Relaxation/Workload/Fatigue/Distraction bars read purely from `neuro.step()`.
+   * Upgraded `#vr-hud-console` to high upper-canopy placement (`0 0.59 -0.96`) with **Hi-DPI CanvasTexture rendering** and a read-only **In-VR EEG Telemetry Strip** (`SIMULATOR` vs `LIVE EEG STREAM` + live Attention/Relaxation/Workload/Fatigue/Distraction metrics read from `neuro`).
+   * Added `#vr-menu-panel` with raycaster-clickable `.vr-clickable` 3D cards inside VR for Pre-Flight & Pause configuration (**Ship 1/2/3**, **Environment**, **Companion**, **1st/3rd-Person VR View**, **Head-Tilt Assist**, **BEGIN/RESUME FLIGHT**, **RESTART**).
 3. **Final End-to-End EEG + Quest 3 Workflow Verification:**
    * Verify attaching an external signal provider (`gameComp.neuro.setSignalProvider(...)` or `ingestExternalSignals(...)` as documented in [EEG_ARCHITECTURE_INTEGRATION.md](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/EEG_ARCHITECTURE_INTEGRATION.md) and [EEG_DEVICE_GUIDES_MUSE2_EMOTIV_INSIGHT.md](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/EEG_DEVICE_GUIDES_MUSE2_EMOTIV_INSIGHT.md)) smoothly drives:
      * VR analog thumbstick responsiveness & cockpit fog opacity (`attention`)
@@ -120,8 +118,8 @@ Because GitHub Pages deploys **one branch per URL** and Meta Quest 3's browser (
      * Dynamic corridor asteroid speed & density (`cognitiveLoad`)
      * 12s Restorative Safe Dock autopilot + 432 Hz chords + hull repair (`fatigue`)
      * Peripheral neon distractor storms & haptic Shield Wave purge (`distractionLevel` + sustained `attention`)
-4. **Fast-Forward Merge & Deployment:**
-   * Merge `quest3-compatible-true-vr` cleanly into `android-mobile-compatible` and `master`, push to GitHub, and verify all 3 target platforms (**Desktop**, **Android Phone**, **Meta Quest 3**) from the single GitHub Pages URL.
+4. **Future Release Step (Deferred until User Approval After Headset Testing):**
+   * Keep `quest3-compatible-true-vr` isolated for physical Quest 3 headset testing; do **not** merge into `android-mobile-compatible` or `master` until explicitly requested.
 
 ### Milestone 4 Tests & Checks
 * **Automated Node Suite:**

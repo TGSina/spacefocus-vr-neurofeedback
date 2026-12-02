@@ -14,6 +14,8 @@ class ShipController {
     this.analogInput = { x: 0, y: 0 };
     this.inVRMode = false;
     this.vrViewMode = 'first-person';
+    this.headTiltAssist = false;
+    this.headTiltOrigin = { x: 0, z: 0 };
     this.baseSpeed = 6.8;
     this.lastPhysicalKey = null;
 
@@ -339,8 +341,41 @@ class ShipController {
     }
   }
 
+  setHeadTiltAssist(enabled) {
+    this.headTiltAssist = !!enabled;
+    if (this.headTiltAssist) {
+      this.recenterHorizon();
+    }
+    return this.headTiltAssist;
+  }
+
+  recenterHorizon() {
+    const camEl = document.getElementById('main-camera');
+    const rot = camEl && camEl.object3D && camEl.object3D.rotation;
+    this.headTiltOrigin = {
+      x: (rot && Number(rot.x)) || 0,
+      z: (rot && Number(rot.z)) || 0
+    };
+  }
+
+  getHeadTiltInput() {
+    if (!this.inVRMode || !this.headTiltAssist) return { x: 0, y: 0 };
+    const camEl = document.getElementById('main-camera');
+    const rot = camEl && camEl.object3D && camEl.object3D.rotation;
+    if (!rot) return { x: 0, y: 0 };
+    const dead = 0.05;
+    const span = 0.28;
+    const roll = -(rot.z - (this.headTiltOrigin.z || 0));
+    const pitch = rot.x - (this.headTiltOrigin.x || 0);
+    const tx = Math.abs(roll) > dead ? THREE.MathUtils.clamp((roll - Math.sign(roll) * dead) / span, -1, 1) : 0;
+    const ty = Math.abs(pitch) > dead ? THREE.MathUtils.clamp((pitch - Math.sign(pitch) * dead) / span, -1, 1) : 0;
+    return { x: tx, y: ty };
+  }
+
   isMovingInputActive() {
     if (Math.hypot(this.analogInput.x, this.analogInput.y) > 0.01) return true;
+    const tilt = this.getHeadTiltInput();
+    if (Math.hypot(tilt.x, tilt.y) > 0.01) return true;
     if (this.touchKeys && this.touchKeys.size > 0) return true;
     if (!this.keys) return false;
     if (this.keys.size > 0) return true;
@@ -388,6 +423,11 @@ class ShipController {
 
     let inputX = (Number(rightHeld) - Number(leftHeld)) + this.analogInput.x;
     let inputY = (Number(upHeld) - Number(downHeld)) + this.analogInput.y;
+    if (Math.hypot(inputX, inputY) < 0.05) {
+      const tilt = this.getHeadTiltInput();
+      inputX += tilt.x;
+      inputY += tilt.y;
+    }
     const magnitude = Math.hypot(inputX, inputY);
     if (magnitude > 1.0 || (magnitude > 0 && Math.hypot(this.analogInput.x, this.analogInput.y) <= 0.01)) {
       inputX /= magnitude;

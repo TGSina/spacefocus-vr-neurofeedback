@@ -145,6 +145,22 @@ class GameHudUI {
     this.bindAndroidTouchControls();
   }
 
+  syncPreFlightCards({ ship, space, pet, vrView } = {}) {
+    const syncGroup = (selector, attr, target) => {
+      if (!target || typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
+      const cards = document.querySelectorAll(selector);
+      cards.forEach((c) => {
+        const match = c.dataset && c.dataset[attr] === String(target);
+        if (c.classList) c.classList.toggle('selected', !!match);
+        if (typeof c.setAttribute === 'function') c.setAttribute('aria-checked', match ? 'true' : 'false');
+      });
+    };
+    syncGroup('#ship-selector .selection-card', 'ship', ship);
+    syncGroup('#space-selector .selection-card', 'space', space);
+    syncGroup('#pet-selector .selection-card', 'pet', pet);
+    syncGroup('#vr-view-selector .selection-card', 'vrview', vrView);
+  }
+
   setVREnterState(isXRActive) {
     if (this.vrEnterBtn) {
       this.vrEnterBtn.textContent = isXRActive ? '🥽 EXIT VR' : '🥽 VR MODE';

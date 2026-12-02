@@ -35,7 +35,8 @@ AFRAME.registerComponent('space-game', {
         this.sound.resume();
         this.startFresh();
       },
-      onNeuroPreset: (presetName) => this.applyControllerNeuroPreset(presetName)
+      onNeuroPreset: (presetName) => this.applyControllerNeuroPreset(presetName),
+      onMenuAction: (actionStr) => this.handleVrMenuAction(actionStr)
     }) : null;
     this.cockpitFx = new window.CockpitEffects3D();
     this.vrHud = window.VRCockpitHUD ? new window.VRCockpitHUD() : null;
@@ -104,15 +105,18 @@ AFRAME.registerComponent('space-game', {
           this.cockpitFx.applyCockpitShipTheme(this.selectedShip);
           this.cockpitFx.syncPilotBoxState(this.ship.inVRMode, this.selectedShip);
         }
+        this.updateHud();
       },
       onSelectSpace: (spaceId) => {
         this.selectedSpace = spaceId;
         this.environment.setTheme(this.selectedSpace);
         if (this.corridorRails) this.corridorRails.setTheme(this.selectedSpace);
+        this.updateHud();
       },
       onSelectPet: (petId) => {
         this.selectedPet = petId;
         this.updatePetVisibility();
+        this.updateHud();
       },
       onSelectVrView: (vrView) => {
         this.selectedVrView = (vrView === 'third-person') ? 'third-person' : 'first-person';
@@ -123,6 +127,7 @@ AFRAME.registerComponent('space-game', {
         if (this.vrHud && this.vrHud.setPeripheralBarsAllowed) {
           this.vrHud.setPeripheralBarsAllowed(this.selectedVrView !== 'first-person');
         }
+        this.updateHud();
       },
       onTouchDirection: (dir, pressed) => {
         if (pressed) {
@@ -267,6 +272,10 @@ AFRAME.registerComponent('space-game', {
       this.ship.keys.clear();
       if (this.ship.clearTouchKeys) this.ship.clearTouchKeys();
     }
+    if (this.xrInput && typeof this.xrInput.setMenuPointerActive === 'function') {
+      const xrOn = !!(this.platform && this.platform.isXRActive);
+      this.xrInput.setMenuPointerActive(xrOn && state !== 'playing');
+    }
   },
 
   reset: function () {
@@ -397,6 +406,61 @@ AFRAME.registerComponent('space-game', {
     } else if (this.state === 'paused') {
       this.startOrResume();
     }
+  },
+
+  handleVrMenuAction: function (actionStr) {
+    if (!actionStr) return;
+    this.sound.init();
+    this.sound.resume();
+
+    if (actionStr.startsWith('ship:')) {
+      const shipId = actionStr.split(':')[1] || '1';
+      this.selectedShip = shipId;
+      this.ship.setVariant(this.selectedShip);
+      if (this.cockpitFx && this.cockpitFx.applyCockpitShipTheme) {
+        this.cockpitFx.applyCockpitShipTheme(this.selectedShip);
+        this.cockpitFx.syncPilotBoxState(this.ship.inVRMode, this.selectedShip);
+      }
+    } else if (actionStr.startsWith('space:')) {
+      const spaceId = actionStr.split(':')[1] || 'deep-cosmos';
+      this.selectedSpace = spaceId;
+      this.environment.setTheme(this.selectedSpace);
+      if (this.corridorRails) this.corridorRails.setTheme(this.selectedSpace);
+    } else if (actionStr === 'pet:toggle') {
+      const order = ['cat', 'drone', 'none'];
+      const nextIdx = (order.indexOf(this.selectedPet) + 1) % order.length;
+      this.selectedPet = order[nextIdx];
+      this.updatePetVisibility();
+    } else if (actionStr === 'vrview:toggle') {
+      this.selectedVrView = (this.selectedVrView === 'first-person') ? 'third-person' : 'first-person';
+      this.ship.setVRViewMode(this.selectedVrView);
+      if (this.cockpitFx && this.cockpitFx.setVRViewMode) {
+        this.cockpitFx.setVRViewMode(this.selectedVrView, this.selectedShip);
+      }
+      if (this.vrHud && this.vrHud.setPeripheralBarsAllowed) {
+        this.vrHud.setPeripheralBarsAllowed(this.selectedVrView !== 'first-person');
+      }
+    } else if (actionStr === 'tilt:toggle') {
+      if (this.ship && typeof this.ship.setHeadTiltAssist === 'function') {
+        this.ship.setHeadTiltAssist(!this.ship.headTiltAssist);
+      }
+    } else if (actionStr === 'primary') {
+      this.startOrResume();
+      return;
+    } else if (actionStr === 'restart') {
+      this.startFresh();
+      return;
+    }
+
+    if (this.ui && typeof this.ui.syncPreFlightCards === 'function') {
+      this.ui.syncPreFlightCards({
+        ship: this.selectedShip,
+        space: this.selectedSpace,
+        pet: this.selectedPet,
+        vrView: this.selectedVrView
+      });
+    }
+    this.updateHud();
   },
 
   applyControllerNeuroPreset: function (presetName) {
@@ -566,6 +630,9 @@ AFRAME.registerComponent('space-game', {
     if (this.ui && this.ui.setVREnterState) {
       this.ui.setVREnterState(true);
     }
+    if (this.xrInput && typeof this.xrInput.setMenuPointerActive === 'function') {
+      this.xrInput.setMenuPointerActive(this.state !== 'playing');
+    }
     if (this.vrHud) {
       if (this.vrHud.setPeripheralBarsAllowed) {
         this.vrHud.setPeripheralBarsAllowed(this.selectedVrView !== 'first-person');
@@ -592,7 +659,12 @@ AFRAME.registerComponent('space-game', {
     if (this.vrHud) {
       this.vrHud.setVisible(false);
     }
-    if (this.xrInput) this.xrInput.resetAxes();
+    if (this.xrInput) {
+      if (typeof this.xrInput.setMenuPointerActive === 'function') {
+        this.xrInput.setMenuPointerActive(false);
+      }
+      this.xrInput.resetAxes();
+    }
   },
 
   isHitFrozen: function () {
@@ -681,6 +753,9 @@ AFRAME.registerComponent('space-game', {
     }
 
     this.sound.playUpgrade();
+    if (this.xrInput && this.platform && this.platform.isXRActive) {
+      this.xrInput.pulseHaptics(0.35, 75);
+    }
     this.updateHud();
   },
 
@@ -758,7 +833,13 @@ AFRAME.registerComponent('space-game', {
       familiarTimeRemaining: this.familiarTimeRemaining,
       safeDockTimeRemaining: this.safeDockTimeRemaining,
       shipUpgrades: this.shipUpgrades,
-      selectedPet: this.selectedPet
+      selectedShip: this.selectedShip,
+      selectedSpace: this.selectedSpace,
+      selectedPet: this.selectedPet,
+      selectedVrView: this.selectedVrView,
+      headTiltAssist: !!(this.ship && this.ship.headTiltAssist),
+      eegSourceMode: this.neuro && this.neuro.acquisition ? this.neuro.acquisition.sourceMode : 'simulator',
+      neuroValues: this.neuro ? this.neuro.values : null
     };
     this.ui.syncHudState(hudData);
     if (this.vrHud && this.vrHud.visible) {

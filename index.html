@@ -648,31 +648,81 @@
     <a-entity id="camera-rig" position="0 0 14">
       <a-camera id="main-camera" position="0 2 0" rotation="-7 0 0" fov="70"
                 look-controls="enabled: false" wasd-controls="enabled: false"></a-camera>
-      <a-entity id="left-hand" oculus-touch-controls="hand: left; model: true"></a-entity>
-      <a-entity id="right-hand" oculus-touch-controls="hand: right; model: true"></a-entity>
+      <a-entity id="left-hand"
+                oculus-touch-controls="hand: left; model: true"
+                raycaster="objects: .vr-clickable; far: 12; showLine: false"
+                line="color: #55ecff; opacity: 0.72"></a-entity>
+      <a-entity id="right-hand"
+                oculus-touch-controls="hand: right; model: true"
+                raycaster="objects: .vr-clickable; far: 12; showLine: false"
+                line="color: #55ecff; opacity: 0.72"></a-entity>
 
-      <!-- Diegetic 3D HUD & VR Bio-Visors (Eye-relative on Camera Rig for BOTH 1st-Person & 3rd-Person VR) -->
+      <!-- Diegetic 3D HUD, In-VR Interactive Menus & Bio-Visors (Eye-relative on Camera Rig) -->
       <a-entity id="vr-cockpit-hud" visible="false">
-        <!-- Upper Canopy Telemetry Dash Console (Positioned cleanly at top of user view so forward cosmos is 100% open) -->
-        <a-plane id="vr-hud-console" position="0 0.43 -0.96" rotation="16 0 0" width="0.76" height="0.145"
-                 material="color: #06182c; opacity: 0.72; shader: flat; transparent: true">
+        <!-- High Upper-Canopy Telemetry, Progress & Live EEG Status Console (clear of center cosmos & planets) -->
+        <a-plane id="vr-hud-console" position="0 0.59 -0.96" rotation="18 0 0" width="0.96" height="0.21"
+                 material="color: #06182c; opacity: 0.84; shader: flat; transparent: true">
           <a-text id="vr-hud-stats" value="DODGED: 0   HULL: 0/3   TIME: 00:00   PTS: 0"
-                  align="center" position="0 0.044 0.005" width="1.00" color="#eaf6ff"></a-text>
+                  align="center" anchor="center" position="0 0.065 0.005" width="0.88" wrap-count="46" color="#eaf6ff"></a-text>
           <a-text id="vr-hud-level" value="LVL 1   0%"
-                  align="left" position="-0.30 0.010 0.005" width="0.92" color="#7fe4ff"></a-text>
+                  align="left" anchor="left" position="-0.42 0.015 0.005" width="0.42" wrap-count="20" color="#7fe4ff"></a-text>
           <a-text id="vr-hud-flow" value="1.0x STANDARD"
-                  align="right" position="0.30 0.010 0.005" width="0.92" color="#8db8d2"></a-text>
-          <a-plane id="vr-hud-progress-track" position="0 -0.018 0.003" width="0.60" height="0.016"
-                   material="color: #0d2b45; shader: flat"></a-plane>
-          <a-plane id="vr-hud-progress-fill" position="-0.299 -0.018 0.005" width="0.60" height="0.016" scale="0.002 1 1"
-                   material="color: #3cd7ff; shader: flat"></a-plane>
+                  align="right" anchor="right" position="0.42 0.015 0.005" width="0.42" wrap-count="22" color="#8db8d2"></a-text>
+          <a-plane id="vr-hud-progress-track" position="0 -0.018 0.003" width="0.60" height="0.014"
+                   material="color: #0d2b45; shader: flat" visible="false"></a-plane>
+          <a-plane id="vr-hud-progress-fill" position="-0.299 -0.018 0.005" width="0.60" height="0.014" scale="0.002 1 1"
+                   material="color: #3cd7ff; shader: flat" visible="false"></a-plane>
+          <a-text id="vr-hud-eeg-strip" value="EEG: SIMULATOR   ATT 70% · REL 60% · LOAD 40% · FAT 15% · DIST 30%"
+                  align="center" anchor="center" position="0 -0.065 0.005" width="0.88" wrap-count="66" color="#9dc9db"></a-text>
         </a-plane>
 
         <!-- Upper Canopy Alert Banner (Warmup, Safe Dock, Shield Wave, Pause, Controller Presets) -->
-        <a-plane id="vr-hud-alert-panel" position="0 0.56 -0.96" rotation="20 0 0" width="1.06" height="0.095"
-                 material="color: #061b30; opacity: 0.78; shader: flat; transparent: true" visible="false">
-          <a-text id="vr-hud-alert-text" value="" align="center" position="0 0 0.005" width="1.22" color="#55ecff"></a-text>
+        <a-plane id="vr-hud-alert-panel" position="0 0.42 -0.98" rotation="12 0 0" width="0.98" height="0.10"
+                 material="color: #061b30; opacity: 0.84; shader: flat; transparent: true" visible="false">
+          <a-text id="vr-hud-alert-text" value="" align="center" anchor="center" position="0 0 0.005" width="0.90" wrap-count="52" color="#55ecff"></a-text>
         </a-plane>
+
+        <!-- In-VR Interactive Menu (Pre-Flight Setup, Pause & Restart; visible when ready / paused / gameover) -->
+        <a-entity id="vr-menu-panel" position="0 0.04 -1.08" visible="false">
+          <a-plane id="vr-menu-backdrop" width="1.28" height="0.76" position="0 0 -0.01"
+                   material="color: #051324; opacity: 0.90; shader: flat; transparent: true"></a-plane>
+          <a-text id="vr-menu-title" value="SPACE FOCUS · VR MISSION SETUP" align="center" anchor="center"
+                  position="0 0.31 0.006" width="1.15" wrap-count="48" color="#8bebfc"></a-text>
+
+          <!-- Row 1: Spaceship Selection -->
+          <a-plane id="vr-menu-ship-1" class="vr-clickable" data-vr-action="ship:1" position="-0.38 0.19 0.01" width="0.34" height="0.095"
+                   material="color: #0d3254; shader: flat; transparent: true; opacity: 0.94"></a-plane>
+          <a-plane id="vr-menu-ship-2" class="vr-clickable" data-vr-action="ship:2" position="0 0.19 0.01" width="0.34" height="0.095"
+                   material="color: #0b223b; shader: flat; transparent: true; opacity: 0.94"></a-plane>
+          <a-plane id="vr-menu-ship-3" class="vr-clickable" data-vr-action="ship:3" position="0.38 0.19 0.01" width="0.34" height="0.095"
+                   material="color: #0b223b; shader: flat; transparent: true; opacity: 0.94"></a-plane>
+
+          <!-- Row 2: Cosmic Environment Selection -->
+          <a-plane id="vr-menu-space-deep" class="vr-clickable" data-vr-action="space:deep-cosmos" position="-0.38 0.07 0.01" width="0.34" height="0.095"
+                   material="color: #0d3254; shader: flat; transparent: true; opacity: 0.94"></a-plane>
+          <a-plane id="vr-menu-space-crimson" class="vr-clickable" data-vr-action="space:crimson-nebula" position="0 0.07 0.01" width="0.34" height="0.095"
+                   material="color: #0b223b; shader: flat; transparent: true; opacity: 0.94"></a-plane>
+          <a-plane id="vr-menu-space-amethyst" class="vr-clickable" data-vr-action="space:amethyst-void" position="0.38 0.07 0.01" width="0.34" height="0.095"
+                   material="color: #0b223b; shader: flat; transparent: true; opacity: 0.94"></a-plane>
+
+          <!-- Row 3: Companion, VR View (1st/3rd Person), & Head-Tilt Assist -->
+          <a-plane id="vr-menu-pet" class="vr-clickable" data-vr-action="pet:toggle" position="-0.38 -0.05 0.01" width="0.34" height="0.095"
+                   material="color: #0d2b45; shader: flat; transparent: true; opacity: 0.94"></a-plane>
+          <a-plane id="vr-menu-view" class="vr-clickable" data-vr-action="vrview:toggle" position="0 -0.05 0.01" width="0.34" height="0.095"
+                   material="color: #0d2b45; shader: flat; transparent: true; opacity: 0.94"></a-plane>
+          <a-plane id="vr-menu-tilt" class="vr-clickable" data-vr-action="tilt:toggle" position="0.38 -0.05 0.01" width="0.34" height="0.095"
+                   material="color: #0d2b45; shader: flat; transparent: true; opacity: 0.94"></a-plane>
+
+          <!-- Row 4: Primary & Restart Actions -->
+          <a-plane id="vr-menu-primary" class="vr-clickable" data-vr-action="primary" position="-0.22 -0.21 0.01" width="0.48" height="0.115"
+                   material="color: #13688c; shader: flat; transparent: true; opacity: 0.96"></a-plane>
+          <a-plane id="vr-menu-restart" class="vr-clickable" data-vr-action="restart" position="0.30 -0.21 0.01" width="0.40" height="0.115"
+                   material="color: #2c1e3e; shader: flat; transparent: true; opacity: 0.94"></a-plane>
+
+          <!-- Bottom Live EEG Status Readout inside Menu -->
+          <a-text id="vr-menu-eeg-footer" value="POINT TRIGGER OR PRESS [A] TO LAUNCH · [L] PRESETS ACTIVE"
+                  align="center" anchor="center" position="0 -0.32 0.006" width="1.18" wrap-count="64" color="#7fa9c3"></a-text>
+        </a-entity>
 
         <!-- 3D Cockpit Windshield Attention Fog (driven by NeuroEffectEngine cockpitFogOpacity) -->
         <a-plane id="vr-windshield-fog" position="0 0.02 -0.92" width="3.2" height="1.9"
