@@ -49,17 +49,16 @@ class GameHudUI {
     this.familiarCountdownSec = document.getElementById('familiar-countdown-sec');
     this.skipFamiliarBtn = document.getElementById('skip-familiar-btn');
 
-    // Android-Only Mobile Touch Controls (UI-only; no neuro/EEG changes)
+    // Android-Only Mobile Touch & Sensor VR Controls (UI-only; no neuro/EEG changes)
     this.androidControls = document.getElementById('android-controls');
-    this.touchDpad = document.getElementById('touch-dpad');
-    this.androidPauseBtn = document.getElementById('android-pause-btn');
+    this.touchJoystick = document.getElementById('touch-joystick');
+    this.touchJoystickKnob = document.getElementById('touch-joystick-knob');
+    this.androidVrBtn = document.getElementById('android-vr-btn');
     this.androidLookBtn = document.getElementById('android-look-btn');
-    this.touchDirButtons = [
-      { el: document.getElementById('touch-up'), dir: 'ArrowUp' },
-      { el: document.getElementById('touch-down'), dir: 'ArrowDown' },
-      { el: document.getElementById('touch-left'), dir: 'ArrowLeft' },
-      { el: document.getElementById('touch-right'), dir: 'ArrowRight' }
-    ];
+    this.androidRecenterBtn = document.getElementById('android-recenter-btn');
+    this.androidPauseBtn = document.getElementById('android-pause-btn');
+    this.joystickPointerId = null;
+    this.joystickActive = false;
     this.isAndroid = false;
 
     // Banner / flash timers
@@ -103,6 +102,9 @@ class GameHudUI {
 
   bindEvents() {
     this.addDomListener(this.button, 'click', () => {
+      if (this.isAndroid) {
+        this.requestSensorPermissionIfNeeded();
+      }
       if (typeof this.callbacks.onStart === 'function') this.callbacks.onStart();
     });
 
@@ -169,10 +171,41 @@ class GameHudUI {
   }
 
   setMobileGyroLookState(enabled) {
+    this.setAndroidSensorState(enabled);
+  }
+
+  setAndroidSensorState(enabled) {
     if (this.androidLookBtn) {
       this.androidLookBtn.textContent = enabled ? '🧭 360°: ON' : '🧭 360°: OFF';
-      this.androidLookBtn.classList.toggle('active', !!enabled);
+      if (this.androidLookBtn.classList) {
+        this.androidLookBtn.classList.toggle('active', !!enabled);
+      }
     }
+    if (this.androidRecenterBtn) {
+      this.androidRecenterBtn.hidden = !enabled;
+    }
+  }
+
+  setAndroidVRState(inVR) {
+    if (this.androidVrBtn) {
+      this.androidVrBtn.textContent = inVR ? '↩ EXIT VR' : '🥽 VR 360°';
+      if (this.androidVrBtn.classList) {
+        this.androidVrBtn.classList.toggle('active', !!inVR);
+      }
+    }
+  }
+
+  requestSensorPermissionIfNeeded() {
+    try {
+      if (typeof DeviceOrientationEvent !== 'undefined' &&
+          typeof DeviceOrientationEvent.requestPermission === 'function') {
+        DeviceOrientationEvent.requestPermission().catch(() => {});
+      }
+      if (typeof DeviceMotionEvent !== 'undefined' &&
+          typeof DeviceMotionEvent.requestPermission === 'function') {
+        DeviceMotionEvent.requestPermission().catch(() => {});
+      }
+    } catch (_) {}
   }
 
   bindAndroidTouchControls() {
@@ -187,60 +220,133 @@ class GameHudUI {
     if (this.androidLookBtn) {
       this.addDomListener(this.androidLookBtn, 'click', (e) => {
         if (e && e.stopPropagation) e.stopPropagation();
-        if (typeof this.callbacks.onToggleMobileGyro === 'function') {
+        this.requestSensorPermissionIfNeeded();
+        if (typeof this.callbacks.onToggleAndroidSensor === 'function') {
+          this.callbacks.onToggleAndroidSensor();
+        } else if (typeof this.callbacks.onToggleMobileGyro === 'function') {
           this.callbacks.onToggleMobileGyro();
         }
       });
     }
-
-    const dirLabels = {
-      ArrowUp: 'UP',
-      ArrowDown: 'DOWN',
-      ArrowLeft: 'LEFT',
-      ArrowRight: 'RIGHT'
-    };
-
-    for (const item of this.touchDirButtons) {
-      const btn = item.el;
-      const dir = item.dir;
-      if (!btn) continue;
-
-      const press = (e) => {
-        if (e && e.preventDefault) e.preventDefault();
-        if (btn.setPointerCapture && e && e.pointerId !== undefined) {
-          try { btn.setPointerCapture(e.pointerId); } catch (_) {}
+    if (this.androidRecenterBtn) {
+      this.addDomListener(this.androidRecenterBtn, 'click', (e) => {
+        if (e && e.stopPropagation) e.stopPropagation();
+        this.requestSensorPermissionIfNeeded();
+        if (typeof this.callbacks.onRecenterAndroidSensor === 'function') {
+          this.callbacks.onRecenterAndroidSensor();
         }
-        if (btn.classList) btn.classList.add('pressed');
-        this.setLastKey(dirLabels[dir] || dir);
-        if (typeof this.callbacks.onTouchDirection === 'function') {
-          this.callbacks.onTouchDirection(dir, true);
-        }
-      };
-
-      const release = (e) => {
-        if (e && e.preventDefault) e.preventDefault();
-        if (btn.classList) btn.classList.remove('pressed');
-        if (typeof this.callbacks.onTouchDirection === 'function') {
-          this.callbacks.onTouchDirection(dir, false);
-        }
-      };
-
-      this.addDomListener(btn, 'pointerdown', press);
-      this.addDomListener(btn, 'pointerup', release);
-      this.addDomListener(btn, 'pointercancel', release);
-      this.addDomListener(btn, 'pointerleave', release);
-      this.addDomListener(btn, 'lostpointercapture', release);
-      this.addDomListener(btn, 'contextmenu', (e) => {
-        if (e && e.preventDefault) e.preventDefault();
       });
     }
+    if (this.androidVrBtn) {
+      this.addDomListener(this.androidVrBtn, 'click', (e) => {
+        if (e && e.stopPropagation) e.stopPropagation();
+        this.requestSensorPermissionIfNeeded();
+        if (typeof this.callbacks.onToggleAndroidVR === 'function') {
+          this.callbacks.onToggleAndroidVR();
+        }
+      });
+    }
+
+    const stick = this.touchJoystick;
+    if (!stick) return;
+
+    const updateFromPointer = (clientX, clientY) => {
+      const rect = typeof stick.getBoundingClientRect === 'function'
+        ? stick.getBoundingClientRect()
+        : { left: 0, top: 0, width: 112, height: 112 };
+      const width = rect.width || 112;
+      const height = rect.height || 112;
+      const cx = rect.left + width * 0.5;
+      const cy = rect.top + height * 0.5;
+      const maxRadius = Math.max(24, width * 0.36);
+
+      let dx = Number(clientX) - cx;
+      let dy = Number(clientY) - cy;
+      if (!Number.isFinite(dx)) dx = 0;
+      if (!Number.isFinite(dy)) dy = 0;
+
+      const rawDist = Math.hypot(dx, dy);
+      if (rawDist > maxRadius) {
+        const scale = maxRadius / rawDist;
+        dx *= scale;
+        dy *= scale;
+      }
+
+      if (this.touchJoystickKnob && this.touchJoystickKnob.style) {
+        this.touchJoystickKnob.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+      }
+
+      const rawNorm = Math.min(1, rawDist / maxRadius);
+      const deadzone = 0.08;
+      let outX = 0;
+      let outY = 0;
+      if (rawNorm > deadzone && rawDist > 0.0001) {
+        const scaledMag = (rawNorm - deadzone) / (1 - deadzone);
+        outX = (dx / Math.hypot(dx, dy)) * scaledMag;
+        outY = (-dy / Math.hypot(dx, dy)) * scaledMag;
+      }
+
+      if (Math.hypot(outX, outY) > 0.05) {
+        this.setLastKey('STICK');
+      }
+      if (typeof this.callbacks.onTouchJoystick === 'function') {
+        this.callbacks.onTouchJoystick(outX, outY);
+      }
+    };
+
+    const onDown = (e) => {
+      if (e && e.preventDefault) e.preventDefault();
+      if (this.joystickActive && this.joystickPointerId !== null && e && e.pointerId !== undefined && e.pointerId !== this.joystickPointerId) {
+        return;
+      }
+      this.joystickActive = true;
+      this.joystickPointerId = (e && e.pointerId !== undefined) ? e.pointerId : 'mouse';
+      if (stick.setPointerCapture && e && e.pointerId !== undefined) {
+        try { stick.setPointerCapture(e.pointerId); } catch (_) {}
+      }
+      if (stick.classList) stick.classList.add('active');
+      updateFromPointer(e ? e.clientX : 56, e ? e.clientY : 56);
+    };
+
+    const onMove = (e) => {
+      if (!this.joystickActive) return;
+      if (this.joystickPointerId !== null && e && e.pointerId !== undefined && e.pointerId !== this.joystickPointerId) {
+        return;
+      }
+      if (e && e.preventDefault) e.preventDefault();
+      updateFromPointer(e ? e.clientX : 56, e ? e.clientY : 56);
+    };
+
+    const onEnd = (e) => {
+      if (!this.joystickActive) return;
+      if (this.joystickPointerId !== null && e && e.pointerId !== undefined && e.pointerId !== this.joystickPointerId) {
+        return;
+      }
+      if (e && e.preventDefault) e.preventDefault();
+      this.clearTouchButtonStates();
+    };
+
+    this.addDomListener(stick, 'pointerdown', onDown);
+    this.addDomListener(stick, 'pointermove', onMove);
+    this.addDomListener(stick, 'pointerup', onEnd);
+    this.addDomListener(stick, 'pointercancel', onEnd);
+    this.addDomListener(stick, 'lostpointercapture', onEnd);
+    this.addDomListener(stick, 'contextmenu', (e) => {
+      if (e && e.preventDefault) e.preventDefault();
+    });
   }
 
   clearTouchButtonStates() {
-    for (const item of this.touchDirButtons) {
-      if (item.el && item.el.classList) {
-        item.el.classList.remove('pressed');
-      }
+    this.joystickActive = false;
+    this.joystickPointerId = null;
+    if (this.touchJoystick && this.touchJoystick.classList) {
+      this.touchJoystick.classList.remove('active');
+    }
+    if (this.touchJoystickKnob && this.touchJoystickKnob.style) {
+      this.touchJoystickKnob.style.transform = 'translate3d(0px, 0px, 0)';
+    }
+    if (typeof this.callbacks.onTouchJoystick === 'function') {
+      this.callbacks.onTouchJoystick(0, 0);
     }
   }
 
@@ -315,8 +421,24 @@ class GameHudUI {
     if (this.androidControls) {
       this.androidControls.hidden = !showAndroidControls;
     }
-    if (this.touchDpad) {
-      this.touchDpad.hidden = (state !== 'playing');
+    if (this.touchJoystick) {
+      this.touchJoystick.hidden = (state !== 'playing');
+    }
+    if (this.androidVrBtn) {
+      this.androidVrBtn.hidden = (state !== 'playing');
+    }
+    if (this.androidLookBtn) {
+      this.androidLookBtn.hidden = (state !== 'playing');
+    }
+    if (this.androidRecenterBtn) {
+      const lookActive = !!(
+        this.androidLookBtn &&
+        this.androidLookBtn.classList &&
+        (typeof this.androidLookBtn.classList.contains === 'function'
+          ? this.androidLookBtn.classList.contains('active')
+          : this.androidLookBtn.classList.has('active'))
+      );
+      this.androidRecenterBtn.hidden = (state !== 'playing') || !lookActive;
     }
     if (this.androidPauseBtn) {
       this.androidPauseBtn.hidden = !showAndroidControls;

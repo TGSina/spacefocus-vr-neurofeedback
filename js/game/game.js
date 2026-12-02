@@ -49,6 +49,7 @@ AFRAME.registerComponent('space-game', {
       document.getElementById('distractor-field'),
       this.sound
     );
+    this.androidSensor360 = false;
     this.mobileGyroLookEnabled = false;
 
     // 2. EEG / Neurofeedback Subsystem (Signal Acquisition + Mapping Effects + Judge Panel)
@@ -122,13 +123,15 @@ AFRAME.registerComponent('space-game', {
         this.applyVrViewSelection(vrView);
         this.updateHud();
       },
-      onTouchDirection: (dir, pressed) => {
-        if (pressed) {
+      onTouchJoystick: (ax, ay) => {
+        if (Math.hypot(ax, ay) > 0.05) {
           this.sound.init();
           this.sound.resume();
         }
-        if (this.state === 'playing' || !pressed) {
-          this.ship.setTouchKey(dir, pressed);
+        if (this.state === 'playing') {
+          this.ship.setAnalogInput(ax, ay);
+        } else {
+          this.ship.clearAnalogInput();
         }
       },
       onTogglePause: () => {
@@ -136,24 +139,23 @@ AFRAME.registerComponent('space-game', {
         this.sound.resume();
         this.togglePause();
       },
-      onToggleMobileGyro: () => {
-        this.mobileGyroLookEnabled = !this.mobileGyroLookEnabled;
-        const camEl = document.getElementById('main-camera');
-        if (camEl && !this.ship.inVRMode) {
-          camEl.setAttribute('look-controls', `enabled: ${this.mobileGyroLookEnabled}`);
-          if (!this.mobileGyroLookEnabled) {
-            camEl.setAttribute('rotation', '-7 0 0');
-            if (camEl.object3D && camEl.object3D.rotation && camEl.object3D.rotation.set) {
-              camEl.object3D.rotation.set(-0.122, 0, 0);
-            }
-          }
+      onToggleAndroidSensor: () => {
+        this.sound.init();
+        this.sound.resume();
+        return this.toggleAndroidSensor360();
+      },
+      onToggleMobileGyro: () => this.toggleAndroidSensor360(),
+      onRecenterAndroidSensor: () => {
+        this.sound.init();
+        this.sound.resume();
+        if (this.ship && this.ship.recenterSensorView) {
+          this.ship.recenterSensorView();
         }
-        if (this.distractors && this.distractors.setSurround360) {
-          this.distractors.setSurround360(this.mobileGyroLookEnabled || this.ship.inVRMode, this.ship.getPlayableBounds());
-        }
-        if (this.ui && this.ui.setMobileGyroLookState) {
-          this.ui.setMobileGyroLookState(this.mobileGyroLookEnabled);
-        }
+      },
+      onToggleAndroidVR: () => {
+        this.sound.init();
+        this.sound.resume();
+        this.toggleAndroidVR();
       }
     });
 
@@ -219,12 +221,66 @@ AFRAME.registerComponent('space-game', {
 
     window.addEventListener('keydown', this.onKeys, true);
 
+    // Default Android mobile phones cleanly to 3rd-person 360° sensor VR mode (Quest 3 & Desktop remain 1st-person default)
+    const isAndroidPhone = !!(this.ui && this.ui.isAndroid);
+    this.ship.setAndroidPhoneMode(isAndroidPhone);
+    this.androidSensor360 = isAndroidPhone;
+    this.mobileGyroLookEnabled = isAndroidPhone;
+    if (isAndroidPhone) {
+      this.selectedVrView = 'third-person';
+      if (this.ui.syncPreFlightCards) {
+        this.ui.syncPreFlightCards({
+          ship: this.selectedShip,
+          space: this.selectedSpace,
+          pet: this.selectedPet,
+          vrView: this.selectedVrView
+        });
+      }
+    }
+
     // Apply initial selection to 3D preview & initialize session
     this.ship.setVariant(this.selectedShip);
     this.environment.setTheme(this.selectedSpace);
     this.updatePetVisibility();
     this.applyVrViewSelection(this.selectedVrView);
     this.reset();
+  },
+
+  syncAndroid360State: function () {
+    const sensorActive = !!this.androidSensor360;
+    this.mobileGyroLookEnabled = sensorActive;
+    if (this.ship && this.ship.setAndroidSensor360) {
+      this.ship.setAndroidSensor360(sensorActive);
+    }
+    const bounds = this.ship.getPlayableBounds();
+    if (this.distractors && this.distractors.setSurround360) {
+      this.distractors.setSurround360(sensorActive || this.ship.inVRMode, bounds);
+    }
+    if (this.ui && this.ui.setAndroidSensorState) {
+      this.ui.setAndroidSensorState(sensorActive);
+    }
+  },
+
+  toggleAndroidSensor360: function () {
+    this.androidSensor360 = !this.androidSensor360;
+    this.syncAndroid360State();
+    return this.androidSensor360;
+  },
+
+  toggleAndroidVR: function () {
+    const sceneEl = document.getElementById('scene');
+    const xrActive = this.ship.inVRMode || (this.platform && this.platform.isXRActive);
+    if (xrActive) {
+      if (sceneEl && typeof sceneEl.exitVR === 'function') {
+        Promise.resolve(sceneEl.exitVR()).catch(() => this.onExitVR());
+      } else {
+        this.onExitVR();
+      }
+    } else if (sceneEl && typeof sceneEl.enterVR === 'function') {
+      Promise.resolve(sceneEl.enterVR()).catch(() => this.onEnterVR());
+    } else {
+      this.onEnterVR();
+    }
   },
 
   fallbackCode: function (key) {
@@ -260,6 +316,7 @@ AFRAME.registerComponent('space-game', {
     if (state !== 'playing') {
       this.ship.keys.clear();
       if (this.ship.clearTouchKeys) this.ship.clearTouchKeys();
+      if (this.ship.clearAnalogInput) this.ship.clearAnalogInput();
     }
     if (this.xrInput && typeof this.xrInput.setMenuPointerActive === 'function') {
       const xrOn = !!(this.platform && this.platform.isXRActive);
@@ -314,9 +371,7 @@ AFRAME.registerComponent('space-game', {
     }
     this.asteroids.reset();
     this.distractors.reset();
-    if (this.distractors && this.distractors.setSurround360) {
-      this.distractors.setSurround360(this.ship.inVRMode || this.mobileGyroLookEnabled, this.ship.getPlayableBounds());
-    }
+    this.syncAndroid360State();
     this.neuro.resetTracking();
     this.updateHud();
 
@@ -616,7 +671,9 @@ AFRAME.registerComponent('space-game', {
   },
 
   onEnterVR: function () {
-    this.ship.setVRViewMode(this.selectedVrView);
+    const isAndroidPhone = !!(this.ui && this.ui.isAndroid);
+    const effectiveView = isAndroidPhone ? 'third-person' : this.selectedVrView;
+    this.ship.setVRViewMode(effectiveView);
     this.ship.setVRMode(true);
     const bounds = this.ship.getPlayableBounds();
     if (this.corridorRails) this.corridorRails.setBounds(bounds);
@@ -624,21 +681,24 @@ AFRAME.registerComponent('space-game', {
       this.distractors.setSurround360(true, bounds);
     }
     if (this.cockpitFx && this.cockpitFx.setVRViewMode) {
-      this.cockpitFx.setVRViewMode(this.selectedVrView, this.selectedShip);
+      this.cockpitFx.setVRViewMode(effectiveView, this.selectedShip);
       this.cockpitFx.setVRMode(true, this.selectedShip);
     }
     if (this.ui && this.ui.setVREnterState) {
       this.ui.setVREnterState(true);
     }
+    if (this.ui && this.ui.setAndroidVRState) {
+      this.ui.setAndroidVRState(true);
+    }
     if (this.xrInput && typeof this.xrInput.setMenuPointerActive === 'function') {
-      this.xrInput.setMenuPointerActive(this.state !== 'playing');
+      this.xrInput.setMenuPointerActive(this.state !== 'playing' && !isAndroidPhone);
     }
     if (this.vrHud) {
       if (this.vrHud.setPeripheralBarsAllowed) {
-        this.vrHud.setPeripheralBarsAllowed(this.selectedVrView !== 'first-person');
+        this.vrHud.setPeripheralBarsAllowed(effectiveView !== 'first-person');
       }
       if (this.vrHud.setWindshieldFogAllowed) {
-        this.vrHud.setWindshieldFogAllowed(this.selectedVrView === 'first-person');
+        this.vrHud.setWindshieldFogAllowed(effectiveView === 'first-person');
       }
       this.vrHud.setVisible(true);
       this.updateHud();
@@ -650,15 +710,16 @@ AFRAME.registerComponent('space-game', {
     this.ship.setVariant(this.selectedShip);
     const bounds = this.ship.getPlayableBounds();
     if (this.corridorRails) this.corridorRails.setBounds(bounds);
-    if (this.distractors && this.distractors.setSurround360) {
-      this.distractors.setSurround360(this.mobileGyroLookEnabled, bounds);
-    }
     if (this.cockpitFx && this.cockpitFx.setVRMode) {
       this.cockpitFx.setVRMode(false, this.selectedShip);
     }
     if (this.ui && this.ui.setVREnterState) {
       this.ui.setVREnterState(false);
     }
+    if (this.ui && this.ui.setAndroidVRState) {
+      this.ui.setAndroidVRState(false);
+    }
+    this.syncAndroid360State();
     if (this.vrHud) {
       this.vrHud.setVisible(false);
     }

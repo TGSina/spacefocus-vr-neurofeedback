@@ -827,7 +827,7 @@ if (!waveFired) {
 console.log('PASS: Decoupled impulse control (NeuroEffectEngine -> Game -> Shield Wave) triggers cleanly');
 modGame.neuro.setSignalProvider(null);
 
-console.log('\n--- TEST 11: ANDROID MOBILE COMPATIBILITY (TOUCH D-PAD, ANDROID PAUSE, PORTRAIT/LANDSCAPE FOV) ---');
+console.log('\n--- TEST 11: ANDROID MOBILE (ANALOG JOYSTICK, 360 VR/SENSORS, PAUSE, PORTRAIT/LANDSCAPE FOV) ---');
 const origNavDesc = Object.getOwnPropertyDescriptor(global, 'navigator');
 const setMockUserAgent = (ua) => {
   Object.defineProperty(global, 'navigator', {
@@ -847,14 +847,23 @@ desktopGame.setState('playing');
 if (desktopGame.ui.androidControls.hidden !== true || desktopGame.ui.androidPauseBtn.hidden !== true) {
   throw new Error('FAIL: Android controls & pause button must remain hidden on desktop');
 }
-console.log('PASS: Android-only UI & touch controls strictly hidden on desktop browsers');
+if (desktopGame.androidSensor360 !== false || desktopGame.distractors.surround360 !== false) {
+  throw new Error('FAIL: Android 360 sensor mode & surround360 distractors must stay off on desktop');
+}
+console.log('PASS: Android-only UI, analog joystick & 360 sensors strictly hidden on desktop browsers');
 
-// 2. Android Chrome & Firefox UAs -> Android controls enabled & visible in playing/paused
+// 2. Android Chrome & Firefox UAs -> Android controls & 3rd-person 360° sensors enabled by default
 setMockUserAgent('Mozilla/5.0 (Android 14; Mobile; rv:131.0) Gecko/131.0 Firefox/131.0');
 const androidGame = Object.create(global.__component);
 androidGame.init();
 if (!androidGame.ui.isAndroid || !document.body.classList.has('android-device')) {
   throw new Error('FAIL: Firefox Android UA should activate android-device mode');
+}
+if (androidGame.selectedVrView !== 'third-person' ||
+    !androidGame.androidSensor360 ||
+    !androidGame.ship.androidSensor360Enabled ||
+    !androidGame.distractors.surround360) {
+  throw new Error('FAIL: Android phone should default to 3rd-person 360° sensor tracking and surround distractors');
 }
 if (androidGame.ui.androidControls.hidden !== true) {
   throw new Error('FAIL: Android controls should stay hidden during ready menu');
@@ -862,49 +871,116 @@ if (androidGame.ui.androidControls.hidden !== true) {
 
 androidGame.startFresh();
 androidGame.skipGettingFamiliar();
-if (androidGame.ui.androidControls.hidden !== false || androidGame.ui.androidPauseBtn.hidden !== false) {
-  throw new Error('FAIL: Android touch D-pad & pause button should be visible during flight');
+if (androidGame.ui.androidControls.hidden !== false ||
+    androidGame.ui.touchJoystick.hidden !== false ||
+    androidGame.ui.androidPauseBtn.hidden !== false ||
+    androidGame.ui.androidLookBtn.hidden !== false ||
+    androidGame.ui.androidVrBtn.hidden !== false) {
+  throw new Error('FAIL: Android analog joystick, 360° sensor/VR buttons & pause button must be visible during flight');
 }
 
-// 3. Test Touch D-Pad directional inputs move ship in all 4 directions
-const touchUp = document.getElementById('touch-up');
-const touchLeft = document.getElementById('touch-left');
+// 3. Test Analog Virtual Joystick (#touch-joystick) continuous steering & release reset
+const touchJoystick = document.getElementById('touch-joystick');
+const touchKnob = document.getElementById('touch-joystick-knob');
+touchJoystick.getBoundingClientRect = () => ({ left: 0, top: 0, width: 112, height: 112 });
 const startX = androidGame.ship.ship.position.x;
 const startY = androidGame.ship.ship.position.y;
 
-touchUp.dispatchEvent({ type: 'pointerdown', preventDefault() {} });
-touchLeft.dispatchEvent({ type: 'pointerdown', preventDefault() {} });
-if (!androidGame.ship.isMovingInputActive()) {
-  throw new Error('FAIL: Touch D-pad press must register as active movement input');
+touchJoystick.dispatchEvent({ type: 'pointerdown', pointerId: 1, clientX: 56, clientY: 56, preventDefault() {} });
+touchJoystick.dispatchEvent({ type: 'pointermove', pointerId: 1, clientX: 14, clientY: 14, preventDefault() {} });
+if (!androidGame.ship.isMovingInputActive() ||
+    androidGame.ship.analogInput.x >= -0.4 ||
+    androidGame.ship.analogInput.y <= 0.4) {
+  throw new Error(`FAIL: Analog joystick upper-left drag should set x<0, y>0, got (${androidGame.ship.analogInput.x}, ${androidGame.ship.analogInput.y})`);
+}
+if (!String(touchKnob.style.transform || '').includes('translate3d(') ||
+    String(touchKnob.style.transform) === 'translate3d(0px, 0px, 0)') {
+  throw new Error('FAIL: Joystick knob transform should visually displace while dragged');
 }
 androidGame.tick(100, 50);
 androidGame.tick(150, 50);
 if (androidGame.ship.ship.position.y <= startY || androidGame.ship.ship.position.x >= startX) {
-  throw new Error('FAIL: Touch Up + Left should move ship up (+Y) and left (-X)');
+  throw new Error('FAIL: Analog joystick upper-left drag should move ship up (+Y) and left (-X)');
 }
-touchUp.dispatchEvent({ type: 'pointerup', preventDefault() {} });
-touchLeft.dispatchEvent({ type: 'pointerup', preventDefault() {} });
-if (androidGame.ship.isMovingInputActive()) {
-  throw new Error('FAIL: Touch release must clear movement state');
-}
-console.log('PASS: Touch D-Pad (Up/Down/Left/Right) steers spaceship & clears stationary/idle cleanly');
 
-// 4. Test Android-only Pause / Continue button toggle
+touchJoystick.dispatchEvent({ type: 'pointermove', pointerId: 1, clientX: 110, clientY: 110, preventDefault() {} });
+const diagMag = Math.hypot(androidGame.ship.analogInput.x, androidGame.ship.analogInput.y);
+if (diagMag > 1.001 || androidGame.ship.analogInput.x <= 0.4 || androidGame.ship.analogInput.y >= -0.4) {
+  throw new Error('FAIL: Analog joystick lower-right clamp should normalize magnitude <= 1 with x>0, y<0');
+}
+
+touchJoystick.dispatchEvent({ type: 'pointerup', pointerId: 1, preventDefault() {} });
+if (androidGame.ship.isMovingInputActive() || String(touchKnob.style.transform) !== 'translate3d(0px, 0px, 0)') {
+  throw new Error('FAIL: Releasing analog joystick must zero analogInput and recenter knob');
+}
+console.log('PASS: Android Analog Virtual Joystick (360° smooth vector, radial clamp, knob reset) steers ship cleanly');
+
+// 4. Test Android 360° Phone Orientation Sensors, Toggle & Recenter
+const lookBtn = document.getElementById('android-look-btn');
+const recenterBtn = document.getElementById('android-recenter-btn');
+if (lookBtn.textContent !== '🧭 360°: ON' || recenterBtn.hidden !== false) {
+  throw new Error('FAIL: 360° sensor toggle & recenter button should be active initially on Android');
+}
+global.window.dispatchEvent({ type: 'deviceorientation', alpha: 20, beta: 75, gamma: 0 });
+global.window.dispatchEvent({ type: 'deviceorientation', alpha: 110, beta: 75, gamma: 0 });
+for (let s = 0; s < 12; s++) androidGame.tick(200 + s * 40, 40);
+if (androidGame.ship.camera.rotation.y <= 1.0) {
+  throw new Error(`FAIL: Turning Android phone 90° should rotate 3rd-person camera yaw, got ${androidGame.ship.camera.rotation.y}`);
+}
+global.window.dispatchEvent({ type: 'deviceorientation', alpha: 200, beta: 75, gamma: 0 });
+for (let s = 0; s < 15; s++) androidGame.tick(700 + s * 40, 40);
+if (Math.abs(androidGame.ship.camera.rotation.y) <= 2.1 || Number.isNaN(androidGame.ship.camera.rotation.y)) {
+  throw new Error(`FAIL: Turning Android phone 180° should cleanly look behind, got ${androidGame.ship.camera.rotation.y}`);
+}
+recenterBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
+global.window.dispatchEvent({ type: 'deviceorientation', alpha: 200, beta: 75, gamma: 0 });
+androidGame.tick(1400, 40);
+if (Math.abs(androidGame.ship.camera.rotation.y) > 0.05) {
+  throw new Error(`FAIL: Recenter should reset camera yaw to straight ahead, got ${androidGame.ship.camera.rotation.y}`);
+}
+lookBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
+if (androidGame.androidSensor360 !== false || lookBtn.textContent !== '🧭 360°: OFF' || recenterBtn.hidden !== true) {
+  throw new Error('FAIL: Clicking 360° look toggle should disable phone sensor tracking');
+}
+lookBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
+if (androidGame.androidSensor360 !== true || lookBtn.textContent !== '🧭 360°: ON' || recenterBtn.hidden !== false) {
+  throw new Error('FAIL: Clicking 360° look toggle again should re-enable phone sensor tracking');
+}
+console.log('PASS: Android 360° gyroscope/orientation sensor tracking, 180° aft look & recenter verified');
+
+// 5. Test Android 3rd-Person 360° VR Mode entry & exit (never enters 1st-person Quest pilot box)
+const vrBtn = document.getElementById('android-vr-btn');
+const androidSceneEl = document.getElementById('scene');
+androidSceneEl.dispatchEvent({ type: 'enter-vr' });
+if (!androidGame.ship.inVRMode ||
+    androidGame.ship.vrViewMode !== 'third-person' ||
+    androidGame.ship.camera.position.z !== 11.5 ||
+    androidGame.ship.getPlayableBounds().maxX !== 6.5 ||
+    vrBtn.textContent !== '↩ EXIT VR') {
+  throw new Error(`FAIL: Android VR mode must keep 3rd-person chase camera (z=11.5, maxX=6.5), got z=${androidGame.ship.camera.position.z}, view=${androidGame.ship.vrViewMode}`);
+}
+androidSceneEl.dispatchEvent({ type: 'exit-vr' });
+if (androidGame.ship.inVRMode || androidGame.ship.camera.position.z !== 14) {
+  throw new Error('FAIL: Exiting Android VR should cleanly restore handheld 360° 3rd-person view (z=14)');
+}
+console.log('PASS: Android 3rd-person 360° VR entry & exit verified');
+
+// 6. Test Android-only Pause / Continue button toggle
 const pauseBtn = document.getElementById('android-pause-btn');
 if (pauseBtn.textContent !== '⏸ PAUSE') {
   throw new Error(`FAIL: Expected '⏸ PAUSE' while playing, got '${pauseBtn.textContent}'`);
 }
 pauseBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
-if (androidGame.state !== 'paused' || pauseBtn.textContent !== '▶ CONTINUE' || androidGame.ui.touchDpad.hidden !== true) {
-  throw new Error('FAIL: Clicking Android pause button should pause flight, flip to ▶ CONTINUE, and hide D-pad');
+if (androidGame.state !== 'paused' || pauseBtn.textContent !== '▶ CONTINUE' || androidGame.ui.touchJoystick.hidden !== true) {
+  throw new Error('FAIL: Clicking Android pause button should pause flight, flip to ▶ CONTINUE, and hide joystick');
 }
 pauseBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
-if (androidGame.state !== 'playing' || pauseBtn.textContent !== '⏸ PAUSE' || androidGame.ui.touchDpad.hidden !== false) {
-  throw new Error('FAIL: Clicking Android pause button again should resume flight and show D-pad');
+if (androidGame.state !== 'playing' || pauseBtn.textContent !== '⏸ PAUSE' || androidGame.ui.touchJoystick.hidden !== false) {
+  throw new Error('FAIL: Clicking Android pause button again should resume flight and show joystick');
 }
 console.log('PASS: Android-only Pause/Continue button toggles playing <-> paused cleanly');
 
-// 5. Test Responsive Portrait vs Landscape Camera FOV
+// 7. Test Responsive Portrait vs Landscape Camera FOV
 const camEl = document.getElementById('main-camera');
 global.window.innerWidth = 390;
 global.window.innerHeight = 844;
@@ -922,13 +998,16 @@ if (landscapeFov !== 70) {
 }
 console.log(`PASS: Adaptive Camera FOV verified (Portrait: ${portraitFov}°, Landscape: ${landscapeFov}°)`);
 
-// 6. Test Milestone 1 Mobile UI/3D Fixes (Forward Shield Wave, xr-mode-ui, & Non-Overlapping CSS)
+// 8. Test Milestone 1 & Analog Joystick HTML/CSS (Forward Shield Wave, xr-mode-ui, Stacked Action CSS)
 const shieldActive = androidGame.cockpitFx.updateShieldWaveRipple(0.425, { x: 1.0, y: 0.5, z: 0 });
 const swPos = document.getElementById('shield-wave').object3D.position;
 if (!shieldActive || swPos.z >= -5.0) {
   throw new Error(`FAIL: Shield Wave should propagate forward along -Z corridor, got z=${swPos.z}`);
 }
 const indexHtmlSrc = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
+if (!indexHtmlSrc.includes('id="touch-joystick"') || indexHtmlSrc.includes('id="touch-dpad"')) {
+  throw new Error('FAIL: index.html must use #touch-joystick instead of legacy #touch-dpad');
+}
 if (!indexHtmlSrc.includes('xr-mode-ui=') || indexHtmlSrc.includes('vr-mode-ui=')) {
   throw new Error('FAIL: index.html must use xr-mode-ui instead of deprecated vr-mode-ui');
 }
@@ -936,10 +1015,12 @@ if (!indexHtmlSrc.includes('<a-torus id="shield-wave"')) {
   throw new Error('FAIL: #shield-wave should use forward vertical <a-torus> shockwave geometry');
 }
 const styleCssSrc = fs.readFileSync(path.join(__dirname, '../style.css'), 'utf8');
-if (!styleCssSrc.includes('body.android-device .a-enter-vr') || !styleCssSrc.includes('bottom: 196px')) {
-  throw new Error('FAIL: style.css must hide A-Frame VR button on Android mobile and clear D-pad bottom zone');
+if (!styleCssSrc.includes('body.android-device .a-enter-vr') ||
+    !styleCssSrc.includes('.touch-joystick') ||
+    !styleCssSrc.includes('bottom: 172px')) {
+  throw new Error('FAIL: style.css must hide A-Frame VR button on Android phones and define analog joystick & stacked action CSS');
 }
-console.log('PASS: Milestone 1 UI/3D fixes verified (forward Shield Wave, xr-mode-ui, non-overlapping HUD/panel CSS)');
+console.log('PASS: Android Analog Joystick, 360° VR/Sensors & non-overlapping CSS verified');
 
 console.log('\n--- TEST 12: META QUEST 3 XR INITIALIZATION (PLATFORM, ENTER-VR COCKPIT, CONTROLLERS) ---');
 // Quest 3 UA contains both Android and OculusBrowser/Quest -> MUST detect 'quest3', NOT 'android-mobile'
@@ -1318,16 +1399,16 @@ if (Math.abs(questGame.corridorRails.rails[0].object3D.position.x) !== 6.5) {
   throw new Error('FAIL: exit-vr should restore CorridorRails3D width to 6.5');
 }
 
-// 5. Android optional 360° Gyro Look toggle
+// 5. Android optional 360° Sensor Look toggle
 questGame.ui.callbacks.onToggleMobileGyro();
-const lookBtn = document.getElementById('android-look-btn');
-const camAttrAfterOn = document.getElementById('main-camera').getAttribute('look-controls');
-if (!questGame.mobileGyroLookEnabled || camAttrAfterOn !== 'enabled: true' || !lookBtn.textContent.includes('ON')) {
+const questLookBtn = document.getElementById('android-look-btn');
+const camAttrAfterOn = String(document.getElementById('main-camera').getAttribute('look-controls') || '');
+if (!questGame.mobileGyroLookEnabled || !camAttrAfterOn.includes('enabled: true') || !questLookBtn.textContent.includes('ON')) {
   throw new Error(`FAIL: Mobile 360° gyro toggle should enable look-controls and update badge, got ${camAttrAfterOn}`);
 }
 questGame.ui.callbacks.onToggleMobileGyro();
-const camAttrAfterOff = document.getElementById('main-camera').getAttribute('look-controls');
-if (questGame.mobileGyroLookEnabled || camAttrAfterOff !== 'enabled: false') {
+const camAttrAfterOff = String(document.getElementById('main-camera').getAttribute('look-controls') || '');
+if (questGame.mobileGyroLookEnabled || !camAttrAfterOff.includes('enabled: false')) {
   throw new Error('FAIL: Toggling mobile 360° gyro off should disable look-controls cleanly');
 }
 console.log('PASS: 360° Surround Distractors, Expanded Exclusion Zone, Dynamic Corridor Rails & Android 360° Look Toggle verified!');
