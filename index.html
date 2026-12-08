@@ -35,6 +35,7 @@
   <!-- ===================================================================
        MODULE GROUP 3: CORE GAME ORCHESTRATOR & 2D HUD PRESENTATION
        =================================================================== -->
+  <script src="js/game/workflow-settings.js"></script>
   <script src="js/game/ui-hud.js"></script>
   <script src="js/game/game.js"></script>
 </head>
@@ -83,7 +84,7 @@
     <!-- Core Metrics -->
     <div class="stats">
       <div class="stat"><span class="stat-label">ASTEROIDS DODGED</span><strong id="passed">0</strong></div>
-      <div class="stat"><span class="stat-label">HULL INTEGRITY</span><strong id="hits">0 / 3</strong></div>
+      <div class="stat"><span class="stat-label">HULL INTEGRITY</span><strong id="hits">0 / 5</strong></div>
       <div class="stat"><span class="stat-label">FLIGHT TIME</span><strong id="timer">00:00</strong></div>
       <div class="stat"><span class="stat-label">NEURO POINTS</span><strong id="points">0</strong></div>
     </div>
@@ -236,7 +237,7 @@
     <div class="dock-content">
       <div class="dock-title">✦ AUTOPILOT / SAFE DOCK ENGAGED ✦</div>
       <div class="dock-sub">FATIGUE DETECTED — RECOVERY DOCK ACTIVE · BREATHE DEEPLY</div>
-      <div class="dock-timer-badge">RESUMING MANUAL FLIGHT IN <strong id="safe-dock-timer">12s</strong></div>
+      <div class="dock-timer-badge">RESUMING MANUAL FLIGHT IN <strong id="safe-dock-timer">10s</strong></div>
     </div>
   </div>
 
@@ -244,7 +245,7 @@
   <div id="shield-wave-banner" class="shield-wave-banner" hidden>
     <div class="shield-glow-mark">✦ ✦ ✦</div>
     <div class="shield-title">SHIELD WAVE DISCHARGED!</div>
-    <div class="shield-desc">IMPULSE RESISTANCE REWARD · OBSTACLES VAPORIZED · +15% PROGRESS BOOST</div>
+    <div class="shield-desc">SUSTAINED FOCUS REWARD · OBSTACLES VAPORIZED · PROGRESS BOOST</div>
   </div>
 
   <!-- Mid-Session Upgrade Notification Banner -->
@@ -410,9 +411,92 @@
 
       <div class="preflight-actions">
         <button id="start-button" type="button">BEGIN FLIGHT <span aria-hidden="true">→</span></button>
+        <button id="restart-button" type="button" class="secondary-action-btn" hidden>↺ RESTART MISSION</button>
         <button id="preflight-vr-btn" type="button" class="vr-enter-btn preflight-vr-btn" title="Launch Meta Quest 3 / WebXR Immersive VR">🥽 ENTER VR</button>
       </div>
       <p class="small-note">Amirkabir DidAfza Challenge · WebXR & A-Frame Prototype · Desktop & VR Ready</p>
+
+      <!-- Game Workflow Settings (First-page bottom drawer for pacing & difficulty tuning) -->
+      <div id="workflow-settings-entry" class="workflow-settings-entry">
+        <button id="workflow-settings-toggle" type="button" class="workflow-settings-toggle-btn" aria-expanded="false" aria-controls="workflow-settings-form">
+          ⚙ Game Workflow Settings <span class="workflow-badge" id="workflow-active-preset-label">Relaxed Default</span>
+        </button>
+
+        <form id="workflow-settings-form" class="workflow-settings-form" hidden>
+          <div class="workflow-profile-bar">
+            <span class="workflow-profile-title">WORKFLOW PRESET:</span>
+            <div class="workflow-profile-pills">
+              <button type="button" class="workflow-profile-btn active" data-wf-preset="relaxed">Relaxed Default</button>
+              <button type="button" class="workflow-profile-btn" data-wf-preset="gentle">Gentle Practice</button>
+              <button type="button" class="workflow-profile-btn" data-wf-preset="testing">Fast QA / Demo</button>
+            </div>
+          </div>
+
+          <div class="workflow-grid">
+            <div class="workflow-field">
+              <label for="wf-familiar-sec">Warmup Duration (sec) <output id="wf-familiar-sec-val">8</output></label>
+              <input type="range" id="wf-familiar-sec" min="3" max="25" step="1" value="8" />
+            </div>
+            <div class="workflow-field">
+              <label for="wf-max-hull">Hull Integrity (Hits Allowed) <output id="wf-max-hull-val">5</output></label>
+              <input type="range" id="wf-max-hull" min="3" max="12" step="1" value="5" />
+            </div>
+            <div class="workflow-field">
+              <label for="wf-progress-pace">Level Pace Multiplier <output id="wf-progress-pace-val">0.40</output></label>
+              <input type="range" id="wf-progress-pace" min="0.15" max="2.00" step="0.05" value="0.40" />
+            </div>
+            <div class="workflow-field">
+              <label for="wf-obstacle-speed">Asteroid Speed Scale <output id="wf-obstacle-speed-val">0.82</output></label>
+              <input type="range" id="wf-obstacle-speed" min="0.40" max="1.80" step="0.05" value="0.82" />
+            </div>
+            <div class="workflow-field">
+              <label for="wf-obstacle-gap">Asteroid Wave Gap Scale <output id="wf-obstacle-gap-val">1.30</output></label>
+              <input type="range" id="wf-obstacle-gap" min="0.50" max="2.50" step="0.05" value="1.30" />
+            </div>
+            <div class="workflow-field">
+              <label for="wf-distractor-rate">Distractor Rate Scale <output id="wf-distractor-rate-val">0.55</output></label>
+              <input type="range" id="wf-distractor-rate" min="0.20" max="2.00" step="0.05" value="0.55" />
+            </div>
+            <div class="workflow-field">
+              <label for="wf-shield-focus">Shield Wave Focus Hold (sec) <output id="wf-shield-focus-val">15</output></label>
+              <input type="range" id="wf-shield-focus" min="3" max="35" step="1" value="15" />
+            </div>
+            <div class="workflow-field">
+              <label for="wf-shield-cooldown">Shield Wave Cooldown (sec) <output id="wf-shield-cooldown-val">24</output></label>
+              <input type="range" id="wf-shield-cooldown" min="4" max="60" step="2" value="24" />
+            </div>
+            <div class="workflow-field">
+              <label for="wf-safedock-sustained">Safe Dock Fatigue Hold (sec) <output id="wf-safedock-sustained-val">10</output></label>
+              <input type="range" id="wf-safedock-sustained" min="2" max="30" step="1" value="10" />
+            </div>
+            <div class="workflow-field">
+              <label for="wf-safedock-hits">Safe Dock Hit Overload <output id="wf-safedock-hits-val">3</output></label>
+              <input type="range" id="wf-safedock-hits" min="2" max="8" step="1" value="3" />
+            </div>
+            <div class="workflow-field">
+              <label for="wf-safedock-window">Safe Dock Hit Window (sec) <output id="wf-safedock-window-val">30</output></label>
+              <input type="range" id="wf-safedock-window" min="10" max="90" step="5" value="30" />
+            </div>
+            <div class="workflow-field">
+              <label for="wf-safedock-cooldown">Safe Dock Cooldown (sec) <output id="wf-safedock-cooldown-val">35</output></label>
+              <input type="range" id="wf-safedock-cooldown" min="10" max="90" step="5" value="35" />
+            </div>
+            <div class="workflow-field">
+              <label for="wf-safedock-duration">Safe Dock Duration (sec) <output id="wf-safedock-duration-val">10</output></label>
+              <input type="range" id="wf-safedock-duration" min="5" max="20" step="1" value="10" />
+            </div>
+            <div class="workflow-field">
+              <label for="wf-event-gap">Anti-Overlap Event Gap (sec) <output id="wf-event-gap-val">8</output></label>
+              <input type="range" id="wf-event-gap" min="0" max="25" step="1" value="8" />
+            </div>
+          </div>
+
+          <div class="workflow-form-footer">
+            <button id="workflow-reset-btn" type="button" class="workflow-reset-btn">↺ Reset Defaults</button>
+            <span class="workflow-hint">Calm defaults avoid back-to-back events &amp; give forgiving progression</span>
+          </div>
+        </form>
+      </div>
     </div>
   </div>
 
@@ -663,7 +747,7 @@
         <!-- High Upper-Canopy Telemetry, Progress & Live EEG Status Console (clear of center cosmos & planets) -->
         <a-plane id="vr-hud-console" position="0 0.59 -0.96" rotation="18 0 0" width="0.96" height="0.21"
                  material="color: #06182c; opacity: 0.84; shader: flat; transparent: true">
-          <a-text id="vr-hud-stats" value="DODGED: 0   HULL: 0/3   TIME: 00:00   PTS: 0"
+          <a-text id="vr-hud-stats" value="DODGED: 0   HULL: 0/5   TIME: 00:00   PTS: 0"
                   align="center" anchor="center" position="0 0.065 0.005" width="0.88" wrap-count="46" color="#eaf6ff"></a-text>
           <a-text id="vr-hud-level" value="LVL 1   0%"
                   align="left" anchor="left" position="-0.42 0.015 0.005" width="0.42" wrap-count="20" color="#7fe4ff"></a-text>

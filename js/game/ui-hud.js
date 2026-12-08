@@ -10,10 +10,33 @@ class GameHudUI {
 
     // Overlay & menu DOM
     this.screen = document.getElementById('screen');
+    this.panelIcon = document.getElementById('panel-icon');
     this.title = document.getElementById('screen-title');
     this.description = document.getElementById('screen-description');
     this.button = document.getElementById('start-button');
+    this.restartButton = document.getElementById('restart-button');
     this.preflightSelection = document.getElementById('preflight-selection');
+    this.workflowEntry = document.getElementById('workflow-settings-entry');
+    this.workflowToggleBtn = document.getElementById('workflow-settings-toggle');
+    this.workflowForm = document.getElementById('workflow-settings-form');
+    this.workflowResetBtn = document.getElementById('workflow-reset-btn');
+    this.workflowPresetBadge = document.getElementById('workflow-active-preset-label');
+    this.workflowFieldMap = [
+      ['wf-familiar-sec',       'familiarDurationSec',   0],
+      ['wf-max-hull',           'maxHullHits',           0],
+      ['wf-progress-pace',      'progressPaceScale',     2],
+      ['wf-obstacle-speed',     'obstacleSpeedScale',    2],
+      ['wf-obstacle-gap',       'obstacleIntervalScale', 2],
+      ['wf-distractor-rate',    'distractorRateScale',   2],
+      ['wf-shield-focus',       'shieldFocusSec',        0],
+      ['wf-shield-cooldown',    'shieldCooldownSec',     0],
+      ['wf-safedock-sustained', 'safeDockSustainedSec',  0],
+      ['wf-safedock-hits',      'safeDockHitThreshold',  0],
+      ['wf-safedock-window',    'safeDockHitWindowSec',  0],
+      ['wf-safedock-cooldown',  'safeDockCooldownSec',   0],
+      ['wf-safedock-duration',  'safeDockDurationSec',   0],
+      ['wf-event-gap',          'eventGapSec',           0]
+    ];
 
     // Top telemetry stats
     this.passedEl = document.getElementById('passed');
@@ -108,6 +131,12 @@ class GameHudUI {
       if (typeof this.callbacks.onStart === 'function') this.callbacks.onStart();
     });
 
+    this.addDomListener(this.restartButton, 'click', () => {
+      if (typeof this.callbacks.onRestart === 'function') this.callbacks.onRestart();
+    });
+
+    this.bindWorkflowSettingsForm();
+
     this.addDomListener(this.audioToggleBtn, 'click', () => {
       if (typeof this.callbacks.onToggleAudio === 'function') {
         const isMuted = this.callbacks.onToggleAudio();
@@ -161,6 +190,89 @@ class GameHudUI {
     syncGroup('#space-selector .selection-card', 'space', space);
     syncGroup('#pet-selector .selection-card', 'pet', pet);
     syncGroup('#vr-view-selector .selection-card', 'vrview', vrView);
+  }
+
+  bindWorkflowSettingsForm() {
+    if (this.workflowToggleBtn && this.workflowForm) {
+      if (this.workflowForm.hidden === undefined) {
+        this.workflowForm.hidden = true;
+      }
+      this.addDomListener(this.workflowToggleBtn, 'click', (e) => {
+        if (e && e.stopPropagation) e.stopPropagation();
+        const openNow = !!this.workflowForm.hidden;
+        this.workflowForm.hidden = !openNow;
+        if (typeof this.workflowToggleBtn.setAttribute === 'function') {
+          this.workflowToggleBtn.setAttribute('aria-expanded', openNow ? 'true' : 'false');
+        }
+        if (openNow && typeof this.workflowForm.scrollIntoView === 'function') {
+          this.workflowForm.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      });
+    }
+
+    if (this.workflowForm) {
+      this.addDomListener(this.workflowForm, 'submit', (e) => {
+        if (e && e.preventDefault) e.preventDefault();
+      });
+    }
+
+    for (const [elId, key] of this.workflowFieldMap) {
+      const inputEl = document.getElementById(elId);
+      if (!inputEl) continue;
+      const handleChange = () => {
+        if (typeof this.callbacks.onUpdateWorkflowSettings === 'function') {
+          this.callbacks.onUpdateWorkflowSettings({ [key]: Number(inputEl.value) });
+        }
+      };
+      this.addDomListener(inputEl, 'input', handleChange);
+      this.addDomListener(inputEl, 'change', handleChange);
+    }
+
+    if (typeof document !== 'undefined' && typeof document.querySelectorAll === 'function') {
+      const profileBtns = document.querySelectorAll('.workflow-profile-btn');
+      profileBtns.forEach((btn) => {
+        this.addDomListener(btn, 'click', (e) => {
+          if (e && e.stopPropagation) e.stopPropagation();
+          const preset = btn.dataset && btn.dataset.wfPreset;
+          if (preset && typeof this.callbacks.onApplyWorkflowPreset === 'function') {
+            this.callbacks.onApplyWorkflowPreset(preset);
+          }
+        });
+      });
+    }
+
+    if (this.workflowResetBtn) {
+      this.addDomListener(this.workflowResetBtn, 'click', (e) => {
+        if (e && e.stopPropagation) e.stopPropagation();
+        if (typeof this.callbacks.onResetWorkflowSettings === 'function') {
+          this.callbacks.onResetWorkflowSettings();
+        }
+      });
+    }
+  }
+
+  syncWorkflowSettingsUI(settings, activePreset = 'relaxed', presetLabel = 'Relaxed Default') {
+    if (!settings) return;
+    for (const [elId, key, decimals] of this.workflowFieldMap) {
+      const val = settings[key];
+      if (val === undefined) continue;
+      const formatted = decimals > 0 ? Number(val).toFixed(decimals) : String(Math.round(Number(val)));
+      const inputEl = document.getElementById(elId);
+      if (inputEl) inputEl.value = formatted;
+      const outEl = document.getElementById(`${elId}-val`);
+      if (outEl) outEl.textContent = decimals > 0 ? `${formatted}x` : formatted;
+    }
+
+    if (this.workflowPresetBadge) {
+      this.workflowPresetBadge.textContent = presetLabel || 'Custom';
+    }
+    if (typeof document !== 'undefined' && typeof document.querySelectorAll === 'function') {
+      const profileBtns = document.querySelectorAll('.workflow-profile-btn');
+      profileBtns.forEach((btn) => {
+        const match = btn.dataset && btn.dataset.wfPreset === activePreset;
+        if (btn.classList) btn.classList.toggle('active', !!match);
+      });
+    }
   }
 
   setVREnterState(isXRActive) {
@@ -400,20 +512,28 @@ class GameHudUI {
   setStatePresentation(state, { safeDockActive, familiarActive }) {
     document.body.classList.toggle('playing', state === 'playing');
     document.body.classList.toggle('paused', state === 'paused');
-    document.body.classList.toggle('gameover', state === 'gameover');
+    document.body.classList.toggle('breach', state === 'breach');
+    document.body.classList.toggle('completed', state === 'completed');
+    document.body.classList.toggle('gameover', state === 'breach' || state === 'completed' || state === 'gameover');
     document.body.classList.toggle('safedock', safeDockActive);
 
     const labels = {
       ready: 'STANDBY',
       playing: safeDockActive ? 'AUTOPILOT (SAFE DOCK)' : (familiarActive ? 'GETTING FAMILIAR' : 'IN FLIGHT'),
       paused: 'PAUSED',
+      breach: 'HULL RECOVERY',
+      completed: 'MISSION ACCOMPLISHED',
       gameover: 'FLIGHT COMPLETED'
     };
     if (this.statusEl) {
       this.statusEl.textContent = labels[state] || state.toUpperCase();
     }
+    const hideSelectors = (state === 'paused' || state === 'breach' || state === 'completed' || state === 'gameover');
     if (this.preflightSelection) {
-      this.preflightSelection.hidden = (state === 'paused');
+      this.preflightSelection.hidden = hideSelectors;
+    }
+    if (this.workflowEntry) {
+      this.workflowEntry.hidden = (state !== 'ready');
     }
 
     // Android-only controls visibility & Pause/Continue state
@@ -449,10 +569,15 @@ class GameHudUI {
     }
   }
 
-  showOverlay({ title, description, buttonText }) {
+  showOverlay({ title, description, buttonText, showRestart = false, restartText = '↺ RESTART MISSION', icon = '✦' }) {
+    if (this.panelIcon && icon !== undefined) this.panelIcon.textContent = icon;
     if (this.title && title !== undefined) this.title.textContent = title;
     if (this.description && description !== undefined) this.description.textContent = description;
     if (this.button && buttonText !== undefined) this.button.textContent = buttonText;
+    if (this.restartButton) {
+      this.restartButton.hidden = !showRestart;
+      this.restartButton.textContent = restartText;
+    }
     if (this.screen) this.screen.hidden = false;
   }
 
@@ -532,28 +657,29 @@ class GameHudUI {
     this.hideSafeDockBanner();
     this.hideShieldWaveBanner();
     this.hideUpgradeToast();
-    document.body.classList.remove('impact', 'safedock');
+    document.body.classList.remove('impact', 'safedock', 'breach', 'completed');
     clearTimeout(this.flashTimeout);
   }
 
   syncHudState({
-    state,
-    passed,
-    hits,
-    elapsed,
-    points,
-    level,
-    progress,
+    state = 'ready',
+    passed = 0,
+    hits = 0,
+    maxHullHits = 5,
+    elapsed = 0,
+    points = 0,
+    level = 1,
+    progress = 0,
     maxLevel = 24,
-    is2xMultiplier,
-    safeDockActive,
-    familiarActive,
-    shipUpgrades,
-    selectedPet
+    is2xMultiplier = false,
+    safeDockActive = false,
+    familiarActive = false,
+    shipUpgrades = {},
+    selectedPet = 'cat'
   }) {
     if (this.passedEl) this.passedEl.textContent = passed.toLocaleString('en-US');
     if (this.hitsEl) {
-      this.hitsEl.textContent = safeDockActive ? 'SAFE DOCK' : (familiarActive ? 'CALIBRATING' : `${hits} / 3`);
+      this.hitsEl.textContent = safeDockActive ? 'SAFE DOCK' : (familiarActive ? 'CALIBRATING' : `${hits} / ${maxHullHits}`);
     }
     if (this.statusEl && state === 'playing') {
       this.statusEl.textContent = safeDockActive ? 'AUTOPILOT (SAFE DOCK)' : (familiarActive ? 'GETTING FAMILIAR' : 'IN FLIGHT');

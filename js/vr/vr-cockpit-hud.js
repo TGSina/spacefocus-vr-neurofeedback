@@ -198,6 +198,7 @@ class VRCockpitHUD {
       state,
       passed = 0,
       hits = 0,
+      maxHullHits = 5,
       elapsed = 0,
       points = 0,
       level = 1,
@@ -214,7 +215,7 @@ class VRCockpitHUD {
 
     const seconds = Math.floor(elapsed);
     const timeStr = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
-    const hullStr = safeDockActive ? 'DOCK' : (familiarActive ? 'WARM' : `${hits}/3`);
+    const hullStr = safeDockActive ? 'DOCK' : (familiarActive ? 'WARM' : `${hits}/${maxHullHits}`);
     const pct = Math.max(0, Math.min(100, Math.round(progress)));
     const statsSummary = `DODGED: ${passed}   HULL: ${hullStr}   TIME: ${timeStr}   PTS: ${points}`;
     const levelSummary = `LVL ${level}/${maxLevel}   ${pct}%`;
@@ -278,9 +279,12 @@ class VRCockpitHUD {
     } else if (state === 'paused') {
       alertValue = 'FLIGHT PAUSED · [A] RESUME  |  [R-GRIP] RESTART';
       alertColor = '#ffd166';
-    } else if (state === 'gameover') {
-      alertValue = `MISSION COMPLETE (LVL ${level} · ${points} PTS) · [A] NEW FLIGHT`;
-      alertColor = '#ff788c';
+    } else if (state === 'breach') {
+      alertValue = `HULL DEPLETED (LVL ${level}/${maxLevel}) · [A] CONTINUE MISSION  |  [R-GRIP] RESTART`;
+      alertColor = '#ffb347';
+    } else if (state === 'completed' || state === 'gameover') {
+      alertValue = `MISSION ACCOMPLISHED (${maxLevel}/${maxLevel} · ${points} PTS) · [A] ENDLESS  |  [R-GRIP] NEW`;
+      alertColor = '#4df8be';
     } else if (safeDockActive) {
       const sec = Math.ceil(Math.max(0, safeDockTimeRemaining));
       alertValue = `SAFE DOCK RECOVERY · BREATHE DEEPLY · ${sec}s`;
@@ -498,7 +502,9 @@ class VRCockpitHUD {
     if (this.menuTitleEl) {
       const titles = {
         ready: 'MISSION SETUP · POINT CONTROLLER & PULL TRIGGER',
-        paused: 'FLIGHT PAUSED · CONFIGURE OR RESUME',
+        paused: 'FLIGHT PAUSED · RESUME OR RESTART',
+        breach: `HULL DEPLETED (LVL ${hudData.level || 1}/${hudData.maxLevel || 24}) · REPAIR OR RESTART`,
+        completed: `MISSION ACCOMPLISHED! (ALL ${hudData.maxLevel || 24} SECTORS · ${hudData.points || 0} PTS)`,
         gameover: `MISSION COMPLETE (LVL ${hudData.level || 1} · ${hudData.points || 0} PTS)`
       };
       this.menuTitleEl.setAttribute('value', titles[hudData.state] || titles.ready);
@@ -520,10 +526,21 @@ class VRCockpitHUD {
 
     this.drawMenuButtonCard(this.menuTiltEl, 'HEAD-TILT STEER', headTilt ? 'ON (GENTLE)' : 'OFF (STICK)', headTilt, '#4df8be');
 
-    const primaryLabel = hudData.state === 'paused' ? '▶ RESUME FLIGHT'
-      : (hudData.state === 'gameover' ? '▶ LAUNCH NEW' : '▶ BEGIN FLIGHT');
-    this.drawMenuButtonCard(this.menuPrimaryEl, primaryLabel, 'OR PRESS [A]', true, '#4df8be');
-    this.drawMenuButtonCard(this.menuRestartEl, '↺ RESTART', 'RESET TO LVL 1', false, '#ffd166');
+    let primaryLabel = '▶ BEGIN FLIGHT';
+    let primarySub = 'OR PRESS [A]';
+    let restartSub = 'RESET TO LVL 1';
+    if (hudData.state === 'paused') {
+      primaryLabel = '▶ RESUME FLIGHT';
+      primarySub = 'KEEP PROGRESS · [A]';
+    } else if (hudData.state === 'breach') {
+      primaryLabel = '▶ CONTINUE MISSION';
+      primarySub = 'REPAIR HULL & KEEP LVL';
+    } else if (hudData.state === 'completed' || hudData.state === 'gameover') {
+      primaryLabel = '▶ CONTINUE FLIGHT';
+      primarySub = 'ENDLESS MODE · [A]';
+    }
+    this.drawMenuButtonCard(this.menuPrimaryEl, primaryLabel, primarySub, true, '#4df8be');
+    this.drawMenuButtonCard(this.menuRestartEl, '↺ RESTART', restartSub, false, '#ffd166');
   }
 
   showTransientAlert(text, color = '#4ef2ff', durationMs = 2600) {

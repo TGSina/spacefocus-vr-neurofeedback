@@ -52,6 +52,25 @@ AFRAME.registerComponent('space-game', {
     this.androidSensor360 = false;
     this.mobileGyroLookEnabled = false;
 
+    // 1.5. Game Workflow & Pacing Settings (Relaxed User-Friendly Defaults)
+    this.workflow = window.WorkflowSettings ? new window.WorkflowSettings() : null;
+    this.workflowSettings = this.workflow ? this.workflow.get() : {
+      familiarDurationSec: 8,
+      maxHullHits: 5,
+      progressPaceScale: 0.40,
+      obstacleSpeedScale: 0.82,
+      obstacleIntervalScale: 1.30,
+      distractorRateScale: 0.55,
+      shieldFocusSec: 15,
+      shieldCooldownSec: 24,
+      safeDockSustainedSec: 10,
+      safeDockHitThreshold: 3,
+      safeDockHitWindowSec: 30,
+      safeDockDurationSec: 10,
+      safeDockCooldownSec: 35,
+      eventGapSec: 8
+    };
+
     // 2. EEG / Neurofeedback Subsystem (Signal Acquisition + Mapping Effects + Judge Panel)
     this.neuro = new window.NeurofeedbackSimulator();
     this.judgeShortcutsEnabled = this.neuro.isShortcutsEnabled();
@@ -77,6 +96,14 @@ AFRAME.registerComponent('space-game', {
         this.sound.resume();
         this.startOrResume();
       },
+      onRestart: () => {
+        this.sound.init();
+        this.sound.resume();
+        this.startFresh();
+      },
+      onApplyWorkflowPreset: (presetId) => this.applyWorkflowPreset(presetId),
+      onUpdateWorkflowSettings: (patch) => this.updateWorkflowSettings(patch),
+      onResetWorkflowSettings: () => this.resetWorkflowSettings(),
       onToggleAudio: () => {
         this.sound.init();
         return this.sound.toggleMute();
@@ -165,12 +192,21 @@ AFRAME.registerComponent('space-game', {
     this.safeDockTimeRemaining = 0;
     this.shieldWaveAnimTime = 0;
     this.shieldWaveActive = false;
+    this.pendingAutoShieldWave = false;
+    this.recoveryGraceRemaining = 0;
+    this.sustainedFatigueTimer = 0;
+    this.recentHitTimes = [];
+    this.lastSafeDockTime = -1000;
+    this.lastShieldWaveTime = -1000;
+    this.lastMajorEventTime = -1000;
 
     // Cumulative Progression & Gift Milestone Spacing (Every 4 level upgrades up to Level 24)
     this.level = 1;
     this.maxLevel = 24;
+    this.missionCompleted = false;
+    this.maxHullHits = this.workflowSettings.maxHullHits || 5;
     this.progress = 0;
-    this.levelProgressScale = 0.72;
+    this.levelProgressScale = this.workflowSettings.progressPaceScale || 0.40;
     this.levelsPerGift = 4;
     this.levelUpgradesCount = 0;
 
@@ -181,8 +217,8 @@ AFRAME.registerComponent('space-game', {
     this.lastShipX = 0;
     this.lastShipY = 0;
 
-    // Getting Familiar Warmup Phase (5 to 10 seconds calibration at session start)
-    this.familiarDuration = 8.0;
+    // Getting Familiar Warmup Phase
+    this.familiarDuration = this.workflowSettings.familiarDurationSec || 8.0;
     this.familiarTimeRemaining = 0;
     this.familiarActive = false;
 
@@ -244,6 +280,64 @@ AFRAME.registerComponent('space-game', {
     this.updatePetVisibility();
     this.applyVrViewSelection(this.selectedVrView);
     this.reset();
+    this.applyWorkflowSettings();
+  },
+
+  applyWorkflowSettings: function () {
+    const wf = this.workflow ? this.workflow.get() : this.workflowSettings;
+    this.workflowSettings = { ...wf };
+    this.familiarDuration = wf.familiarDurationSec;
+    this.maxHullHits = wf.maxHullHits;
+    this.levelProgressScale = wf.progressPaceScale;
+    if (this.neuro && this.neuro.effects) {
+      this.neuro.effects.requiredFocusDuration = wf.shieldFocusSec;
+    }
+    if (this.ui && typeof this.ui.syncWorkflowSettingsUI === 'function') {
+      this.ui.syncWorkflowSettingsUI(
+        wf,
+        this.workflow ? this.workflow.activePreset : 'relaxed',
+        this.workflow ? this.workflow.getActivePresetLabel() : 'Custom'
+      );
+    }
+    if (this.state && this.passed !== undefined) {
+      this.updateHud();
+    }
+  },
+
+  updateWorkflowSettings: function (patch) {
+    if (this.workflow) {
+      this.workflow.update(patch);
+    } else {
+      this.workflowSettings = { ...this.workflowSettings, ...patch };
+    }
+    this.applyWorkflowSettings();
+    return this.workflowSettings;
+  },
+
+  applyWorkflowPreset: function (presetId) {
+    if (this.workflow) {
+      this.workflow.applyPreset(presetId);
+    }
+    this.applyWorkflowSettings();
+    return this.workflowSettings;
+  },
+
+  resetWorkflowSettings: function () {
+    if (this.workflow) {
+      this.workflow.resetDefaults();
+    }
+    this.applyWorkflowSettings();
+    return this.workflowSettings;
+  },
+
+  canAutoTriggerMajorEvent: function () {
+    const gapSec = Number(this.workflowSettings.eventGapSec ?? 8);
+    if ((this.elapsed - this.lastMajorEventTime) < gapSec) {
+      return false;
+    }
+    const upgradeVisible = this.ui && this.ui.upgradeToastBanner && !this.ui.upgradeToastBanner.hidden;
+    const waveVisible = this.ui && this.ui.shieldWaveBanner && !this.ui.shieldWaveBanner.hidden;
+    return !upgradeVisible && !waveVisible;
   },
 
   syncAndroid360State: function () {
@@ -331,6 +425,7 @@ AFRAME.registerComponent('space-game', {
     this.elapsed = 0;
     this.lastImpact = -100;
     this.level = 1;
+    this.missionCompleted = false;
     this.progress = 0;
     this.levelUpgradesCount = 0;
     this.familiarActive = false;
@@ -338,6 +433,13 @@ AFRAME.registerComponent('space-game', {
     this.safeDockActive = false;
     this.safeDockTimeRemaining = 0;
     this.shieldWaveActive = false;
+    this.pendingAutoShieldWave = false;
+    this.recoveryGraceRemaining = 0;
+    this.sustainedFatigueTimer = 0;
+    this.recentHitTimes = [];
+    this.lastSafeDockTime = -1000;
+    this.lastShieldWaveTime = -1000;
+    this.lastMajorEventTime = -1000;
     this.stationaryDuration = 0;
     this.isStationary = false;
     this.lastShipX = 0;
@@ -376,9 +478,11 @@ AFRAME.registerComponent('space-game', {
     this.updateHud();
 
     this.ui.showOverlay({
+      icon: '✦',
       title: 'Mission Setup & Calibration',
-      description: 'Configure your spaceship model, cosmic atmosphere, and cockpit companion before launch. Real-time cognitive parameters alter agility and rewards dynamically.',
-      buttonText: 'BEGIN FLIGHT'
+      description: 'Configure your spaceship model, cosmic atmosphere, cockpit companion, and calm pacing before launch. Cognitive parameters dynamically adapt flight & rewards.',
+      buttonText: 'BEGIN FLIGHT →',
+      showRestart: false
     });
   },
 
@@ -417,12 +521,15 @@ AFRAME.registerComponent('space-game', {
     this.familiarTimeRemaining = 0;
     this.ui.hideFamiliarBanner();
 
-    // Dispatch first wave of obstacles from deep distance
-    this.asteroids.spawnClock = 1.0;
-    this.asteroids.spawn(-65, (Math.random() - 0.5) * 8.0, (Math.random() - 0.5) * 4.0);
+    // Gentle transition into flight corridor: dispatch first distant asteroid with ZERO fake upgrade toast
+    const intervalScale = (this.workflowSettings && this.workflowSettings.obstacleIntervalScale) || 1.3;
+    this.asteroids.spawnClock = 1.8 * intervalScale;
+    this.asteroids.spawn(-78, (Math.random() - 0.5) * 8.0, (Math.random() - 0.5) * 4.0);
+    this.lastMajorEventTime = this.elapsed;
 
-    this.sound.playLevelUp();
-    this.showUpgradeToast('CORRIDOR ENGAGED', 'Getting familiar complete! Asteroid obstacles now incoming.');
+    if (this.vrHud && this.vrHud.visible) {
+      this.vrHud.showTransientAlert('FLIGHT CORRIDOR ENGAGED · STEER CALMLY', '#7fe4ff', 1800);
+    }
 
     this.setState('playing');
     this.updateHud();
@@ -433,18 +540,107 @@ AFRAME.registerComponent('space-game', {
       this.setState('playing');
       this.ui.hideOverlay();
       this.updateHud();
+    } else if (this.state === 'breach') {
+      this.continueAfterBreach();
+    } else if (this.state === 'completed' || this.state === 'gameover') {
+      this.continueAfterCompletion();
     } else {
       this.startFresh();
     }
+  },
+
+  continueAfterBreach: function () {
+    this.hits = 0;
+    this.sustainedFatigueTimer = 0;
+    this.recentHitTimes = [];
+    this.recoveryGraceRemaining = 3.5;
+    this.lastImpact = this.elapsed;
+    if (this.neuro) {
+      this.neuro.consecutiveHits = 0;
+      if (this.neuro.values) {
+        this.neuro.values.fatigue = Math.max(0.15, (this.neuro.values.fatigue || 0.3) * 0.5);
+      }
+      if (this.neuro.panel) {
+        this.neuro.panel.updateSliderUI('fatigue', false);
+        this.neuro.panel.render();
+      }
+    }
+    if (this.asteroids) {
+      this.asteroids.clearAllInFront();
+      const intervalScale = (this.workflowSettings && this.workflowSettings.obstacleIntervalScale) || 1.3;
+      this.asteroids.spawnClock = 2.0 * intervalScale;
+    }
+    this.setState('playing');
+    this.ui.hideOverlay();
+    this.sound.playAvoid(1.2);
+    if (this.vrHud && this.vrHud.visible) {
+      this.vrHud.showTransientAlert(`HULL REPAIRED · CONTINUING LEVEL ${this.level}`, '#7fe4ff', 2200);
+    }
+    this.updateHud();
+  },
+
+  continueAfterCompletion: function () {
+    this.hits = 0;
+    this.sustainedFatigueTimer = 0;
+    this.recentHitTimes = [];
+    this.recoveryGraceRemaining = 3.5;
+    this.lastImpact = this.elapsed;
+    this.missionCompleted = true;
+    if (this.asteroids) {
+      this.asteroids.clearAllInFront();
+      const intervalScale = (this.workflowSettings && this.workflowSettings.obstacleIntervalScale) || 1.3;
+      this.asteroids.spawnClock = 2.0 * intervalScale;
+    }
+    this.setState('playing');
+    this.ui.hideOverlay();
+    this.updateHud();
+  },
+
+  triggerHullBreach: function () {
+    this.setState('breach');
+    if (this.distractors) this.distractors.clearAll();
+    this.ui.showOverlay({
+      icon: '🛡',
+      title: 'Hull Shield Depleted',
+      description: `Paused for shield repair at Level ${this.level} / ${this.maxLevel} (${this.passed} asteroids avoided · ${this.points.toLocaleString()} neuro points). Continue your current mission with full shields or restart fresh from Level 1.`,
+      buttonText: '▶ CONTINUE MISSION (REPAIR HULL)',
+      showRestart: true,
+      restartText: '↺ RESTART FROM LEVEL 1'
+    });
+    this.updateHud();
+  },
+
+  completeMission: function () {
+    if (this.missionCompleted) return;
+    this.missionCompleted = true;
+    this.progress = 100;
+    this.points += 500;
+    this.sound.playLevelUp();
+    if (this.xrInput && this.platform && this.platform.isXRActive) {
+      this.xrInput.pulseHaptics(0.65, 160);
+    }
+    this.setState('completed');
+    this.ui.showOverlay({
+      icon: '★',
+      title: 'Mission Accomplished!',
+      description: `All ${this.maxLevel} cosmic sectors cleared! Avoided ${this.passed} asteroids and earned ${this.points.toLocaleString()} neuro points (+500 sector mastery bonus). Continue in Endless Flight or launch a new mission.`,
+      buttonText: '▶ CONTINUE ENDLESS FLIGHT',
+      showRestart: true,
+      restartText: '↺ LAUNCH NEW MISSION'
+    });
+    this.updateHud();
   },
 
   togglePause: function () {
     if (this.state === 'playing') {
       this.setState('paused');
       this.ui.showOverlay({
+        icon: '⏸',
         title: 'Flight Paused',
-        description: 'Neurofeedback signals holding state. Press P or click Resume to continue.',
-        buttonText: 'RESUME FLIGHT'
+        description: `Paused at Level ${this.level} / ${this.maxLevel} (${Math.round(this.progress)}% · Hull ${this.hits} / ${this.maxHullHits}). Resume to keep your progress or restart from Level 1.`,
+        buttonText: '▶ RESUME FLIGHT',
+        showRestart: true,
+        restartText: '↺ RESTART MISSION'
       });
       this.updateHud();
     } else if (this.state === 'paused') {
@@ -587,7 +783,11 @@ AFRAME.registerComponent('space-game', {
     if (this.safeDockActive || this.state !== 'playing') return;
 
     this.safeDockActive = true;
-    this.safeDockTimeRemaining = 12.0;
+    this.safeDockTimeRemaining = (this.workflowSettings && this.workflowSettings.safeDockDurationSec) || 10.0;
+    this.lastSafeDockTime = this.elapsed;
+    this.lastMajorEventTime = this.elapsed;
+    this.sustainedFatigueTimer = 0;
+    this.recentHitTimes = [];
 
     // Mode Overlap Protection
     if (this.familiarActive) {
@@ -650,6 +850,9 @@ AFRAME.registerComponent('space-game', {
 
     this.shieldWaveActive = true;
     this.shieldWaveAnimTime = 0;
+    this.pendingAutoShieldWave = false;
+    this.lastShieldWaveTime = this.elapsed;
+    this.lastMajorEventTime = this.elapsed;
 
     this.asteroids.clearAllInFront();
 
@@ -658,12 +861,12 @@ AFRAME.registerComponent('space-game', {
     }
     this.neuro.onShieldWaveDischarged();
 
-    this.addProgress(this.neuro.getShieldWaveProgressBoost());
+    this.addProgress(this.neuro.getShieldWaveProgressBoost() * (this.levelProgressScale || 0.40));
     this.sound.playShieldWave();
     this.ui.showShieldWaveBanner();
     this.cockpitFx.setShieldWaveVisible(true);
     if (this.vrHud && this.vrHud.visible) {
-      this.vrHud.showTransientAlert('SHIELD WAVE DISCHARGED! +15% PROGRESS', '#4ef2ff', 2600);
+      this.vrHud.showTransientAlert('SHIELD WAVE DISCHARGED! OBSTACLES CLEARED', '#4ef2ff', 2600);
     }
     if (this.xrInput && this.platform && this.platform.isXRActive) {
       this.xrInput.pulseHaptics(0.45, 95);
@@ -824,6 +1027,7 @@ AFRAME.registerComponent('space-game', {
   },
 
   showUpgradeToast: function (titleText, descText) {
+    this.lastMajorEventTime = this.elapsed;
     this.ui.showUpgradeToast(titleText, descText, this.safeDockActive);
     if (!this.safeDockActive && this.vrHud && this.vrHud.visible) {
       this.vrHud.showTransientAlert(`UPGRADE: ${titleText}`, '#4df8be', 2800);
@@ -833,7 +1037,11 @@ AFRAME.registerComponent('space-game', {
   levelUp: function () {
     if (this.state !== 'playing' || this.safeDockActive) return;
     if (this.level >= this.maxLevel) {
-      this.progress = 100;
+      if (!this.missionCompleted) {
+        this.completeMission();
+      } else {
+        this.progress = 100;
+      }
       return;
     }
     this.level++;
@@ -847,13 +1055,13 @@ AFRAME.registerComponent('space-game', {
       this.points += 300;
       this.showUpgradeToast('NEURAL VANGUARD TIER (LVL 20)', '+300 Neuro Focus Surge Awarded!');
     } else if (this.level === this.maxLevel) {
-      this.points += 500;
-      this.showUpgradeToast('COSMIC MASTER REACHED (LVL 24)', '+500 Peak Mastery Bonus Awarded!');
+      this.points += 350;
+      this.showUpgradeToast('FINAL SECTOR REACHED (LVL 24)', 'Clear this final sector to complete your mission!');
     }
   },
 
   onHit: function () {
-    if (this.state !== 'playing' || this.safeDockActive) return;
+    if (this.state !== 'playing' || this.safeDockActive || this.recoveryGraceRemaining > 0) return;
     if (this.elapsed - this.lastImpact < 0.65) return;
 
     this.lastImpact = this.elapsed;
@@ -864,20 +1072,29 @@ AFRAME.registerComponent('space-game', {
       this.xrInput.pulseHaptics(0.70, 120);
     }
 
-    // Check if fatigue or consecutive hits trigger Safe Dock
-    const shouldSafeDock = this.neuro.registerCollision(this.elapsed);
-    if (shouldSafeDock && this.hits < 3) {
-      this.triggerSafeDock('Fatigue overload / consecutive impacts');
+    // Track collision fatigue & longer impact history window
+    this.neuro.registerCollision(this.elapsed);
+    const windowSec = (this.workflowSettings && this.workflowSettings.safeDockHitWindowSec) || 30;
+    this.recentHitTimes = this.recentHitTimes.filter((t) => (this.elapsed - t) <= windowSec);
+    this.recentHitTimes.push(this.elapsed);
+
+    const maxHits = this.maxHullHits || 5;
+    if (this.hits >= maxHits) {
+      this.triggerHullBreach();
       return;
     }
 
-    if (this.hits >= 3) {
-      this.setState('gameover');
-      this.ui.showOverlay({
-        title: 'Mission Complete',
-        description: `Completed flight with ${this.passed} asteroids avoided, reaching Level ${this.level} and earning ${this.points.toLocaleString()} neuro points. Select a configuration or press R to launch again.`,
-        buttonText: 'LAUNCH NEW MISSION'
-      });
+    // Only auto-engage Safe Dock after sustained fatigue OR enough impacts within the tracking window
+    const hitThreshold = (this.workflowSettings && this.workflowSettings.safeDockHitThreshold) || 3;
+    const fatigueThreshold = (this.workflowSettings && this.workflowSettings.safeDockSustainedSec) || 10;
+    const safeDockCooldown = (this.workflowSettings && this.workflowSettings.safeDockCooldownSec) || 35;
+    const cooldownOk = (this.elapsed - this.lastSafeDockTime) >= safeDockCooldown;
+
+    if ((this.recentHitTimes.length >= hitThreshold || this.sustainedFatigueTimer >= fatigueThreshold) &&
+        cooldownOk &&
+        this.canAutoTriggerMajorEvent()) {
+      this.triggerSafeDock('Sustained impact & fatigue recovery');
+      return;
     }
     this.updateHud();
   },
@@ -897,6 +1114,7 @@ AFRAME.registerComponent('space-game', {
       state: this.state,
       passed: this.passed,
       hits: this.hits,
+      maxHullHits: this.maxHullHits || 5,
       elapsed: this.elapsed,
       points: this.points,
       level: this.level,
@@ -926,6 +1144,10 @@ AFRAME.registerComponent('space-game', {
     if (this.state !== 'playing' || !deltaMs) return;
     const dt = Math.min(deltaMs / 1000, 0.05);
     this.elapsed += dt;
+    if (this.recoveryGraceRemaining > 0) {
+      this.recoveryGraceRemaining = Math.max(0, this.recoveryGraceRemaining - dt);
+    }
+    const wf = this.workflowSettings;
 
     // 1. Acquire Signals & Compute All Neurofeedback Directives
     const directives = this.neuro.step(dt, {
@@ -938,9 +1160,22 @@ AFRAME.registerComponent('space-game', {
       this.addProgress(dt * directives.progression.continuousProgressRate * this.levelProgressScale);
     }
 
-    // Check if fatigue crossed critical threshold
-    if (directives.triggerSafeDock && !this.safeDockActive) {
-      this.triggerSafeDock('Judge Fatigue Override');
+    // Track sustained fatigue/low-attention over time (no instant ambush on brief dips)
+    const sig = directives.signals || this.neuro.values || {};
+    const fatigueStrain = !this.safeDockActive && !this.familiarActive &&
+      (sig.fatigue >= 0.78 || (sig.attention < 0.35 && sig.fatigue >= 0.65));
+    if (fatigueStrain) {
+      this.sustainedFatigueTimer += dt;
+    } else if (!this.safeDockActive) {
+      this.sustainedFatigueTimer = Math.max(0, this.sustainedFatigueTimer - dt * 0.6);
+    }
+    const safeDockCooldownOk = (this.elapsed - this.lastSafeDockTime) >= (wf.safeDockCooldownSec || 35);
+    if (!this.safeDockActive &&
+        !this.familiarActive &&
+        safeDockCooldownOk &&
+        this.sustainedFatigueTimer >= (wf.safeDockSustainedSec || 10) &&
+        this.canAutoTriggerMajorEvent()) {
+      this.triggerSafeDock('Sustained Cognitive Fatigue Recovery');
     }
 
     // 2. Apply Flight Kinematics Directives to 3D Ship
@@ -1000,14 +1235,26 @@ AFRAME.registerComponent('space-game', {
       this.cockpitFx.updateSafeDockShieldRotation(dt);
     }
 
-    // 7. Environmental Distractors & Impulse Control Evaluation
+    // 7. Environmental Distractors & Impulse Control Evaluation (Cooldown + Anti-Overlap Gated)
     if (!this.safeDockActive && !this.familiarActive) {
-      this.distractors.updateWithDirectives(dt, directives.distractors);
+      const distRate = Math.max(0.2, Number(wf.distractorRateScale) || 0.55);
+      const scaledDistractors = {
+        ...directives.distractors,
+        spawnInterval: (directives.distractors.spawnInterval || 4.0) / distRate
+      };
+      this.distractors.updateWithDirectives(dt, scaledDistractors);
+
+      const shieldCooldownOk = (this.elapsed - this.lastShieldWaveTime) >= (wf.shieldCooldownSec || 24);
+      const canAccumulateImpulse = shieldCooldownOk && !this.shieldWaveActive && !this.pendingAutoShieldWave;
       const hasActiveDistractors = this.distractors.distractors.length > 0;
-      if (this.neuro.stepImpulseControl(dt, hasActiveDistractors, {
-        safeDockActive: this.safeDockActive,
+      const impulseReady = this.neuro.stepImpulseControl(dt, hasActiveDistractors, {
+        safeDockActive: this.safeDockActive || !canAccumulateImpulse,
         gettingFamiliar: this.familiarActive
-      })) {
+      });
+      if (impulseReady) {
+        this.pendingAutoShieldWave = true;
+      }
+      if (this.pendingAutoShieldWave && this.canAutoTriggerMajorEvent()) {
         this.triggerShieldWave();
       }
     }
@@ -1021,10 +1268,14 @@ AFRAME.registerComponent('space-game', {
       );
     }
 
-    // 9. Asteroid Field with Workload-Mapped Modifiers, Level Severity Ramp & Active Bounds
+    // 9. Asteroid Field with Workload-Mapped Modifiers, Workflow Pace Scaling & Active Bounds
     const activeBounds = this.ship.getPlayableBounds();
+    const obsSpeedScale = ((directives.obstacles && directives.obstacles.speedScale) || 1.0) * (wf.obstacleSpeedScale || 0.82);
+    const obsIntervalScale = ((directives.obstacles && directives.obstacles.intervalScale) || 1.0) * (wf.obstacleIntervalScale || 1.30);
     const obstacleMods = {
       ...directives.obstacles,
+      speedScale: obsSpeedScale,
+      intervalScale: obsIntervalScale,
       level: this.level,
       bounds: activeBounds,
       safeDock: this.safeDockActive,
@@ -1050,7 +1301,7 @@ AFRAME.registerComponent('space-game', {
         : { speedMult: 1.0 };
       this.corridorRails.update(
         dt,
-        this.asteroids.baseTravelSpeed * ((directives.obstacles && directives.obstacles.speedScale) || 1.0) * lvlProfile.speedMult
+        this.asteroids.baseTravelSpeed * obsSpeedScale * lvlProfile.speedMult
       );
     }
     this.cockpitFx.updateCompanions(dt, this.elapsed);

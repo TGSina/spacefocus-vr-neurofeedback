@@ -107,6 +107,35 @@ global.document = {
         classList: { add() {}, remove() {} }
       }));
     }
+    if (sel === '.workflow-profile-btn') {
+      if (!this._wfProfileBtns) {
+        this._wfProfileBtns = ['relaxed', 'gentle', 'testing'].map(preset => {
+          const listeners = {};
+          return {
+            dataset: { wfPreset: preset },
+            classList: {
+              classes: new Set(preset === 'relaxed' ? ['active'] : []),
+              add(c) { this.classes.add(c); },
+              remove(c) { this.classes.delete(c); },
+              toggle(c, v) { if (v === undefined) v = !this.classes.has(c); if (v) this.classes.add(c); else this.classes.delete(c); return v; },
+              has(c) { return this.classes.has(c); }
+            },
+            addEventListener(t, fn) {
+              if (!listeners[t]) listeners[t] = [];
+              listeners[t].push(fn);
+            },
+            removeEventListener(t, fn) {
+              if (listeners[t]) listeners[t] = listeners[t].filter(f => f !== fn);
+            },
+            dispatchEvent(ev) {
+              const type = ev.type || ev;
+              if (listeners[type]) listeners[type].forEach(fn => fn(ev));
+            }
+          };
+        });
+      }
+      return this._wfProfileBtns;
+    }
     return [];
   },
   createElement(tag) {
@@ -192,6 +221,7 @@ require('../js/vr/asteroids.js');
 require('../js/vr/corridor-rails.js');
 require('../js/vr/environment.js');
 require('../js/vr/distractors.js');
+require('../js/game/workflow-settings.js');
 require('../js/game/ui-hud.js');
 require('../js/game/game.js');
 
@@ -806,25 +836,40 @@ if (modGame.ui.cockpitFog.style.opacity !== '0.425') {
 console.log('PASS: External EEG stream provider cleanly drives 3D game & HUD directives without modifying VR modules');
 
 // 3. Shield Wave triggered via decoupled NeuroEffectEngine impulse control loop
+// Under Calm Default (15s focus hold), 4s must NOT ambush player with Shield Wave
 modGame.neuro.setSignalProvider({
   sample() {
     return { attention: 0.85, relaxation: 0.70, cognitiveLoad: 0.40, distractionLevel: 0.85 };
   }
 });
-// Advance enough frames (3.5s / 0.05s = 70 frames) to trigger Shield Wave
-let waveFired = false;
+let prematureWave = false;
 for (let i = 0; i < 80; i++) {
   modGame.ship.keys.add('KeyA');
   modGame.tick(100 + i * 50, 50);
+  if (modGame.shieldWaveActive) {
+    prematureWave = true;
+    break;
+  }
+}
+if (prematureWave) {
+  throw new Error('FAIL: Under Calm Default pacing, Shield Wave should NOT trigger prematurely within 4.0s');
+}
+// With shorter focus threshold configured via WorkflowSettings, sustained focus triggers Shield Wave cleanly
+modGame.updateWorkflowSettings({ shieldFocusSec: 3.5, shieldCooldownSec: 6, eventGapSec: 0 });
+modGame.lastShieldWaveTime = -100;
+let waveFired = false;
+for (let i = 0; i < 80; i++) {
+  modGame.ship.keys.add('KeyA');
+  modGame.tick(4200 + i * 50, 50);
   if (modGame.shieldWaveActive) {
     waveFired = true;
     break;
   }
 }
 if (!waveFired) {
-  throw new Error('FAIL: Decoupled NeuroEffectEngine impulse control did not trigger Shield Wave under sustained focus');
+  throw new Error('FAIL: Decoupled NeuroEffectEngine impulse control did not trigger Shield Wave after configured focus duration');
 }
-console.log('PASS: Decoupled impulse control (NeuroEffectEngine -> Game -> Shield Wave) triggers cleanly');
+console.log('PASS: Decoupled impulse control respects WorkflowSettings focus hold & cooldown cleanly');
 modGame.neuro.setSignalProvider(null);
 
 console.log('\n--- TEST 11: ANDROID MOBILE (ANALOG JOYSTICK, 360 VR/SENSORS, PAUSE, PORTRAIT/LANDSCAPE FOV) ---');
@@ -1541,6 +1586,172 @@ questGame.ship.setHeadTiltAssist(false);
 sceneEl.xrSession = null;
 sceneEl.dispatchEvent({ type: 'exit-vr' });
 console.log('PASS: Milestone 4 + Level 1-24 Gentle Ramp + 3rd-Person Oval Window Fixes verified!');
+
+console.log('\n--- TEST 16: CALM WORKFLOW PACING, ANTI-OVERLAP, CONTINUE VS RESTART & WORKFLOW SETTINGS FORM ---');
+const wfGame = Object.create(global.__component);
+wfGame.init();
+
+// 1. Verify Relaxed Defaults & Zero Fake Upgrade Toast right after Getting Familiar ends
+const defaults = wfGame.workflow.get();
+if (defaults.maxHullHits !== 5 || defaults.shieldFocusSec !== 15 ||
+    defaults.safeDockSustainedSec !== 10 || defaults.safeDockHitThreshold !== 3 ||
+    defaults.eventGapSec !== 8 || defaults.progressPaceScale !== 0.4) {
+  throw new Error(`FAIL: Unexpected Relaxed Default workflow settings: ${JSON.stringify(defaults)}`);
+}
+
+const upgradeBanner = document.getElementById('upgrade-toast-banner');
+upgradeBanner.hidden = true;
+wfGame.startFresh();
+wfGame.skipGettingFamiliar();
+if (upgradeBanner.hidden !== true) {
+  throw new Error('FAIL: Ending Getting Familiar calibration must NOT show MID-SESSION UPGRADE banner right at game start!');
+}
+console.log('PASS: Warmup transitions smoothly into corridor with ZERO false upgrade/achievement banner');
+
+// 2. Verify Long-Window Fatigue & Impact Tracking (2 quick hits OR 1 frame high fatigue must NOT ambush with Safe Dock)
+wfGame.elapsed = 20.0; // Clear initial eventGapSec from warmup transition
+wfGame.lastMajorEventTime = -100;
+wfGame.lastSafeDockTime = -100;
+wfGame.onHit();
+wfGame.elapsed += 1.0;
+wfGame.onHit();
+if (wfGame.safeDockActive || wfGame.hits !== 2 || wfGame.state !== 'playing') {
+  throw new Error(`FAIL: 2 hits should not force Safe Dock or end game early (safeDock=${wfGame.safeDockActive}, hits=${wfGame.hits}, state=${wfGame.state})`);
+}
+// Brief fatigue spike (2s) stays manual; sustained fatigue (>= 10s) triggers Safe Dock cleanly
+wfGame.neuro.values.fatigue = 0.90;
+for (let f = 0; f < 40; f++) { // 2.0s
+  wfGame.ship.keys.add('KeyD');
+  wfGame.tick(21000 + f * 50, 50);
+}
+if (wfGame.safeDockActive) {
+  throw new Error('FAIL: 2s brief fatigue spike must NOT prematurely hijack player into Safe Dock');
+}
+for (let f = 0; f < 170; f++) { // +8.5s => >10s total sustained fatigue
+  wfGame.ship.keys.add('KeyD');
+  wfGame.tick(23000 + f * 50, 50);
+  if (wfGame.safeDockActive) break;
+}
+if (!wfGame.safeDockActive) {
+  throw new Error('FAIL: Sustained 10s+ high cognitive fatigue should trigger Safe Dock recovery cleanly');
+}
+wfGame.endSafeDock();
+console.log('PASS: Safe Dock evaluates sustained fatigue & extended impact window instead of instant ambush');
+
+// 3. Anti-Overlap Gap & Cooldown: Upgrade toast blocks immediate auto Shield Wave within eventGapSec
+wfGame.neuro.values.fatigue = 0.15;
+wfGame.neuro.values.attention = 0.90;
+wfGame.neuro.values.distractionLevel = 0.85;
+wfGame.awardMidSessionGift(); // fires upgrade toast & sets lastMajorEventTime = wfGame.elapsed
+wfGame.neuro.effects.requiredFocusDuration = 0.2;
+wfGame.lastShieldWaveTime = -100;
+wfGame.tick(35000, 50);
+wfGame.tick(35050, 50);
+wfGame.tick(35100, 50);
+wfGame.tick(35150, 50);
+wfGame.tick(35200, 50);
+if (wfGame.shieldWaveActive) {
+  throw new Error('FAIL: Shield Wave must wait out eventGapSec / visible Upgrade Toast to avoid overlapping events');
+}
+console.log('PASS: Anti-overlap event gap prevents back-to-back banner/scenario collisions');
+
+// 4. Hull Depletion ('breach') BEFORE Level 24 -> Continue Mission (Repair Hull) vs Restart (Distinct Actions)
+wfGame.level = 6;
+wfGame.progress = 42;
+wfGame.points = 1250;
+wfGame.passed = 44;
+wfGame.shipUpgrades.wings = true;
+wfGame.hits = 4;
+wfGame.lastSafeDockTime = wfGame.elapsed; // cooldown prevents Safe Dock intercepting hit #5
+wfGame.lastImpact = -100;
+wfGame.onHit(); // 5th hit reaches maxHullHits (5)
+
+const overlayTitle = document.getElementById('screen-title').textContent;
+const startBtnText = document.getElementById('start-button').textContent;
+const restartBtnEl = document.getElementById('restart-button');
+if (wfGame.state !== 'breach' ||
+    overlayTitle.toLowerCase().includes('complete') ||
+    overlayTitle.toLowerCase().includes('accomplish') ||
+    !startBtnText.includes('CONTINUE') ||
+    restartBtnEl.hidden !== false) {
+  throw new Error(`FAIL: Hull depletion before Lv24 must enter 'breach' with CONTINUE + RESTART buttons, got state=${wfGame.state}, title=${overlayTitle}, btn=${startBtnText}, restartHidden=${restartBtnEl.hidden}`);
+}
+
+// Continue Mission repairs hull, preserves Level/Progress/Points/Upgrades, & grants grace immunity
+wfGame.ui.callbacks.onStart();
+if (wfGame.state !== 'playing' || wfGame.hits !== 0 || wfGame.level !== 6 ||
+    wfGame.points !== 1250 || !wfGame.shipUpgrades.wings || wfGame.recoveryGraceRemaining <= 2.0) {
+  throw new Error(`FAIL: Continuing from breach must keep Level/Score/Upgrades and repair hull, got hits=${wfGame.hits}, lvl=${wfGame.level}, pts=${wfGame.points}`);
+}
+
+// Verify VR Menu reflects Breach state with Continue Mission vs Restart
+wfGame.vrHud.setVisible(true);
+wfGame.hits = 4;
+wfGame.lastImpact = -100;
+wfGame.recoveryGraceRemaining = 0;
+wfGame.onHit();
+const vrPrimaryLabel = document.getElementById('vr-menu-primary').getAttribute('data-label') || '';
+const vrRestartLabel = document.getElementById('vr-menu-restart').getAttribute('data-label') || '';
+if (!vrPrimaryLabel.includes('CONTINUE MISSION') || !vrRestartLabel.includes('RESTART')) {
+  throw new Error(`FAIL: VR Menu in breach must offer distinct CONTINUE vs RESTART, got primary='${vrPrimaryLabel}', restart='${vrRestartLabel}'`);
+}
+
+// Restart from Level 1 resets everything cleanly
+wfGame.ui.callbacks.onRestart();
+if (wfGame.state !== 'playing' || wfGame.level !== 1 || wfGame.points !== 0 || wfGame.hits !== 0) {
+  throw new Error(`FAIL: Restart action must reset cleanly to Level 1 / 0 pts, got lvl=${wfGame.level}, pts=${wfGame.points}`);
+}
+console.log('PASS: Hull Depletion shows recovery Continue vs Restart (never false Mission Complete) & preserves progress');
+
+// 5. True Mission Accomplished ONLY after completing Level 24
+wfGame.skipGettingFamiliar();
+wfGame.level = 24;
+wfGame.progress = 99;
+wfGame.addProgress(2);
+const accomplishedTitle = document.getElementById('screen-title').textContent;
+if (wfGame.state !== 'completed' || !accomplishedTitle.includes('Accomplished')) {
+  throw new Error(`FAIL: Completing Level 24 should enter 'completed' Mission Accomplished state, got state=${wfGame.state}, title=${accomplishedTitle}`);
+}
+wfGame.ui.callbacks.onStart(); // Continue Endless Flight
+if (wfGame.state !== 'playing' || wfGame.level !== 24 || wfGame.hits !== 0) {
+  throw new Error('FAIL: Continuing after Mission Accomplished should launch Endless Flight cleanly at Lv24');
+}
+console.log('PASS: True Mission Accomplished fires exclusively after finishing all 24 levels');
+
+// 6. Start-Page "Game Workflow Settings" Toggle Button, Form Controls, Presets & Reset Defaults
+wfGame.reset();
+const wfEntry = document.getElementById('workflow-settings-entry');
+const wfToggle = document.getElementById('workflow-settings-toggle');
+const wfForm = document.getElementById('workflow-settings-form');
+const wfHullSlider = document.getElementById('wf-max-hull');
+const wfResetBtn = document.getElementById('workflow-reset-btn');
+const wfDemoBtn = document.querySelectorAll('.workflow-profile-btn').find(b => b.dataset.wfPreset === 'testing');
+
+if (wfEntry.hidden !== false || !wfForm) {
+  throw new Error('FAIL: Game Workflow Settings entry should be visible on the first setup page');
+}
+wfToggle.dispatchEvent({ type: 'click', stopPropagation() {} });
+if (wfForm.hidden !== false) {
+  throw new Error('FAIL: Clicking Workflow Settings button should open settings form');
+}
+wfDemoBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
+if (wfGame.workflowSettings.shieldFocusSec !== 5 || wfGame.workflowSettings.progressPaceScale !== 1.4) {
+  throw new Error('FAIL: Selecting Fast QA/Demo preset should update game workflow parameters immediately');
+}
+wfHullSlider.value = '9';
+wfHullSlider.dispatchEvent({ type: 'change' });
+if (wfGame.maxHullHits !== 9 || document.getElementById('hits').textContent !== '0 / 9') {
+  throw new Error(`FAIL: Workflow form hull slider should update maxHullHits to 9 & HUD readout, got max=${wfGame.maxHullHits}, hud=${document.getElementById('hits').textContent}`);
+}
+wfResetBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
+if (wfGame.maxHullHits !== 5 || wfGame.workflowSettings.shieldFocusSec !== 15) {
+  throw new Error('FAIL: Reset Workflow Defaults should restore Relaxed Default (maxHullHits=5, shieldFocusSec=15)');
+}
+const wfHtml = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
+if (!wfHtml.includes('id="workflow-settings-toggle"') || !wfHtml.includes('Game Workflow Settings')) {
+  throw new Error('FAIL: index.html must include Game Workflow Settings toggle button & form at bottom of start window');
+}
+console.log('PASS: Start-page Game Workflow Settings button, form sliders, presets & Reset Defaults verified');
 
 // Restore navigator
 if (origNavDesc) {
