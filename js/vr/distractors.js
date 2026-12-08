@@ -358,6 +358,116 @@ class DistractorSystem {
     };
   }
 
+  _resolveZoneVelocity(zoneName, { fwdZ, sideZ, aftZ, latScale = 0.8, latJitter = 0 }) {
+    const isLeft = zoneName === 'left' || zoneName === 'side-left' || zoneName === 'aft-left';
+    const isRight = zoneName === 'right' || zoneName === 'side-right' || zoneName === 'aft-right';
+    const isTop = zoneName === 'top' || zoneName === 'overhead';
+    const isBottom = zoneName === 'bottom' || zoneName === 'underfoot';
+
+    let vz = fwdZ;
+    if (zoneName === 'aft-left' || zoneName === 'aft-right') vz = aftZ;
+    else if (zoneName === 'side-left' || zoneName === 'side-right' || zoneName === 'overhead' || zoneName === 'underfoot') vz = sideZ;
+
+    const vx = isLeft ? -latScale : isRight ? latScale : (latJitter ? (Math.random() - 0.5) * latJitter : 0);
+    const vy = isTop ? latScale : isBottom ? -latScale : (latJitter ? (Math.random() - 0.5) * latJitter : 0);
+    return { vx, vy, vz };
+  }
+
+  // Type D – Peripheral Cruising Alien / Escort Spacecraft (for rich space-like Distractor Storms)
+  createSpaceCraft(zone, level) {
+    const el = document.createElement('a-entity');
+    const hulls = ['#4fd1ff', '#ff5ea8', '#ffa94d', '#9f7aea'];
+    const accent = hulls[Math.floor(Math.random() * hulls.length)];
+
+    const fuselage = document.createElement('a-cylinder');
+    fuselage.setAttribute('rotation', '90 0 0');
+    fuselage.setAttribute('radius', '0.32');
+    fuselage.setAttribute('height', '2.2');
+    fuselage.setAttribute('material', { color: '#1b2b3d', metalness: 0.6, roughness: 0.35 });
+    el.appendChild(fuselage);
+
+    const nose = document.createElement('a-cone');
+    nose.setAttribute('position', '0 0 1.45');
+    nose.setAttribute('rotation', '90 0 0');
+    nose.setAttribute('radius-bottom', '0.32');
+    nose.setAttribute('height', '0.75');
+    nose.setAttribute('material', { color: accent, metalness: 0.45, roughness: 0.3 });
+    el.appendChild(nose);
+
+    const wings = document.createElement('a-box');
+    wings.setAttribute('position', '0 0 -0.15');
+    wings.setAttribute('width', '2.5');
+    wings.setAttribute('height', '0.09');
+    wings.setAttribute('depth', '0.75');
+    wings.setAttribute('material', { color: '#3b526b', metalness: 0.45, roughness: 0.4 });
+    el.appendChild(wings);
+
+    const canopy = document.createElement('a-sphere');
+    canopy.setAttribute('position', '0 0.24 0.35');
+    canopy.setAttribute('scale', '0.26 0.18 0.55');
+    canopy.setAttribute('material', { color: accent, shader: 'flat', transparent: true, opacity: 0.85 });
+    el.appendChild(canopy);
+
+    const engine = document.createElement('a-sphere');
+    engine.setAttribute('position', '0 0 -1.25');
+    engine.setAttribute('radius', '0.24');
+    engine.setAttribute('material', { color: '#78f5ff', shader: 'flat', transparent: true, opacity: 0.92 });
+    el.appendChild(engine);
+
+    const { vx, vy, vz } = this._resolveZoneVelocity(zone.name, {
+      fwdZ: 20 + level * 12,
+      sideZ: 12 + level * 7,
+      aftZ: -(9 + level * 5),
+      latScale: 0.55 + Math.random() * 0.75,
+      latJitter: 0.9
+    });
+    if (vz < 0) el.setAttribute('rotation', '0 180 0');
+
+    return {
+      el,
+      type: 'spacecraft',
+      vx, vy, vz,
+      spin: (Math.random() - 0.5) * 0.9,
+      bobTime: Math.random() * 6
+    };
+  }
+
+  // Type E – Glowing Tumbling Rogue Space Meteor / Ember Debris
+  createSpaceMeteor(zone, level) {
+    const el = document.createElement('a-entity');
+    const palette = ['#ff8844', '#a855f7', '#38bdf8'];
+    const glowColor = palette[Math.floor(Math.random() * palette.length)];
+
+    const core = document.createElement('a-sphere');
+    core.setAttribute('radius', (0.55 + Math.random() * 0.35).toFixed(2));
+    core.setAttribute('segments-width', '7');
+    core.setAttribute('segments-height', '5');
+    core.setAttribute('material', { color: '#475569', roughness: 0.9, flatShading: true });
+    el.appendChild(core);
+
+    const halo = document.createElement('a-ring');
+    halo.setAttribute('radius-inner', '0.78');
+    halo.setAttribute('radius-outer', '0.96');
+    halo.setAttribute('rotation', '65 20 0');
+    halo.setAttribute('material', { color: glowColor, shader: 'flat', side: 'double', transparent: true, opacity: 0.52 });
+    el.appendChild(halo);
+
+    const { vx, vy, vz } = this._resolveZoneVelocity(zone.name, {
+      fwdZ: 15 + level * 9,
+      sideZ: 9 + level * 5,
+      aftZ: -(7 + level * 4),
+      latScale: 0.45 + Math.random() * 0.65,
+      latJitter: 0.8
+    });
+
+    return {
+      el,
+      type: 'meteor',
+      vx, vy, vz,
+      spin: (Math.random() - 0.5) * 2.4
+    };
+  }
+
   /* -------------------------------------------------------------
    * SPATIAL EXCLUSION & SPAWN PIPELINE
    * ----------------------------------------------------------- */
@@ -382,17 +492,27 @@ class DistractorSystem {
       return null; // Absolute safety safeguard
     }
 
-    // 3. Pick from the 3 distinct types (Comet, Buoy, Shards)
+    // 3. Pick space distractor type; Distractor Storm (level >= 0.65) surfaces rich alien ships & meteors
     const roll = Math.random();
+    const stormMode = Number(level) >= 0.65;
     let distractorData = null;
 
-    if (roll < 0.40) {
-      distractorData = this.createNeonComet(zone, level);
-    } else if (roll < 0.72) {
-      distractorData = this.createSignalBuoy(zone, level);
-      distractorData.baseY = startY;
+    if (stormMode) {
+      if (roll < 0.34) distractorData = this.createSpaceCraft(zone, level);
+      else if (roll < 0.56) distractorData = this.createSpaceMeteor(zone, level);
+      else if (roll < 0.78) distractorData = this.createNeonComet(zone, level);
+      else if (roll < 0.90) {
+        distractorData = this.createSignalBuoy(zone, level);
+        distractorData.baseY = startY;
+      } else distractorData = this.createNoiseShards(zone, level);
     } else {
-      distractorData = this.createNoiseShards(zone, level);
+      if (roll < 0.24) distractorData = this.createSpaceCraft(zone, level);
+      else if (roll < 0.42) distractorData = this.createSpaceMeteor(zone, level);
+      else if (roll < 0.68) distractorData = this.createNeonComet(zone, level);
+      else if (roll < 0.86) {
+        distractorData = this.createSignalBuoy(zone, level);
+        distractorData.baseY = startY;
+      } else distractorData = this.createNoiseShards(zone, level);
     }
 
     distractorData.zoneName = zone.name;
@@ -413,10 +533,10 @@ class DistractorSystem {
   animateDistractors(dt) {
     const exX = this.exclusionZone.maxX;
     const exY = this.exclusionZone.maxY;
-    const maxZCull = this.surround360 ? 48.0 : 10.0;
+    const maxZCull = this.surround360 ? 82.0 : 10.0;
     const minZCull = -105.0;
-    const maxXCull = Math.max(30.0, exX + 18.0);
-    const maxYCull = Math.max(20.0, exY + 12.0);
+    const maxXCull = Math.max(38.0, exX + 26.0);
+    const maxYCull = Math.max(26.0, exY + 18.0);
 
     for (let i = this.distractors.length - 1; i >= 0; i--) {
       const d = this.distractors[i];
@@ -435,10 +555,11 @@ class DistractorSystem {
         }
       }
 
-      // Movement
+      // Keep distractors lingering longer once behind the player in 360° VR
+      const behindBoost = (this.surround360 && pos.z > 6.0 && d.vz > 0) ? 0.72 : 1.0;
       pos.x += d.vx * dt;
       pos.y += d.vy * dt;
-      pos.z += d.vz * dt;
+      pos.z += d.vz * behindBoost * dt;
 
       // Strict Corridor Exclusion Enforcement:
       // If any distractor ever drifts too close to the playable corridor, push it outward
@@ -466,6 +587,12 @@ class DistractorSystem {
         }
       } else if (d.type === 'comet') {
         d.el.object3D.rotation.z += dt * 0.4;
+      } else if (d.type === 'spacecraft') {
+        d.bobTime += dt * 2.2;
+        d.el.object3D.rotation.z = Math.sin(d.bobTime) * 0.22;
+      } else if (d.type === 'meteor') {
+        d.el.object3D.rotation.x += d.spin * dt;
+        d.el.object3D.rotation.y += d.spin * 0.7 * dt;
       }
 
       // Cull after passing surround bounds

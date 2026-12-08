@@ -541,6 +541,25 @@ button span { margin-left: 11px; font-size: 17px; }
   accent-color: #55d8ff;
   cursor: pointer;
 }
+.workflow-field-wide {
+  grid-column: 1 / -1;
+}
+.workflow-field select {
+  width: 100%;
+  margin-top: 5px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: #0a2442;
+  color: #e6f6ff;
+  border: 1px solid rgba(98, 214, 255, 0.42);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.workflow-field select:focus-visible {
+  outline: 2px solid #55eeff;
+  outline-offset: 2px;
+}
 .workflow-form-footer {
   margin-top: 12px;
   padding-top: 10px;

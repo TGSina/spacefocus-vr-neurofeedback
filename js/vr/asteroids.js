@@ -41,7 +41,7 @@ class AsteroidField {
 
     element.object3D.scale.setScalar(radius);
     element.object3D.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
-    this.asteroids.push({ element, radius, spin: (Math.random() - .5) * 1.1 });
+    this.asteroids.push({ element, radius, spin: (Math.random() - .5) * 1.1, avoided: false });
   }
 
   // Impulse Control Shield Wave: vaporizes all incoming obstacles in front of the ship
@@ -159,6 +159,8 @@ class AsteroidField {
     }
 
     const currentSpeed = this.baseTravelSpeed * (modifiers.speedScale || 1.0) * levelProfile.speedMult;
+    // In 360° VR mode keep passed asteroids streaming behind the pilot so looking back shows them receding
+    const cullBehindZ = (modifiers && modifiers.vr360) ? 34.0 : 4.0;
 
     for (let i = this.asteroids.length - 1; i >= 0; i--) {
       const item = this.asteroids[i];
@@ -167,13 +169,21 @@ class AsteroidField {
       item.element.object3D.rotation.y += item.spin * dt;
       item.element.object3D.rotation.x += item.spin * 0.45 * dt;
 
-      const distance = asteroidPosition.distanceTo(shipPosition);
-      if (distance < item.radius * 0.8 + 0.68) {
+      if (!item.avoided) {
+        const distance = asteroidPosition.distanceTo(shipPosition);
+        if (distance < item.radius * 0.8 + 0.68) {
+          this.remove(i);
+          onHit();
+          continue;
+        }
+        if (asteroidPosition.z > 3.2) {
+          item.avoided = true;
+          onAvoided();
+        }
+      }
+
+      if (asteroidPosition.z > cullBehindZ) {
         this.remove(i);
-        onHit();
-      } else if (asteroidPosition.z > 3.2) {
-        this.remove(i);
-        onAvoided();
       }
     }
   }

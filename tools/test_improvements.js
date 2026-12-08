@@ -104,6 +104,7 @@ global.document = {
       return ['flow', 'adhd_inattention', 'high_fatigue', 'distractor_storm'].map(preset => ({
         dataset: { preset },
         addEventListener() {},
+        removeEventListener() {},
         classList: { add() {}, remove() {} }
       }));
     }
@@ -1215,10 +1216,10 @@ if (!questGame.vrHud.visible || vrHudRoot.getAttribute('visible') !== true ||
 if (outerShip1El.getAttribute('visible') !== false || engineLeftEl.getAttribute('visible') !== false) {
   throw new Error('FAIL: 1st-person Pilot Box must hide outer ship hull and external engine flames');
 }
-if (Math.abs(vrCatEl.object3D.position.x - 0.48) > 0.01 ||
+if (Math.abs(vrCatEl.object3D.position.x - 0.56) > 0.01 ||
     Math.abs(vrCatEl.object3D.position.y - 0.24) > 0.01 ||
-    Math.abs(vrCatEl.object3D.position.z - (-0.82)) > 0.01) {
-  throw new Error(`FAIL: Pilot Box mode should place companion inside at (0.48, 0.24, -0.82), got (${vrCatEl.object3D.position.x}, ${vrCatEl.object3D.position.y}, ${vrCatEl.object3D.position.z})`);
+    Math.abs(vrCatEl.object3D.position.z - (-0.68)) > 0.01) {
+  throw new Error(`FAIL: Pilot Box mode should place companion inside at (0.56, 0.24, -0.68), got (${vrCatEl.object3D.position.x}, ${vrCatEl.object3D.position.y}, ${vrCatEl.object3D.position.z})`);
 }
 
 // 2b. Ship material/color syncing & steering yoke response inside frameless 1st-person Cockpit
@@ -1276,8 +1277,8 @@ if (vrPilotBoxEl.getAttribute('visible') !== false ||
 if (mainCamPos !== '0 0 0' || Math.abs(questGame.ship.camera.position.y - 1.25) > 0.15) {
   throw new Error(`FAIL: 3rd-person VR camera should keep #main-camera at 0 0 0 and elevate #camera-rig to y~1.25, got cam=${mainCamPos}, rigY=${questGame.ship.camera.position.y}`);
 }
-if (vrLeftGlowEl.getAttribute('visible') !== true) {
-  throw new Error('FAIL: High distraction (0.85) peripheral glow bar may appear in 3rd-person chase VR');
+if (vrLeftGlowEl.getAttribute('visible') === true) {
+  throw new Error('FAIL: Left/right peripheral edge bars must remain permanently removed in 3rd-person VR too');
 }
 if (Math.abs(questGame.ship.camera.position.z - 11.5) > 0.01) {
   throw new Error(`FAIL: 3rd-person VR view should position chase camera at z=11.5, got ${questGame.ship.camera.position.z}`);
@@ -1321,8 +1322,10 @@ if (updatedHtml.includes('id="vr-frame-')) {
 if (!updatedHtml.includes('id="vr-hud-console" position="0 0.59 -0.96"')) {
   throw new Error('FAIL: VR HUD telemetry/progress console should be mounted higher at upper view (y=0.59, z=-0.96)');
 }
-if (!updatedHtml.includes('<a-circle id="vr-cockpit-glass"') || !updatedHtml.includes('<a-circle id="vr-windshield-fog"')) {
-  throw new Error('FAIL: 1st-person canopy window and attention fog should use wide smooth oval <a-circle> geometry');
+if (!updatedHtml.includes('<a-circle id="vr-cockpit-glass"') ||
+    !updatedHtml.includes('<a-sphere id="vr-windshield-fog"') ||
+    !updatedHtml.includes('radius="1.65"')) {
+  throw new Error('FAIL: 1st-person front viewport should keep <a-circle id="vr-cockpit-glass"> and use 360° <a-sphere id="vr-windshield-fog" radius="1.65">');
 }
 if (!updatedHtml.includes('id="vr-enter-btn"') || !updatedHtml.includes('id="preflight-vr-btn"')) {
   throw new Error('FAIL: VR entry buttons (#vr-enter-btn, #preflight-vr-btn) missing from index.html');
@@ -1752,6 +1755,190 @@ if (!wfHtml.includes('id="workflow-settings-toggle"') || !wfHtml.includes('Game 
   throw new Error('FAIL: index.html must include Game Workflow Settings toggle button & form at bottom of start window');
 }
 console.log('PASS: Start-page Game Workflow Settings button, form sliders, presets & Reset Defaults verified');
+
+console.log('\n--- TEST 17: QUEST 3 BUGFIXES, EEG CALIBRATION, RAY ALIGNMENT, PAUSE NEURO PANEL, 360° CABIN & AFT PERSISTENCE ---');
+questGame.remove();
+wfGame.remove();
+const q3Game = Object.create(global.__component);
+q3Game.init();
+
+const vrHtmlCheck = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
+
+// 1. Zero left/right peripheral red/blue edge strips in ALL VR views
+if (vrHtmlCheck.includes('id="vr-peripheral-left"') || vrHtmlCheck.includes('id="vr-peripheral-right"')) {
+  throw new Error('FAIL: Left and right blue/red glass strips (#vr-peripheral-left/right) must be removed from index.html');
+}
+sceneEl.dispatchEvent({ type: 'enter-vr' });
+q3Game.vrHud.setPeripheralGlow(0.95);
+if (q3Game.vrHud.peripheralBarsAllowed !== false) {
+  throw new Error('FAIL: peripheralBarsAllowed must remain permanently false in all VR views');
+}
+q3Game.ui.callbacks.onSelectVrView('third-person');
+if (q3Game.vrHud.peripheralBarsAllowed !== false) {
+  throw new Error('FAIL: peripheralBarsAllowed must remain false in 3rd-person VR view');
+}
+q3Game.ui.callbacks.onSelectVrView('first-person');
+
+// 2. Controller Ray Alignment calibrated for Meta Quest 3 Touch Plus downward grip offset
+if (!vrHtmlCheck.includes('origin: -0.0065 -0.0186 -0.05; direction: -0.1239 -0.5944 -0.7946')) {
+  throw new Error('FAIL: index.html #right-hand raycaster must carry Meta Quest 3 Touch Plus pointer origin & direction');
+}
+q3Game.xrInput.setMenuPointerActive(true);
+const rcActiveStr = String(rightHand.getAttribute('raycaster') || '');
+if (!rcActiveStr.includes('direction: -0.1239 -0.5944 -0.7946') || !rcActiveStr.includes('showLine: true')) {
+  throw new Error(`FAIL: setMenuPointerActive(true) must preserve calibrated Quest 3 ray direction, got ${rcActiveStr}`);
+}
+rightHand.dispatchEvent({
+  type: 'controllermodelready',
+  detail: { rayOrigin: { origin: { x: -0.01, y: -0.02, z: -0.06 }, direction: { x: -0.1, y: -0.55, z: -0.82 } } }
+});
+const rcDynamicStr = String(rightHand.getAttribute('raycaster') || '');
+if (!rcDynamicStr.includes('direction: -0.1 -0.55 -0.82')) {
+  throw new Error(`FAIL: controllermodelready should dynamically adopt profile rayOrigin, got ${rcDynamicStr}`);
+}
+
+// 3. Pre-Flight Calibration Mode Selector: Standard Timed vs EEG Baseline Unlimited (KeyK, Quest [B], VR Menu)
+if (q3Game.calibrationMode !== 'standard') {
+  throw new Error(`FAIL: Default calibrationMode should be standard, got ${q3Game.calibrationMode}`);
+}
+window.dispatchEvent({ type: 'keydown', code: 'KeyK', preventDefault() {} });
+if (q3Game.calibrationMode !== 'eeg') {
+  throw new Error('FAIL: KeyK in ready state should toggle calibrationMode to eeg');
+}
+rightHand.dispatchEvent({ type: 'bbuttondown' });
+if (q3Game.calibrationMode !== 'standard') {
+  throw new Error('FAIL: Quest Right [B] in ready state should toggle calibrationMode back to standard');
+}
+const vrMenuCalibEl = document.getElementById('vr-menu-calib');
+vrMenuCalibEl.setAttribute('data-vr-action', 'calib:toggle');
+rightHand.dispatchEvent({ type: 'raycaster-intersection', detail: { els: [vrMenuCalibEl] } });
+rightHand.dispatchEvent({ type: 'triggerdown' });
+rightHand.dispatchEvent({ type: 'raycaster-intersection-cleared' });
+if (q3Game.calibrationMode !== 'eeg') {
+  throw new Error('FAIL: VR menu card calib:toggle should switch calibrationMode to eeg');
+}
+
+// Start flight in EEG Calibration mode -> no time limit until manual Space / [A] / isEegCalibrationFinished
+q3Game.startFresh();
+if (!q3Game.familiarActive || q3Game.isEegCalibrationFinished() !== false) {
+  throw new Error('FAIL: EEG calibration mode should enter obstacle-free calibration with isEegCalibrationFinished() === false');
+}
+for (let i = 0; i < 650; i++) {
+  q3Game.tick(1000 + i * 50, 50); // 32.5 simulated seconds
+}
+if (!q3Game.familiarActive || q3Game.asteroids.asteroids.length !== 0) {
+  throw new Error('FAIL: EEG Baseline Calibration must have NO time limit and remain obstacle-free until manual finish');
+}
+const eegCountdownTxt = document.getElementById('familiar-countdown-sec').textContent || '';
+if (!eegCountdownTxt.includes('UNLIMITED')) {
+  throw new Error(`FAIL: EEG Calibration banner should show UNLIMITED elapsed timer, got "${eegCountdownTxt}"`);
+}
+window.dispatchEvent({ type: 'keydown', code: 'Space', preventDefault() {} });
+if (q3Game.familiarActive) {
+  throw new Error('FAIL: Pressing Space must manually finish EEG calibration');
+}
+// Verify future EEG completion hook also finishes automatically when signaled in EEG mode
+q3Game.applyCalibrationModeSelection('eeg');
+q3Game.startFresh();
+q3Game.markEegCalibrationComplete(true);
+if (q3Game.familiarActive) {
+  throw new Error('FAIL: markEegCalibrationComplete(true) should conclude EEG calibration cleanly when connected');
+}
+
+// 4. Side Judge Neuro-Simulation Panel in VR: hidden in playing/ready, visible ONLY on Pause & ray-clickable
+const vrNeuroPanelEl = document.getElementById('vr-neuro-panel');
+if (vrNeuroPanelEl.getAttribute('visible') === true) {
+  throw new Error('FAIL: #vr-neuro-panel must remain hidden during active playing flight');
+}
+q3Game.togglePause();
+if (q3Game.state !== 'paused' || vrNeuroPanelEl.getAttribute('visible') !== true) {
+  throw new Error('FAIL: #vr-neuro-panel must appear on the side ONLY when paused in VR');
+}
+const baseAtt = q3Game.neuro.values.attention;
+const decAttEl = document.getElementById('vr-neuro-dec-attention');
+decAttEl.setAttribute('data-vr-action', 'neuro:dec:attention');
+const incDistEl = document.getElementById('vr-neuro-inc-distractionLevel');
+incDistEl.setAttribute('data-vr-action', 'neuro:inc:distractionLevel');
+rightHand.dispatchEvent({ type: 'raycaster-intersection', detail: { els: [decAttEl] } });
+rightHand.dispatchEvent({ type: 'triggerdown' });
+rightHand.dispatchEvent({ type: 'triggerdown' });
+rightHand.dispatchEvent({ type: 'raycaster-intersection', detail: { els: [incDistEl] } });
+rightHand.dispatchEvent({ type: 'triggerdown' });
+rightHand.dispatchEvent({ type: 'raycaster-intersection-cleared' });
+if (q3Game.neuro.values.attention >= baseAtt - 0.15) {
+  throw new Error(`FAIL: Paused VR Judge Neuro dec:attention should lower attention, got ${q3Game.neuro.values.attention}`);
+}
+q3Game.startOrResume();
+if (vrNeuroPanelEl.getAttribute('visible') === true) {
+  throw new Error('FAIL: Resuming flight must hide #vr-neuro-panel immediately out of active play');
+}
+
+// 5. True 360° Low-Attention Mist Sphere around pilot head + Enclosed vs Minimal 360° Cabin Toggle
+q3Game.neuro.values.attention = 0.20;
+q3Game.tick(2000, 50);
+const fogSphereEl = document.getElementById('vr-windshield-fog');
+if (fogSphereEl.getAttribute('visible') !== true || Number(fogSphereEl.getAttribute('material')) === 0) {
+  throw new Error('FAIL: Low attention in 1st-person VR must activate the 360° mist sphere around the head');
+}
+const cabinEncEl = document.getElementById('vr-cabin-enclosure');
+if (q3Game.workflowSettings.firstPersonCabinStyle !== 'enclosed' || cabinEncEl.getAttribute('visible') !== true) {
+  throw new Error('FAIL: 1st-person VR should default to Enclosed 360° Cabin showing #vr-cabin-enclosure');
+}
+const cabinBackTrim = document.getElementById('vr-cabin-trim-back');
+q3Game.ui.callbacks.onSelectShip('2');
+if (cabinBackTrim.getAttribute('material.color') !== '#2de69c') {
+  throw new Error('FAIL: Enclosed 360° cabin trim should theme to selected Ship 2 emerald palette');
+}
+const cabinStyleSelect = document.getElementById('wf-cabin-style');
+cabinStyleSelect.value = 'minimal';
+cabinStyleSelect.dispatchEvent({ type: 'change' });
+if (q3Game.workflowSettings.firstPersonCabinStyle !== 'minimal' || cabinEncEl.getAttribute('visible') === true) {
+  throw new Error('FAIL: Selecting minimal in workflow form should hide #vr-cabin-enclosure while keeping yoke & glass');
+}
+cabinStyleSelect.value = 'enclosed';
+cabinStyleSelect.dispatchEvent({ type: 'change' });
+
+// 6. Passed Asteroids & Distractors Stay Visible Aft Behind Player in 360° VR + Distractor Storm Space Variety
+const aftAsteroids = new AsteroidField(document.getElementById('asteroid-field'));
+aftAsteroids.spawnClock = 999;
+let avoidedCount = 0;
+aftAsteroids.spawn(2.8, 4.0, 2.0);
+aftAsteroids.update(0.1, { x: 0, y: 0 }, () => {}, () => { avoidedCount++; }, { vr360: true, speedScale: 1, intervalScale: 999 });
+aftAsteroids.asteroids[0].element.object3D.position.z = 18.0;
+aftAsteroids.update(0.05, { x: 0, y: 0 }, () => {}, () => { avoidedCount++; }, { vr360: true, speedScale: 1, intervalScale: 999 });
+if (avoidedCount !== 1 || aftAsteroids.asteroids.length !== 1) {
+  throw new Error(`FAIL: In 360° VR passed asteroids must count avoided once and remain visible aft (z=18), avoided=${avoidedCount}, len=${aftAsteroids.asteroids.length}`);
+}
+aftAsteroids.asteroids[0].element.object3D.position.z = 35.0;
+aftAsteroids.update(0.05, { x: 0, y: 0 }, () => {}, () => { avoidedCount++; }, { vr360: true, speedScale: 1, intervalScale: 999 });
+if (aftAsteroids.asteroids.length !== 0) {
+  throw new Error('FAIL: Passed asteroids in vr360 mode should cull cleanly once beyond z > 34 aft');
+}
+
+const stormDistractors = new DistractorSystem(document.getElementById('distractor-field'), null, document.createElement('div'));
+stormDistractors.setSurround360(true);
+const kindCounts = { spacecraft: 0, meteor: 0, other: 0 };
+for (let i = 0; i < 60; i++) {
+  const d = stormDistractors.spawnPeripheralDistractor(0.90);
+  if (!d) continue;
+  if (d.type === 'spacecraft') kindCounts.spacecraft++;
+  else if (d.type === 'meteor') kindCounts.meteor++;
+  else kindCounts.other++;
+  if (i === 0) {
+    d.el.object3D.position.z = 52;
+    stormDistractors.animateDistractors(0.05);
+    if (d.el.object3D.position.z > 82 || stormDistractors.distractors.indexOf(d) === -1) {
+      throw new Error('FAIL: 360° VR distractor at z=52 should remain visible aft behind player up to z=82');
+    }
+  }
+}
+if (kindCounts.spacecraft === 0 || kindCounts.meteor === 0) {
+  throw new Error(`FAIL: Distractor Storm should spawn space-like spacecraft & meteor varieties, got ${JSON.stringify(kindCounts)}`);
+}
+stormDistractors.clearAll();
+q3Game.remove();
+
+console.log('PASS: All 8 Quest 3 fixes, EEG Baseline Calibration, Ray Alignment, Pause Neuro Panel, 360° Cabin & Aft Visibility verified!');
 
 // Restore navigator
 if (origNavDesc) {

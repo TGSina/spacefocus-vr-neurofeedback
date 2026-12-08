@@ -27,19 +27,34 @@ class XRInputController {
     this.leftHandEl = document.getElementById('left-hand');
     this.rightHandEl = document.getElementById('right-hand');
     this.boundListeners = [];
+    this.rayOrigins = {
+      left:  { origin: { x: 0.0065,  y: -0.0186, z: -0.05 }, direction: { x: 0.1239,  y: -0.5944, z: -0.7946 } },
+      right: { origin: { x: -0.0065, y: -0.0186, z: -0.05 }, direction: { x: -0.1239, y: -0.5944, z: -0.7946 } }
+    };
 
     this.bindHand(this.leftHandEl, 'left');
     this.bindHand(this.rightHandEl, 'right');
     this.bindClickableCards();
   }
 
+  applyRaycasterConfig(handEl, side) {
+    if (!handEl || typeof handEl.setAttribute !== 'function') return;
+    const cfg = this.rayOrigins[side] || this.rayOrigins.right;
+    const orig = cfg.origin;
+    const dir = cfg.direction;
+    const rcStr = `objects: .vr-clickable; origin: ${orig.x} ${orig.y} ${orig.z}; direction: ${dir.x} ${dir.y} ${dir.z}; near: 0.04; far: 12; showLine: ${this.menuPointerActive}; lineColor: #55ecff; lineOpacity: 0.85`;
+    handEl.setAttribute('raycaster', rcStr);
+    if (!this.menuPointerActive) {
+      handEl.setAttribute('line', 'visible: false');
+    } else {
+      handEl.setAttribute('line', 'visible: true');
+    }
+  }
+
   setMenuPointerActive(active) {
     this.menuPointerActive = !!active;
-    for (const handEl of [this.leftHandEl, this.rightHandEl]) {
-      if (handEl && typeof handEl.setAttribute === 'function') {
-        handEl.setAttribute('raycaster', `objects: .vr-clickable; far: 12; showLine: ${this.menuPointerActive}`);
-      }
-    }
+    this.applyRaycasterConfig(this.leftHandEl, 'left');
+    this.applyRaycasterConfig(this.rightHandEl, 'right');
     if (!this.menuPointerActive) {
       this.hoveredByHand.left = null;
       this.hoveredByHand.right = null;
@@ -134,6 +149,13 @@ class XRInputController {
         this.callbacks.onTogglePause();
       }
     };
+    const onBButton = () => {
+      if (typeof this.callbacks.onBButtonAction === 'function') {
+        this.callbacks.onBButtonAction();
+      } else {
+        onPauseToggle();
+      }
+    };
     const onSecondaryRestart = () => {
       if (typeof this.callbacks.onRestartAction === 'function') {
         this.callbacks.onRestartAction();
@@ -144,6 +166,18 @@ class XRInputController {
         this.callbacks.onNeuroPreset(presetName);
       }
     };
+
+    // Dynamically adopt hardware-calibrated WebXR controller pointer ray on connect (Meta Quest 3 Touch Plus, Quest 2, etc.)
+    this.addListener(handEl, 'controllermodelready', (evt) => {
+      const rayOrigin = evt && evt.detail && evt.detail.rayOrigin;
+      if (rayOrigin && rayOrigin.origin && rayOrigin.direction) {
+        this.rayOrigins[side] = {
+          origin: { ...rayOrigin.origin },
+          direction: { ...rayOrigin.direction }
+        };
+      }
+      this.applyRaycasterConfig(handEl, side);
+    });
 
     this.addListener(handEl, 'raycaster-intersection', (evt) => {
       const els = evt && evt.detail && evt.detail.els;
@@ -174,7 +208,7 @@ class XRInputController {
         }
         onPrimary();
       });
-      this.addListener(handEl, 'bbuttondown', onPauseToggle);
+      this.addListener(handEl, 'bbuttondown', onBButton);
       this.addListener(handEl, 'gripdown', onSecondaryRestart);
       this.addListener(handEl, 'thumbstickdown', onSecondaryRestart);
     }

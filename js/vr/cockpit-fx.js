@@ -17,8 +17,9 @@ class CockpitEffects3D {
     this.engineRight = document.getElementById('engine-right');
     this.engineCenter = document.getElementById('engine-center');
 
-    // 1st-Person Frameless Minimalist Pilot Cockpit Elements
+    // 1st-Person Pilot Cockpit Elements (Enclosed 360° Cabin OR Minimal Open Canopy)
     this.vrPilotCockpit = document.getElementById('vr-pilot-cockpit');
+    this.vrCabinEnclosure = document.getElementById('vr-cabin-enclosure');
     this.vrCockpitGlass = document.getElementById('vr-cockpit-glass');
     this.vrCockpitYoke = document.getElementById('vr-cockpit-yoke');
     this.vrConsoleBase = document.getElementById('vr-console-base');
@@ -33,6 +34,21 @@ class CockpitEffects3D {
     this.vrBtn2 = document.getElementById('vr-btn-2');
     this.vrBtn3 = document.getElementById('vr-btn-3');
     this.vrBtn4 = document.getElementById('vr-btn-4');
+    this.cabinPrimaryEls = [
+      'vr-cabin-floor', 'vr-cabin-dash-skirt', 'vr-cabin-roof-l',
+      'vr-cabin-roof-r', 'vr-cabin-roof-back', 'vr-cabin-wall-back-low'
+    ].map((id) => document.getElementById(id));
+    this.cabinSecondaryEls = [
+      'vr-cabin-brow', 'vr-cabin-sill-l', 'vr-cabin-head-l',
+      'vr-cabin-sill-r', 'vr-cabin-head-r', 'vr-cabin-wall-back-top',
+      'vr-cabin-wall-back-l', 'vr-cabin-wall-back-r'
+    ].map((id) => document.getElementById(id));
+    this.cabinPostEls = [
+      'vr-cabin-post-fl', 'vr-cabin-post-bl', 'vr-cabin-post-fr', 'vr-cabin-post-br'
+    ].map((id) => document.getElementById(id));
+    this.cabinTrimEls = [
+      'vr-cabin-trim-l', 'vr-cabin-trim-r', 'vr-cabin-trim-back'
+    ].map((id) => document.getElementById(id));
     this.shipVariantEls = ['1', '2', '3'].map((id) => ({
       id,
       el: document.getElementById(`ship-variant-${id}`)
@@ -40,9 +56,15 @@ class CockpitEffects3D {
 
     this.inVRMode = false;
     this.vrViewMode = 'first-person';
+    this.firstPersonCabinStyle = 'enclosed';
     this.selectedShip = '1';
     this.ovalCanopyTexture = null;
     this.applyOvalGlassTexture();
+  }
+
+  setFirstPersonCabinStyle(style) {
+    this.firstPersonCabinStyle = (style === 'minimal') ? 'minimal' : 'enclosed';
+    this.syncPilotBoxState(this.inVRMode, this.selectedShip);
   }
 
   applyOvalGlassTexture() {
@@ -151,17 +173,22 @@ class CockpitEffects3D {
     setColor(this.vrBtn2, p.buttonB);
     setColor(this.vrBtn3, p.buttonB);
     setColor(this.vrBtn4, p.buttonA);
+    for (const el of this.cabinPrimaryEls) setColor(el, p.deck);
+    for (const el of this.cabinSecondaryEls) setColor(el, p.sill);
+    for (const el of this.cabinPostEls) setColor(el, p.frame);
+    for (const el of this.cabinTrimEls) setColor(el, p.trim);
   }
 
   syncPilotBoxState(inVRMode, selectedShip) {
     this.inVRMode = !!inVRMode;
     if (selectedShip) this.selectedShip = String(selectedShip);
     const pilotBoxActive = this.isPilotBoxActive();
+    const showEnclosedRoom = pilotBoxActive && this.firstPersonCabinStyle === 'enclosed';
 
-    // Place companion INSIDE the minimal cockpit for 1st-person VR, or outside wing for 3rd-person
-    const x = pilotBoxActive ? 0.48 : 1.15;
+    // Place companion strictly INSIDE the 360° cabin room in 1st-person VR, or outside wing in 3rd-person
+    const x = pilotBoxActive ? 0.56 : 1.15;
     const y = pilotBoxActive ? 0.24 : 0.55;
-    const z = pilotBoxActive ? -0.82 : -0.4;
+    const z = pilotBoxActive ? -0.68 : -0.4;
     const s = pilotBoxActive ? 0.20 : 0.45;
 
     for (const pet of [this.cockpitPetCat, this.cockpitPetDrone]) {
@@ -182,6 +209,7 @@ class CockpitEffects3D {
 
     setVis(this.vrPilotCockpit, pilotBoxActive);
     setVis(this.vrCockpitGlass, pilotBoxActive);
+    setVis(this.vrCabinEnclosure, showEnclosedRoom);
 
     // In 1st-person Minimal Cockpit mode, hide ALL outer ship hulls & aft thrusters
     // (both A-Frame attribute and Three.js object3D.visible) so zero outer hull protrudes;

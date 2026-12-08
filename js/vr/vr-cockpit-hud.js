@@ -24,6 +24,7 @@ class VRCockpitHUD {
     this.menuPetEl = document.getElementById('vr-menu-pet');
     this.menuViewEl = document.getElementById('vr-menu-view');
     this.menuTiltEl = document.getElementById('vr-menu-tilt');
+    this.menuCalibEl = document.getElementById('vr-menu-calib');
     this.menuShipEls = {
       '1': document.getElementById('vr-menu-ship-1'),
       '2': document.getElementById('vr-menu-ship-2'),
@@ -35,12 +36,28 @@ class VRCockpitHUD {
       'amethyst-void': document.getElementById('vr-menu-space-amethyst')
     };
 
+    this.neuroPanelEl = document.getElementById('vr-neuro-panel');
+    this.neuroBackdropEl = document.getElementById('vr-neuro-backdrop');
+    this.neuroStepButtons = [
+      { id: 'attention', decEl: document.getElementById('vr-neuro-dec-attention'), incEl: document.getElementById('vr-neuro-inc-attention') },
+      { id: 'relaxation', decEl: document.getElementById('vr-neuro-dec-relaxation'), incEl: document.getElementById('vr-neuro-inc-relaxation') },
+      { id: 'cognitiveLoad', decEl: document.getElementById('vr-neuro-dec-cognitiveLoad'), incEl: document.getElementById('vr-neuro-inc-cognitiveLoad') },
+      { id: 'fatigue', decEl: document.getElementById('vr-neuro-dec-fatigue'), incEl: document.getElementById('vr-neuro-inc-fatigue') },
+      { id: 'distractionLevel', decEl: document.getElementById('vr-neuro-dec-distractionLevel'), incEl: document.getElementById('vr-neuro-inc-distractionLevel') }
+    ];
+    this.neuroPresetEls = {
+      flow: document.getElementById('vr-neuro-preset-flow'),
+      adhd_inattention: document.getElementById('vr-neuro-preset-adhd'),
+      distractor_storm: document.getElementById('vr-neuro-preset-storm'),
+      reset: document.getElementById('vr-neuro-preset-reset')
+    };
+
     this.windshieldFogEl = document.getElementById('vr-windshield-fog');
     this.peripheralLeftEl = document.getElementById('vr-peripheral-left');
     this.peripheralRightEl = document.getElementById('vr-peripheral-right');
 
     this.visible = false;
-    this.peripheralBarsAllowed = true;
+    this.peripheralBarsAllowed = false;
     this.windshieldFogAllowed = true;
     this.transientAlertText = null;
     this.transientAlertColor = '#4ef2ff';
@@ -52,10 +69,11 @@ class VRCockpitHUD {
     this.lastConsoleKey = '';
     this.lastAlertKey = '';
     this.lastMenuKey = '';
+    this.lastNeuroKey = '';
+    this.neuroChipsDrawn = false;
     this.consoleCanvasSurf = this.createCanvasSurface(1024, 224, this.consolePanelEl);
     this.alertCanvasSurf = this.createCanvasSurface(1024, 112, this.alertPanelEl);
-    this.fogOvalTexture = null;
-    this.applySoftOvalFogTexture();
+    this.neuroBackdropSurf = this.createCanvasSurface(720, 740, this.neuroBackdropEl);
     this.menuCardSurfaces = new Map();
 
     // Hide raw MSDF text children when Hi-DPI CanvasTexture renders cleanly on the parent plane
@@ -124,58 +142,16 @@ class VRCockpitHUD {
     ctx.closePath();
   }
 
-  setPeripheralBarsAllowed(allowed) {
-    this.peripheralBarsAllowed = !!allowed;
-    if (!this.peripheralBarsAllowed) {
-      this.setPeripheralGlow(0);
-    }
+  setPeripheralBarsAllowed(_allowed) {
+    // Peripheral colored bars are permanently removed in all VR modes.
+    this.peripheralBarsAllowed = false;
+    this.setPeripheralGlow(0);
   }
 
   setWindshieldFogAllowed(allowed) {
     this.windshieldFogAllowed = !!allowed;
     if (!this.windshieldFogAllowed) {
       this.setWindshieldFog(0);
-    }
-  }
-
-  applySoftOvalFogTexture() {
-    if (typeof document === 'undefined' || !this.windshieldFogEl ||
-        typeof THREE === 'undefined' || !THREE.CanvasTexture) return;
-    const canvas = document.createElement('canvas');
-    if (!canvas || typeof canvas.getContext !== 'function') return;
-    canvas.width = 512;
-    canvas.height = 512;
-    const ctx = canvas.getContext('2d');
-    if (!ctx || typeof ctx.createRadialGradient !== 'function') return;
-
-    const grad = ctx.createRadialGradient(256, 256, 40, 256, 256, 252);
-    grad.addColorStop(0.0, 'rgba(158, 204, 232, 0.35)');
-    grad.addColorStop(0.55, 'rgba(158, 204, 232, 0.72)');
-    grad.addColorStop(0.84, 'rgba(158, 204, 232, 0.88)');
-    grad.addColorStop(1.0, 'rgba(158, 204, 232, 0.0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 512, 512);
-
-    const tex = new THREE.CanvasTexture(canvas);
-    if (typeof THREE.SRGBColorSpace !== 'undefined') tex.colorSpace = THREE.SRGBColorSpace;
-    tex.needsUpdate = true;
-    this.fogOvalTexture = tex;
-
-    const attach = () => {
-      const mesh = this.windshieldFogEl.getObject3D ? this.windshieldFogEl.getObject3D('mesh') : null;
-      if (mesh && mesh.material) {
-        mesh.material.map = tex;
-        mesh.material.transparent = true;
-        mesh.material.depthWrite = false;
-        mesh.material.needsUpdate = true;
-        return true;
-      }
-      return false;
-    };
-    if (!attach() && typeof this.windshieldFogEl.addEventListener === 'function') {
-      this.windshieldFogEl.addEventListener('object3dset', (evt) => {
-        if (evt && evt.detail && evt.detail.type === 'mesh') attach();
-      });
     }
   }
 
@@ -189,6 +165,7 @@ class VRCockpitHUD {
       this.setPeripheralGlow(0);
       this.clearTransientAlert();
       if (this.menuPanelEl) this.menuPanelEl.setAttribute('visible', false);
+      if (this.neuroPanelEl) this.neuroPanelEl.setAttribute('visible', false);
     }
   }
 
@@ -209,6 +186,8 @@ class VRCockpitHUD {
       familiarActive = false,
       familiarTimeRemaining = 0,
       safeDockTimeRemaining = 0,
+      calibrationMode = 'standard',
+      calibrationElapsed = 0,
       eegSourceMode = 'simulator',
       neuroValues = null
     } = hudData;
@@ -290,9 +269,15 @@ class VRCockpitHUD {
       alertValue = `SAFE DOCK RECOVERY · BREATHE DEEPLY · ${sec}s`;
       alertColor = '#38ef7d';
     } else if (familiarActive) {
-      const sec = Math.ceil(Math.max(0, familiarTimeRemaining));
-      alertValue = `GETTING FAMILIAR · MOVE THUMBSTICK · ${sec}s ([A] SKIP)`;
-      alertColor = '#7fe4ff';
+      if (calibrationMode === 'eeg') {
+        const sec = Math.floor(Math.max(0, calibrationElapsed));
+        alertValue = `EEG BASELINE CALIBRATION · ${sec}s · [A] OR SPACE TO FINISH`;
+        alertColor = '#9b8aff';
+      } else {
+        const sec = Math.ceil(Math.max(0, familiarTimeRemaining));
+        alertValue = `GETTING FAMILIAR · MOVE THUMBSTICK · ${sec}s ([A] SKIP)`;
+        alertColor = '#7fe4ff';
+      }
     } else if (this.transientAlertText) {
       alertValue = this.transientAlertText;
       alertColor = this.transientAlertColor;
@@ -300,6 +285,7 @@ class VRCockpitHUD {
 
     this.applyAlertDisplay(alertValue, alertColor);
     this.syncInteractiveMenu(hudData);
+    this.syncPauseNeuroPanel(hudData);
   }
 
   renderConsoleCanvas(data) {
@@ -494,8 +480,9 @@ class VRCockpitHUD {
     const petId = String(hudData.selectedPet || 'cat');
     const vrView = String(hudData.selectedVrView || 'first-person');
     const headTilt = !!hudData.headTiltAssist;
+    const calibrationMode = String(hudData.calibrationMode || 'standard');
 
-    const key = [hudData.state, shipId, spaceId, petId, vrView, headTilt, hudData.level, hudData.points].join('|');
+    const key = [hudData.state, shipId, spaceId, petId, vrView, headTilt, calibrationMode, hudData.level, hudData.points].join('|');
     if (key === this.lastMenuKey) return;
     this.lastMenuKey = key;
 
@@ -526,6 +513,15 @@ class VRCockpitHUD {
 
     this.drawMenuButtonCard(this.menuTiltEl, 'HEAD-TILT STEER', headTilt ? 'ON (GENTLE)' : 'OFF (STICK)', headTilt, '#4df8be');
 
+    const isEegCalib = calibrationMode === 'eeg';
+    this.drawMenuButtonCard(
+      this.menuCalibEl,
+      'CALIBRATION MODE',
+      isEegCalib ? 'EEG BASELINE (MANUAL FINISH · [B])' : 'STANDARD WARMUP (TIMED · [B])',
+      true,
+      isEegCalib ? '#9b8aff' : '#55ecff'
+    );
+
     let primaryLabel = '▶ BEGIN FLIGHT';
     let primarySub = 'OR PRESS [A]';
     let restartSub = 'RESET TO LVL 1';
@@ -541,6 +537,122 @@ class VRCockpitHUD {
     }
     this.drawMenuButtonCard(this.menuPrimaryEl, primaryLabel, primarySub, true, '#4df8be');
     this.drawMenuButtonCard(this.menuRestartEl, '↺ RESTART', restartSub, false, '#ffd166');
+  }
+
+  drawMiniChipCard(el, label, fillHex, borderHex, textHex, w = 160, h = 96) {
+    if (!el) return;
+    el.setAttribute('data-label', label);
+    let surf = this.menuCardSurfaces.get(el);
+    if (!surf) {
+      surf = this.createCanvasSurface(w, h, el);
+      if (surf) this.menuCardSurfaces.set(el, surf);
+    }
+    if (!surf) {
+      el.setAttribute('material', 'color', fillHex);
+      return;
+    }
+    const { ctx, texture, width, height, attachTexture } = surf;
+    attachTexture();
+    ctx.clearRect(0, 0, width, height);
+    this.drawRoundRect(ctx, 4, 4, width - 8, height - 8, 16);
+    ctx.fillStyle = fillHex;
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = borderHex;
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = textHex;
+    ctx.font = '800 30px Inter, "Segoe UI", Arial, sans-serif';
+    ctx.fillText(label, width / 2, height / 2 + 1);
+    texture.needsUpdate = true;
+  }
+
+  // Side-mounted compressed Judge Neuro-Simulation panel, visible strictly on Pause
+  syncPauseNeuroPanel(hudData) {
+    if (!this.neuroPanelEl) return;
+    const showPanel = this.visible && hudData.state === 'paused';
+    this.neuroPanelEl.setAttribute('visible', showPanel);
+    if (this.neuroPanelEl.object3D) {
+      this.neuroPanelEl.object3D.visible = showPanel;
+    }
+    if (!showPanel) return;
+
+    const nv = hudData.neuroValues || {};
+    const params = [
+      { id: 'attention', label: 'ATTENTION', val: nv.attention ?? 0.70, color: '#55ecff', y: 0.20 },
+      { id: 'relaxation', label: 'RELAXATION', val: nv.relaxation ?? 0.60, color: '#4df8be', y: 0.10 },
+      { id: 'cognitiveLoad', label: 'COG. LOAD', val: nv.cognitiveLoad ?? 0.40, color: '#ffd166', y: 0.00 },
+      { id: 'fatigue', label: 'FATIGUE', val: nv.fatigue ?? 0.15, color: '#ff6b6b', y: -0.10 },
+      { id: 'distractionLevel', label: 'DISTRACTION', val: nv.distractionLevel ?? 0.30, color: '#c084fc', y: -0.20 }
+    ];
+
+    const key = params.map((p) => p.val.toFixed(2)).join('|');
+    if (key !== this.lastNeuroKey) {
+      this.lastNeuroKey = key;
+
+      if (this.neuroBackdropSurf) {
+        const { ctx, texture, width, height, attachTexture } = this.neuroBackdropSurf;
+        attachTexture();
+        ctx.clearRect(0, 0, width, height);
+
+        this.drawRoundRect(ctx, 8, 8, width - 16, height - 16, 24);
+        ctx.fillStyle = 'rgba(5, 20, 38, 0.94)';
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = 'rgba(85, 228, 255, 0.50)';
+        ctx.stroke();
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#8bebfc';
+        ctx.font = '800 28px Inter, "Segoe UI", Arial, sans-serif';
+        ctx.fillText('JUDGE NEURO-SIMULATION', width / 2, 48);
+
+        ctx.fillStyle = '#7fa9c3';
+        ctx.font = '600 18px Inter, "Segoe UI", Arial, sans-serif';
+        ctx.fillText('PAUSED OVERRIDE · ADJUST & RESUME', width / 2, 80);
+
+        for (const p of params) {
+          const rowY = ((0.37 - p.y) / 0.74) * height;
+          const barX = 36;
+          const barW = 396;
+
+          ctx.textAlign = 'left';
+          ctx.fillStyle = '#eaf6ff';
+          ctx.font = '700 22px Inter, "Segoe UI", Arial, sans-serif';
+          ctx.fillText(p.label, barX, rowY - 18);
+
+          ctx.textAlign = 'right';
+          ctx.fillStyle = p.color;
+          ctx.font = '800 22px Inter, "Segoe UI", Arial, sans-serif';
+          ctx.fillText(p.val.toFixed(2), barX + barW, rowY - 18);
+
+          this.drawRoundRect(ctx, barX, rowY + 4, barW, 14, 7);
+          ctx.fillStyle = 'rgba(13, 43, 69, 0.95)';
+          ctx.fill();
+
+          const fillW = Math.max(8, Math.max(0, Math.min(1, p.val)) * barW);
+          this.drawRoundRect(ctx, barX, rowY + 4, fillW, 14, 7);
+          ctx.fillStyle = p.color;
+          ctx.fill();
+        }
+        texture.needsUpdate = true;
+      }
+    }
+
+    if (!this.neuroChipsDrawn) {
+      this.neuroChipsDrawn = true;
+      for (const btn of this.neuroStepButtons) {
+        this.drawMiniChipCard(btn.decEl, '-0.1', '#13395e', '#55ecff', '#eaf6ff', 140, 104);
+        this.drawMiniChipCard(btn.incEl, '+0.1', '#145b78', '#4df8be', '#eaf6ff', 140, 104);
+      }
+      this.drawMiniChipCard(this.neuroPresetEls.flow, 'FLOW 2X', '#0e4c3f', '#4df8be', '#eafff7', 216, 104);
+      this.drawMiniChipCard(this.neuroPresetEls.adhd_inattention, 'LOW ATT', '#3a3014', '#ffd166', '#fff6dc', 216, 104);
+      this.drawMiniChipCard(this.neuroPresetEls.distractor_storm, 'STORM', '#3c183c', '#c084fc', '#faebff', 216, 104);
+      this.drawMiniChipCard(this.neuroPresetEls.reset, 'RESET', '#17344f', '#8bebfc', '#eaf6ff', 216, 104);
+    }
   }
 
   showTransientAlert(text, color = '#4ef2ff', durationMs = 2600) {
@@ -560,10 +672,10 @@ class VRCockpitHUD {
     this.applyAlertDisplay('', '#55ecff');
   }
 
-  // Translucent 3D 1st-person oval windshield attention fog driven by NeuroEffectEngine cockpitFogOpacity
+  // Translucent 360° 1st-person mist sphere surrounding head when Attention drops in NeuroEffectEngine
   setWindshieldFog(opacityInput) {
     const raw = Math.max(0, Math.min(1, Number(opacityInput) || 0));
-    const vrOpacity = Number((raw * 0.72).toFixed(3));
+    const vrOpacity = Number((raw * 0.56).toFixed(3));
     if (!this.windshieldFogEl) return;
 
     const show = this.visible && this.windshieldFogAllowed && vrOpacity > 0.01;
@@ -578,17 +690,12 @@ class VRCockpitHUD {
     }
   }
 
-  // Subtle peripheral edge glow strips driven by NeuroEffectEngine distractors.noiseOpacity
-  // Automatically suppressed in 1st-person VR where 360° 3D surround distractors handle immersion cleanly
-  setPeripheralGlow(opacityInput) {
-    const raw = Math.max(0, Math.min(1, Number(opacityInput) || 0));
-    const vrOpacity = Number((raw * 0.65).toFixed(3));
-    const show = this.visible && this.peripheralBarsAllowed && vrOpacity > 0.01;
-
+  // Peripheral edge bars are permanently removed in all VR modes
+  setPeripheralGlow(_opacityInput) {
     for (const bar of [this.peripheralLeftEl, this.peripheralRightEl]) {
       if (!bar) continue;
-      bar.setAttribute('visible', show);
-      bar.setAttribute('material', 'opacity', show ? vrOpacity : 0);
+      bar.setAttribute('visible', false);
+      bar.setAttribute('material', 'opacity', 0);
     }
   }
 
@@ -596,7 +703,7 @@ class VRCockpitHUD {
     clearTimeout(this.alertTimeout);
     if (this.consoleCanvasSurf && this.consoleCanvasSurf.texture) this.consoleCanvasSurf.texture.dispose();
     if (this.alertCanvasSurf && this.alertCanvasSurf.texture) this.alertCanvasSurf.texture.dispose();
-    if (this.fogOvalTexture) this.fogOvalTexture.dispose();
+    if (this.neuroBackdropSurf && this.neuroBackdropSurf.texture) this.neuroBackdropSurf.texture.dispose();
     for (const surf of this.menuCardSurfaces.values()) {
       if (surf && surf.texture) surf.texture.dispose();
     }

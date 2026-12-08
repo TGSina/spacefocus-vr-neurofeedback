@@ -218,14 +218,14 @@
     </details>
   </aside>
 
-  <!-- Getting Familiar Warmup Notification Banner -->
+  <!-- Getting Familiar Warmup / EEG Calibration Notification Banner -->
   <div id="familiar-banner" class="familiar-banner" hidden>
     <div class="familiar-pulse-ring"></div>
     <div class="familiar-content">
-      <div class="familiar-title">✦ GETTING FAMILIAR · FLIGHT CALIBRATION ✦</div>
-      <div class="familiar-sub">Use <strong>W, A, S, D</strong> or <strong>Arrow Keys</strong> to test movement & boundary steering freely — No obstacles</div>
+      <div class="familiar-title" id="familiar-title">✦ GETTING FAMILIAR · FLIGHT CALIBRATION ✦</div>
+      <div class="familiar-sub" id="familiar-sub">Use <strong>W, A, S, D</strong> or <strong>Arrow Keys</strong> to test movement & boundary steering freely — No obstacles</div>
       <div class="familiar-footer">
-        <span class="familiar-countdown">ASTEROID CORRIDOR IN: <strong id="familiar-countdown-sec">8s</strong></span>
+        <span class="familiar-countdown"><span id="familiar-countdown-label">ASTEROID CORRIDOR IN:</span> <strong id="familiar-countdown-sec">8s</strong></span>
         <button id="skip-familiar-btn" type="button" class="skip-familiar-badge" title="Skip warmup and spawn asteroids immediately">SKIP [SPACE] ▶</button>
       </div>
     </div>
@@ -390,10 +390,32 @@
           </div>
         </div>
 
-        <!-- 5. Judge Keyboard Shortcuts Toggle -->
+        <!-- 5. Calibration Mode Selection (Standard Timed vs EEG Baseline Manual) -->
         <div class="selection-section">
           <div class="selection-section-header">
             <span class="selection-num">5</span>
+            <span class="selection-heading">CALIBRATION MODE · SHORTKEY <kbd>K</kbd> / QUEST <kbd>B</kbd></span>
+          </div>
+          <div class="selection-grid" id="calibration-selector" role="radiogroup" aria-label="Calibration Mode Selection">
+            <div class="selection-card selected" data-calibration="standard" role="radio" aria-checked="true" tabindex="0">
+              <div class="card-icon">⏱️</div>
+              <div class="card-title">Standard Warmup (Timed)</div>
+              <div class="card-desc">Brief obstacle-free flight adaptation before incoming asteroids</div>
+              <div class="card-tag">TIMED · AUTO</div>
+            </div>
+            <div class="selection-card" data-calibration="eeg" role="radio" aria-checked="false" tabindex="0">
+              <div class="card-icon">🧠</div>
+              <div class="card-title">EEG Baseline Calibration</div>
+              <div class="card-desc">Open 360° calibration room — No time limit; ends on EEG lock or Space / Finish</div>
+              <div class="card-tag">EEG BASELINE · MANUAL</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 6. Judge Keyboard Shortcuts Toggle -->
+        <div class="selection-section">
+          <div class="selection-section-header">
+            <span class="selection-num">6</span>
             <span class="selection-heading">JUDGE KEYBOARD SHORTKEYS (TUNING & PRESETS)</span>
           </div>
           <div class="shortcut-toggle-container">
@@ -433,6 +455,13 @@
           </div>
 
           <div class="workflow-grid">
+            <div class="workflow-field workflow-field-wide">
+              <label for="wf-cabin-style">1st-Person VR Cabin Design <output id="wf-cabin-style-val">360° Enclosed Cabin</output></label>
+              <select id="wf-cabin-style">
+                <option value="enclosed" selected>360° Enclosed Cabin Room (Walls + Windows + Companion Inside)</option>
+                <option value="minimal">Minimal Open Canopy (Front Oval Glass + Yoke Only)</option>
+              </select>
+            </div>
             <div class="workflow-field">
               <label for="wf-familiar-sec">Warmup Duration (sec) <output id="wf-familiar-sec-val">8</output></label>
               <input type="range" id="wf-familiar-sec" min="3" max="25" step="1" value="8" />
@@ -680,11 +709,76 @@
                  material="color: #00f0ff; shader: flat; transparent: true; opacity: 0" visible="false"></a-torus>
       </a-entity>
 
-      <!-- 1st-Person Frameless Minimalist Pilot View (Visible ONLY in VR 1st-Person mode; themed to Selected Ship) -->
+      <!-- 1st-Person Pilot Cockpit (Enclosed 360° Cabin Room OR Minimal Open Canopy; themed to Selected Ship) -->
       <a-entity id="vr-pilot-cockpit" visible="false">
-        <!-- Wide Smooth Oval Panoramic Canopy Glass (ONLY visible in 1st-person VR; soft crystal edge) -->
+        <!-- Wide Smooth Oval Panoramic Front Viewport Glass (always crystal-clear center corridor) -->
         <a-circle id="vr-cockpit-glass" position="0 0.56 -1.08" rotation="10 0 0" radius="1.45" segments="64" scale="1.48 1.0 1"
                   material="color: #bfe8ff; transparent: true; opacity: 0.04; metalness: 0.15; roughness: 0.08; side: double; depthWrite: false"></a-circle>
+
+        <!-- True 360° Enclosed Spacecraft Cabin Room (Side/Ceiling/Rear Bulkhead Walls & Windows; Toggleable in Workflow Settings) -->
+        <a-entity id="vr-cabin-enclosure" visible="false">
+          <!-- Floor Deck & Illuminated Edge Trim Rails -->
+          <a-box id="vr-cabin-floor" position="0 -0.38 -0.06" width="2.48" height="0.06" depth="2.10"
+                 material="color: #162231; metalness: 0.38; roughness: 0.55"></a-box>
+          <a-box id="vr-cabin-trim-l" position="-1.16 -0.34 -0.06" width="0.04" height="0.025" depth="2.04"
+                 material="color: #55c2f3; shader: flat; opacity: 0.72"></a-box>
+          <a-box id="vr-cabin-trim-r" position="1.16 -0.34 -0.06" width="0.04" height="0.025" depth="2.04"
+                 material="color: #55c2f3; shader: flat; opacity: 0.72"></a-box>
+
+          <!-- Front Upper Brow Arch & Outer Nose Sills (framing wide open front space window) -->
+          <a-box id="vr-cabin-brow" position="0 1.24 -1.06" width="2.48" height="0.16" depth="0.12"
+                 material="color: #2b3b4c; metalness: 0.35; roughness: 0.45"></a-box>
+          <a-box id="vr-cabin-dash-skirt" position="0 -0.18 -1.06" width="2.48" height="0.34" depth="0.14"
+                 material="color: #162231; metalness: 0.35; roughness: 0.50"></a-box>
+
+          <!-- Left Cabin Wall + Lower Waist Bulkhead + Side Observation Window -->
+          <a-box id="vr-cabin-sill-l" position="-1.22 -0.08 -0.06" width="0.06" height="0.54" depth="2.06"
+                 material="color: #2b3b4c; metalness: 0.32; roughness: 0.50"></a-box>
+          <a-box id="vr-cabin-head-l" position="-1.22 1.15 -0.06" width="0.06" height="0.28" depth="2.06"
+                 material="color: #2b3b4c; metalness: 0.32; roughness: 0.50"></a-box>
+          <a-box id="vr-cabin-post-fl" position="-1.22 0.58 -1.04" width="0.09" height="0.88" depth="0.10"
+                 material="color: #728eaa; metalness: 0.35; roughness: 0.40"></a-box>
+          <a-box id="vr-cabin-post-bl" position="-1.22 0.58 0.92" width="0.09" height="0.88" depth="0.12"
+                 material="color: #728eaa; metalness: 0.35; roughness: 0.40"></a-box>
+          <a-plane id="vr-cabin-window-l" position="-1.20 0.60 -0.06" rotation="0 90 0" width="1.86" height="0.82"
+                   material="color: #bfe8ff; transparent: true; opacity: 0.08; side: double; depthWrite: false"></a-plane>
+
+          <!-- Right Cabin Wall + Lower Waist Bulkhead + Side Observation Window -->
+          <a-box id="vr-cabin-sill-r" position="1.22 -0.08 -0.06" width="0.06" height="0.54" depth="2.06"
+                 material="color: #2b3b4c; metalness: 0.32; roughness: 0.50"></a-box>
+          <a-box id="vr-cabin-head-r" position="1.22 1.15 -0.06" width="0.06" height="0.28" depth="2.06"
+                 material="color: #2b3b4c; metalness: 0.32; roughness: 0.50"></a-box>
+          <a-box id="vr-cabin-post-fr" position="1.22 0.58 -1.04" width="0.09" height="0.88" depth="0.10"
+                 material="color: #728eaa; metalness: 0.35; roughness: 0.40"></a-box>
+          <a-box id="vr-cabin-post-br" position="1.22 0.58 0.92" width="0.09" height="0.88" depth="0.12"
+                 material="color: #728eaa; metalness: 0.35; roughness: 0.40"></a-box>
+          <a-plane id="vr-cabin-window-r" position="1.20 0.60 -0.06" rotation="0 -90 0" width="1.86" height="0.82"
+                   material="color: #bfe8ff; transparent: true; opacity: 0.08; side: double; depthWrite: false"></a-plane>
+
+          <!-- Overhead Cabin Ceiling Frame + Top Skylight Window (clear view up into overhead cosmos) -->
+          <a-box id="vr-cabin-roof-l" position="-0.98 1.29 -0.06" width="0.48" height="0.05" depth="2.06"
+                 material="color: #162231; metalness: 0.35; roughness: 0.45"></a-box>
+          <a-box id="vr-cabin-roof-r" position="0.98 1.29 -0.06" width="0.48" height="0.05" depth="2.06"
+                 material="color: #162231; metalness: 0.35; roughness: 0.45"></a-box>
+          <a-box id="vr-cabin-roof-back" position="0 1.29 0.72" width="1.48" height="0.05" depth="0.52"
+                 material="color: #162231; metalness: 0.35; roughness: 0.45"></a-box>
+          <a-plane id="vr-cabin-window-top" position="0 1.28 -0.26" rotation="90 0 0" width="1.48" height="1.42"
+                   material="color: #bfe8ff; transparent: true; opacity: 0.07; side: double; depthWrite: false"></a-plane>
+
+          <!-- Rear Cabin Bulkhead + Aft Panoramic Porthole Window (turning 180° looks out back through rear window) -->
+          <a-box id="vr-cabin-wall-back-low" position="0 -0.06 0.96" width="2.48" height="0.62" depth="0.06"
+                 material="color: #162231; metalness: 0.35; roughness: 0.50"></a-box>
+          <a-box id="vr-cabin-wall-back-top" position="0 1.12 0.96" width="2.48" height="0.34" depth="0.06"
+                 material="color: #2b3b4c; metalness: 0.35; roughness: 0.50"></a-box>
+          <a-box id="vr-cabin-wall-back-l" position="-0.98 0.60 0.96" width="0.50" height="0.74" depth="0.06"
+                 material="color: #2b3b4c; metalness: 0.32; roughness: 0.50"></a-box>
+          <a-box id="vr-cabin-wall-back-r" position="0.98 0.60 0.96" width="0.50" height="0.74" depth="0.06"
+                 material="color: #2b3b4c; metalness: 0.32; roughness: 0.50"></a-box>
+          <a-box id="vr-cabin-trim-back" position="0 0.25 0.92" width="1.48" height="0.025" depth="0.04"
+                 material="color: #55c2f3; shader: flat; opacity: 0.72"></a-box>
+          <a-plane id="vr-cabin-window-back" position="0 0.60 0.94" rotation="0 180 0" width="1.46" height="0.72"
+                   material="color: #bfe8ff; transparent: true; opacity: 0.08; side: double; depthWrite: false"></a-plane>
+        </a-entity>
 
         <!-- Low-Mounted Compact Yoke Base Mount & Subtle Flight Steering Wheel / Micro-Buttons -->
         <a-box id="vr-console-base" position="0 0.02 -0.58" rotation="-22 0 0" width="0.46" height="0.014" depth="0.06"
@@ -735,12 +829,10 @@
                 look-controls="enabled: false" wasd-controls="enabled: false"></a-camera>
       <a-entity id="left-hand"
                 oculus-touch-controls="hand: left; model: true"
-                raycaster="objects: .vr-clickable; far: 12; showLine: false"
-                line="color: #55ecff; opacity: 0.72"></a-entity>
+                raycaster="objects: .vr-clickable; origin: 0.0065 -0.0186 -0.05; direction: 0.1239 -0.5944 -0.7946; near: 0.04; far: 12; showLine: false; lineColor: #55ecff; lineOpacity: 0.85"></a-entity>
       <a-entity id="right-hand"
                 oculus-touch-controls="hand: right; model: true"
-                raycaster="objects: .vr-clickable; far: 12; showLine: false"
-                line="color: #55ecff; opacity: 0.72"></a-entity>
+                raycaster="objects: .vr-clickable; origin: -0.0065 -0.0186 -0.05; direction: -0.1239 -0.5944 -0.7946; near: 0.04; far: 12; showLine: false; lineColor: #55ecff; lineOpacity: 0.85"></a-entity>
 
       <!-- Diegetic 3D HUD, In-VR Interactive Menus & Bio-Visors (Eye-relative on Camera Rig) -->
       <a-entity id="vr-cockpit-hud" visible="false">
@@ -767,57 +859,83 @@
           <a-text id="vr-hud-alert-text" value="" align="center" anchor="center" position="0 0 0.005" width="0.90" wrap-count="52" color="#55ecff"></a-text>
         </a-plane>
 
-        <!-- In-VR Interactive Menu (Pre-Flight Setup, Pause & Restart; visible when ready / paused / gameover) -->
-        <a-entity id="vr-menu-panel" position="0 0.04 -1.08" visible="false">
-          <a-plane id="vr-menu-backdrop" width="1.28" height="0.76" position="0 0 -0.01"
+        <!-- In-VR Interactive Menu (Pre-Flight Setup, Pause & Recovery; visible when ready / paused / breach / completed) -->
+        <a-entity id="vr-menu-panel" position="0 0.02 -1.08" visible="false">
+          <a-plane id="vr-menu-backdrop" width="1.28" height="0.88" position="0 0 -0.01"
                    material="color: #051324; opacity: 0.90; shader: flat; transparent: true"></a-plane>
           <a-text id="vr-menu-title" value="SPACE FOCUS · VR MISSION SETUP" align="center" anchor="center"
-                  position="0 0.31 0.006" width="1.15" wrap-count="48" color="#8bebfc"></a-text>
+                  position="0 0.37 0.006" width="1.15" wrap-count="50" color="#8bebfc"></a-text>
 
           <!-- Row 1: Spaceship Selection -->
-          <a-plane id="vr-menu-ship-1" class="vr-clickable" data-vr-action="ship:1" position="-0.38 0.19 0.01" width="0.34" height="0.095"
+          <a-plane id="vr-menu-ship-1" class="vr-clickable" data-vr-action="ship:1" position="-0.38 0.26 0.01" width="0.34" height="0.09"
                    material="color: #0d3254; shader: flat; transparent: true; opacity: 0.94"></a-plane>
-          <a-plane id="vr-menu-ship-2" class="vr-clickable" data-vr-action="ship:2" position="0 0.19 0.01" width="0.34" height="0.095"
+          <a-plane id="vr-menu-ship-2" class="vr-clickable" data-vr-action="ship:2" position="0 0.26 0.01" width="0.34" height="0.09"
                    material="color: #0b223b; shader: flat; transparent: true; opacity: 0.94"></a-plane>
-          <a-plane id="vr-menu-ship-3" class="vr-clickable" data-vr-action="ship:3" position="0.38 0.19 0.01" width="0.34" height="0.095"
+          <a-plane id="vr-menu-ship-3" class="vr-clickable" data-vr-action="ship:3" position="0.38 0.26 0.01" width="0.34" height="0.09"
                    material="color: #0b223b; shader: flat; transparent: true; opacity: 0.94"></a-plane>
 
           <!-- Row 2: Cosmic Environment Selection -->
-          <a-plane id="vr-menu-space-deep" class="vr-clickable" data-vr-action="space:deep-cosmos" position="-0.38 0.07 0.01" width="0.34" height="0.095"
+          <a-plane id="vr-menu-space-deep" class="vr-clickable" data-vr-action="space:deep-cosmos" position="-0.38 0.15 0.01" width="0.34" height="0.09"
                    material="color: #0d3254; shader: flat; transparent: true; opacity: 0.94"></a-plane>
-          <a-plane id="vr-menu-space-crimson" class="vr-clickable" data-vr-action="space:crimson-nebula" position="0 0.07 0.01" width="0.34" height="0.095"
+          <a-plane id="vr-menu-space-crimson" class="vr-clickable" data-vr-action="space:crimson-nebula" position="0 0.15 0.01" width="0.34" height="0.09"
                    material="color: #0b223b; shader: flat; transparent: true; opacity: 0.94"></a-plane>
-          <a-plane id="vr-menu-space-amethyst" class="vr-clickable" data-vr-action="space:amethyst-void" position="0.38 0.07 0.01" width="0.34" height="0.095"
+          <a-plane id="vr-menu-space-amethyst" class="vr-clickable" data-vr-action="space:amethyst-void" position="0.38 0.15 0.01" width="0.34" height="0.09"
                    material="color: #0b223b; shader: flat; transparent: true; opacity: 0.94"></a-plane>
 
           <!-- Row 3: Companion, VR View (1st/3rd Person), & Head-Tilt Assist -->
-          <a-plane id="vr-menu-pet" class="vr-clickable" data-vr-action="pet:toggle" position="-0.38 -0.05 0.01" width="0.34" height="0.095"
+          <a-plane id="vr-menu-pet" class="vr-clickable" data-vr-action="pet:toggle" position="-0.38 0.04 0.01" width="0.34" height="0.09"
                    material="color: #0d2b45; shader: flat; transparent: true; opacity: 0.94"></a-plane>
-          <a-plane id="vr-menu-view" class="vr-clickable" data-vr-action="vrview:toggle" position="0 -0.05 0.01" width="0.34" height="0.095"
+          <a-plane id="vr-menu-view" class="vr-clickable" data-vr-action="vrview:toggle" position="0 0.04 0.01" width="0.34" height="0.09"
                    material="color: #0d2b45; shader: flat; transparent: true; opacity: 0.94"></a-plane>
-          <a-plane id="vr-menu-tilt" class="vr-clickable" data-vr-action="tilt:toggle" position="0.38 -0.05 0.01" width="0.34" height="0.095"
+          <a-plane id="vr-menu-tilt" class="vr-clickable" data-vr-action="tilt:toggle" position="0.38 0.04 0.01" width="0.34" height="0.09"
                    material="color: #0d2b45; shader: flat; transparent: true; opacity: 0.94"></a-plane>
 
-          <!-- Row 4: Primary & Restart Actions -->
-          <a-plane id="vr-menu-primary" class="vr-clickable" data-vr-action="primary" position="-0.22 -0.21 0.01" width="0.48" height="0.115"
+          <!-- Row 4: Calibration Mode Toggle (Standard Warmup vs EEG Baseline Manual) -->
+          <a-plane id="vr-menu-calib" class="vr-clickable" data-vr-action="calib:toggle" position="0 -0.075 0.01" width="0.78" height="0.085"
+                   material="color: #0e3050; shader: flat; transparent: true; opacity: 0.95"></a-plane>
+
+          <!-- Row 5: Primary & Restart Actions -->
+          <a-plane id="vr-menu-primary" class="vr-clickable" data-vr-action="primary" position="-0.22 -0.215 0.01" width="0.48" height="0.11"
                    material="color: #13688c; shader: flat; transparent: true; opacity: 0.96"></a-plane>
-          <a-plane id="vr-menu-restart" class="vr-clickable" data-vr-action="restart" position="0.30 -0.21 0.01" width="0.40" height="0.115"
+          <a-plane id="vr-menu-restart" class="vr-clickable" data-vr-action="restart" position="0.30 -0.215 0.01" width="0.40" height="0.11"
                    material="color: #2c1e3e; shader: flat; transparent: true; opacity: 0.94"></a-plane>
 
           <!-- Bottom Live EEG Status Readout inside Menu -->
-          <a-text id="vr-menu-eeg-footer" value="POINT TRIGGER OR PRESS [A] TO LAUNCH · [L] PRESETS ACTIVE"
-                  align="center" anchor="center" position="0 -0.32 0.006" width="1.18" wrap-count="64" color="#7fa9c3"></a-text>
+          <a-text id="vr-menu-eeg-footer" value="POINT TRIGGER OR [A] LAUNCH · [B] CALIBRATION (READY) / PAUSE (FLIGHT) · [L] PRESETS"
+                  align="center" anchor="center" position="0 -0.35 0.006" width="1.18" wrap-count="66" color="#7fa9c3"></a-text>
         </a-entity>
 
-        <!-- 3D 1st-Person Oval Attention Fog Veil (driven by NeuroEffectEngine cockpitFogOpacity; hidden in 3rd-person VR) -->
-        <a-circle id="vr-windshield-fog" position="0 0 -0.92" radius="1.35" segments="64" scale="1.55 1.05 1"
-                  material="color: #9ecce8; shader: flat; transparent: true; opacity: 0; depthWrite: false" visible="false"></a-circle>
+        <!-- Side-Mounted Compressed Judge Neuro-Simulation Panel (Angled out of center FOV; visible ONLY when Paused) -->
+        <a-entity id="vr-neuro-panel" position="0.98 -0.02 -0.88" rotation="0 -38 0" visible="false">
+          <a-plane id="vr-neuro-backdrop" width="0.72" height="0.74" position="0 0 0"
+                   material="color: #06182c; opacity: 0.92; shader: flat; transparent: true"></a-plane>
 
-        <!-- 3D Peripheral Visor Distraction Strips (driven by NeuroEffectEngine noiseOpacity) -->
-        <a-plane id="vr-peripheral-left" position="-0.96 0 -0.76" rotation="0 42 0" width="0.08" height="0.95"
-                 material="color: #ff2d78; shader: flat; transparent: true; opacity: 0; side: double" visible="false"></a-plane>
-        <a-plane id="vr-peripheral-right" position="0.96 0 -0.76" rotation="0 -42 0" width="0.08" height="0.95"
-                 material="color: #00f0ff; shader: flat; transparent: true; opacity: 0; side: double" visible="false"></a-plane>
+          <!-- Parameter Stepper Buttons (-0.10 / +0.10) aligned right of parameter labels -->
+          <a-plane id="vr-neuro-dec-attention" class="vr-clickable" data-vr-action="neuro:dec:attention" position="0.15 0.20 0.01" width="0.085" height="0.065" material="color: #13395e; shader: flat"></a-plane>
+          <a-plane id="vr-neuro-inc-attention" class="vr-clickable" data-vr-action="neuro:inc:attention" position="0.265 0.20 0.01" width="0.085" height="0.065" material="color: #145b78; shader: flat"></a-plane>
+
+          <a-plane id="vr-neuro-dec-relaxation" class="vr-clickable" data-vr-action="neuro:dec:relaxation" position="0.15 0.10 0.01" width="0.085" height="0.065" material="color: #13395e; shader: flat"></a-plane>
+          <a-plane id="vr-neuro-inc-relaxation" class="vr-clickable" data-vr-action="neuro:inc:relaxation" position="0.265 0.10 0.01" width="0.085" height="0.065" material="color: #145b78; shader: flat"></a-plane>
+
+          <a-plane id="vr-neuro-dec-cognitiveLoad" class="vr-clickable" data-vr-action="neuro:dec:cognitiveLoad" position="0.15 0.00 0.01" width="0.085" height="0.065" material="color: #13395e; shader: flat"></a-plane>
+          <a-plane id="vr-neuro-inc-cognitiveLoad" class="vr-clickable" data-vr-action="neuro:inc:cognitiveLoad" position="0.265 0.00 0.01" width="0.085" height="0.065" material="color: #145b78; shader: flat"></a-plane>
+
+          <a-plane id="vr-neuro-dec-fatigue" class="vr-clickable" data-vr-action="neuro:dec:fatigue" position="0.15 -0.10 0.01" width="0.085" height="0.065" material="color: #13395e; shader: flat"></a-plane>
+          <a-plane id="vr-neuro-inc-fatigue" class="vr-clickable" data-vr-action="neuro:inc:fatigue" position="0.265 -0.10 0.01" width="0.085" height="0.065" material="color: #145b78; shader: flat"></a-plane>
+
+          <a-plane id="vr-neuro-dec-distractionLevel" class="vr-clickable" data-vr-action="neuro:dec:distractionLevel" position="0.15 -0.20 0.01" width="0.085" height="0.065" material="color: #13395e; shader: flat"></a-plane>
+          <a-plane id="vr-neuro-inc-distractionLevel" class="vr-clickable" data-vr-action="neuro:inc:distractionLevel" position="0.265 -0.20 0.01" width="0.085" height="0.065" material="color: #145b78; shader: flat"></a-plane>
+
+          <!-- Compact Preset Chips along bottom of Side Judge Neuro Panel -->
+          <a-plane id="vr-neuro-preset-flow" class="vr-clickable" data-vr-action="neuro:preset:flow" position="-0.24 -0.305 0.01" width="0.14" height="0.065" material="color: #0e4c3f; shader: flat"></a-plane>
+          <a-plane id="vr-neuro-preset-adhd" class="vr-clickable" data-vr-action="neuro:preset:adhd_inattention" position="-0.08 -0.305 0.01" width="0.14" height="0.065" material="color: #3a3014; shader: flat"></a-plane>
+          <a-plane id="vr-neuro-preset-storm" class="vr-clickable" data-vr-action="neuro:preset:distractor_storm" position="0.08 -0.305 0.01" width="0.14" height="0.065" material="color: #3c183c; shader: flat"></a-plane>
+          <a-plane id="vr-neuro-preset-reset" class="vr-clickable" data-vr-action="neuro:reset" position="0.24 -0.305 0.01" width="0.14" height="0.065" material="color: #17344f; shader: flat"></a-plane>
+        </a-entity>
+
+        <!-- True 360° Low-Attention Mist Sphere (surrounds pilot across all 360° directions when Attention drops in 1st-person VR) -->
+        <a-sphere id="vr-windshield-fog" position="0 0 0" radius="1.65" segments-width="32" segments-height="24"
+                  material="color: #9ecce8; shader: flat; transparent: true; opacity: 0; depthWrite: false; side: double" visible="false"></a-sphere>
       </a-entity>
     </a-entity>
   </a-scene>

@@ -20,7 +20,8 @@ class WorkflowSettings {
       safeDockHitWindowSec:  { min: 10,   max: 90,   step: 5,    default: 30 },
       safeDockDurationSec:   { min: 5,    max: 20,   step: 1,    default: 10 },
       safeDockCooldownSec:   { min: 10,   max: 90,   step: 5,    default: 35 },
-      eventGapSec:           { min: 0,    max: 25,   step: 1,    default: 8 }
+      eventGapSec:           { min: 0,    max: 25,   step: 1,    default: 8 },
+      firstPersonCabinStyle: { enumValues: ['enclosed', 'minimal'], default: 'enclosed' }
     };
   }
 
@@ -42,7 +43,8 @@ class WorkflowSettings {
           safeDockHitWindowSec: 30,
           safeDockDurationSec: 10,
           safeDockCooldownSec: 35,
-          eventGapSec: 8
+          eventGapSec: 8,
+          firstPersonCabinStyle: 'enclosed'
         }
       },
       gentle: {
@@ -61,7 +63,8 @@ class WorkflowSettings {
           safeDockHitWindowSec: 35,
           safeDockDurationSec: 12,
           safeDockCooldownSec: 40,
-          eventGapSec: 10
+          eventGapSec: 10,
+          firstPersonCabinStyle: 'enclosed'
         }
       },
       testing: {
@@ -80,7 +83,8 @@ class WorkflowSettings {
           safeDockHitWindowSec: 15,
           safeDockDurationSec: 8,
           safeDockCooldownSec: 12,
-          eventGapSec: 2
+          eventGapSec: 2,
+          firstPersonCabinStyle: 'enclosed'
         }
       }
     };
@@ -94,6 +98,10 @@ class WorkflowSettings {
   clampValue(key, rawValue) {
     const def = WorkflowSettings.DEFINITIONS[key];
     if (!def) return undefined;
+    if (Array.isArray(def.enumValues)) {
+      const s = String(rawValue || '').trim();
+      return def.enumValues.includes(s) ? s : def.default;
+    }
     const num = Number(rawValue);
     if (!Number.isFinite(num)) return def.default;
     const clamped = Math.min(def.max, Math.max(def.min, num));
@@ -108,11 +116,15 @@ class WorkflowSettings {
 
   detectMatchingPreset() {
     const presets = WorkflowSettings.PRESETS;
-    const keys = Object.keys(WorkflowSettings.DEFINITIONS);
+    const defs = WorkflowSettings.DEFINITIONS;
+    const keys = Object.keys(defs);
     for (const [id, entry] of Object.entries(presets)) {
-      const matchesAll = keys.every(
-        (k) => Math.abs((this.values[k] || 0) - (entry.values[k] || 0)) < 0.001
-      );
+      const matchesAll = keys.every((k) => {
+        if (Array.isArray(defs[k].enumValues)) {
+          return this.values[k] === entry.values[k];
+        }
+        return Math.abs((this.values[k] || 0) - (entry.values[k] || 0)) < 0.001;
+      });
       if (matchesAll) return id;
     }
     return 'custom';

@@ -35,7 +35,8 @@ class GameHudUI {
       ['wf-safedock-window',    'safeDockHitWindowSec',  0],
       ['wf-safedock-cooldown',  'safeDockCooldownSec',   0],
       ['wf-safedock-duration',  'safeDockDurationSec',   0],
-      ['wf-event-gap',          'eventGapSec',           0]
+      ['wf-event-gap',          'eventGapSec',           0],
+      ['wf-cabin-style',        'firstPersonCabinStyle', -1]
     ];
 
     // Top telemetry stats
@@ -69,6 +70,9 @@ class GameHudUI {
     this.vrEnterBtn = document.getElementById('vr-enter-btn');
     this.preflightVrBtn = document.getElementById('preflight-vr-btn');
     this.familiarBanner = document.getElementById('familiar-banner');
+    this.familiarTitle = document.getElementById('familiar-title');
+    this.familiarSub = document.getElementById('familiar-sub');
+    this.familiarCountdownLabel = document.getElementById('familiar-countdown-label');
     this.familiarCountdownSec = document.getElementById('familiar-countdown-sec');
     this.skipFamiliarBtn = document.getElementById('skip-familiar-btn');
 
@@ -172,11 +176,14 @@ class GameHudUI {
     this.bindCardGroup('#vr-view-selector .selection-card', 'vrview', (val) => {
       if (typeof this.callbacks.onSelectVrView === 'function') this.callbacks.onSelectVrView(val);
     });
+    this.bindCardGroup('#calibration-selector .selection-card', 'calibration', (val) => {
+      if (typeof this.callbacks.onSelectCalibration === 'function') this.callbacks.onSelectCalibration(val);
+    });
 
     this.bindAndroidTouchControls();
   }
 
-  syncPreFlightCards({ ship, space, pet, vrView } = {}) {
+  syncPreFlightCards({ ship, space, pet, vrView, calibration } = {}) {
     const syncGroup = (selector, attr, target) => {
       if (!target || typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
       const cards = document.querySelectorAll(selector);
@@ -190,6 +197,7 @@ class GameHudUI {
     syncGroup('#space-selector .selection-card', 'space', space);
     syncGroup('#pet-selector .selection-card', 'pet', pet);
     syncGroup('#vr-view-selector .selection-card', 'vrview', vrView);
+    syncGroup('#calibration-selector .selection-card', 'calibration', calibration);
   }
 
   bindWorkflowSettingsForm() {
@@ -216,12 +224,14 @@ class GameHudUI {
       });
     }
 
-    for (const [elId, key] of this.workflowFieldMap) {
+    for (const [elId, key, decimals] of this.workflowFieldMap) {
       const inputEl = document.getElementById(elId);
       if (!inputEl) continue;
+      const isEnum = decimals < 0;
       const handleChange = () => {
         if (typeof this.callbacks.onUpdateWorkflowSettings === 'function') {
-          this.callbacks.onUpdateWorkflowSettings({ [key]: Number(inputEl.value) });
+          const val = isEnum ? String(inputEl.value) : Number(inputEl.value);
+          this.callbacks.onUpdateWorkflowSettings({ [key]: val });
         }
       };
       this.addDomListener(inputEl, 'input', handleChange);
@@ -256,11 +266,18 @@ class GameHudUI {
     for (const [elId, key, decimals] of this.workflowFieldMap) {
       const val = settings[key];
       if (val === undefined) continue;
-      const formatted = decimals > 0 ? Number(val).toFixed(decimals) : String(Math.round(Number(val)));
+      const isEnum = decimals < 0;
+      const formatted = isEnum
+        ? String(val)
+        : (decimals > 0 ? Number(val).toFixed(decimals) : String(Math.round(Number(val))));
       const inputEl = document.getElementById(elId);
       if (inputEl) inputEl.value = formatted;
       const outEl = document.getElementById(`${elId}-val`);
-      if (outEl) outEl.textContent = decimals > 0 ? `${formatted}x` : formatted;
+      if (outEl) {
+        outEl.textContent = isEnum
+          ? (formatted === 'minimal' ? 'Minimal' : 'Enclosed')
+          : (decimals > 0 ? `${formatted}x` : formatted);
+      }
     }
 
     if (this.workflowPresetBadge) {
@@ -586,14 +603,38 @@ class GameHudUI {
     if (this.button && this.button.blur) this.button.blur();
   }
 
-  showFamiliarBanner(secondsRemaining) {
+  showFamiliarBanner(secondsRemaining, options = {}) {
     if (this.familiarBanner) this.familiarBanner.hidden = false;
-    this.updateFamiliarCountdown(secondsRemaining);
+    this.updateFamiliarCountdown(secondsRemaining, options);
   }
 
-  updateFamiliarCountdown(secondsRemaining) {
+  updateFamiliarCountdown(secondsRemaining, options = {}) {
+    const isEeg = options && options.calibrationMode === 'eeg';
+    const elapsedSec = options && options.elapsedSec ? options.elapsedSec : 0;
+    if (this.familiarTitle) {
+      this.familiarTitle.textContent = isEeg
+        ? '✦ EEG BASELINE CALIBRATION · SIGNAL ACQUISITION ✦'
+        : '✦ PRE-FLIGHT CALIBRATION · OBSTACLE-FREE WARMUP ✦';
+    }
+    if (this.familiarSub) {
+      this.familiarSub.textContent = isEeg
+        ? 'Move freely & look around 360° while calibrating baseline EEG signals — No time limit; manual finish when ready'
+        : 'Move freely with WASD / Stick / Head-Tilt to get used to your spacecraft before asteroids arrive';
+    }
+    if (this.familiarCountdownLabel) {
+      this.familiarCountdownLabel.textContent = isEeg ? 'CALIBRATION ELAPSED:' : 'LAUNCHING IN:';
+    }
     if (this.familiarCountdownSec) {
-      this.familiarCountdownSec.textContent = `${Math.ceil(Math.max(0, secondsRemaining))}s`;
+      if (isEeg) {
+        this.familiarCountdownSec.textContent = `${Math.floor(Math.max(0, elapsedSec))}s · UNLIMITED`;
+      } else {
+        this.familiarCountdownSec.textContent = `${Math.ceil(Math.max(0, secondsRemaining))}s`;
+      }
+    }
+    if (this.skipFamiliarBtn) {
+      this.skipFamiliarBtn.textContent = isEeg
+        ? 'FINISH EEG CALIBRATION [SPACE] ▶'
+        : 'START IMMEDIATELY [SPACE] ▶';
     }
   }
 
@@ -674,6 +715,7 @@ class GameHudUI {
     is2xMultiplier = false,
     safeDockActive = false,
     familiarActive = false,
+    calibrationMode = 'standard',
     shipUpgrades = {},
     selectedPet = 'cat'
   }) {
@@ -682,7 +724,9 @@ class GameHudUI {
       this.hitsEl.textContent = safeDockActive ? 'SAFE DOCK' : (familiarActive ? 'CALIBRATING' : `${hits} / ${maxHullHits}`);
     }
     if (this.statusEl && state === 'playing') {
-      this.statusEl.textContent = safeDockActive ? 'AUTOPILOT (SAFE DOCK)' : (familiarActive ? 'GETTING FAMILIAR' : 'IN FLIGHT');
+      this.statusEl.textContent = safeDockActive
+        ? 'AUTOPILOT (SAFE DOCK)'
+        : (familiarActive ? (calibrationMode === 'eeg' ? 'EEG CALIBRATION' : 'GETTING FAMILIAR') : 'IN FLIGHT');
     }
     if (this.pointsEl) this.pointsEl.textContent = points.toLocaleString('en-US');
 

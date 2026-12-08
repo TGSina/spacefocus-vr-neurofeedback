@@ -30,6 +30,14 @@ AFRAME.registerComponent('space-game', {
         }
       },
       onTogglePause: () => this.togglePause(),
+      onBButtonAction: () => {
+        if (this.state === 'ready') {
+          const nextCalib = this.calibrationMode === 'eeg' ? 'standard' : 'eeg';
+          this.applyCalibrationModeSelection(nextCalib);
+          return;
+        }
+        this.togglePause();
+      },
       onRestartAction: () => {
         this.sound.init();
         this.sound.resume();
@@ -87,6 +95,9 @@ AFRAME.registerComponent('space-game', {
     this.selectedSpace = 'deep-cosmos';
     this.selectedPet = 'cat';
     this.selectedVrView = 'first-person';
+    this.calibrationMode = 'standard';
+    this.calibrationElapsed = 0;
+    this.eegCalibrationComplete = false;
     this.shipUpgrades = { wings: false, engine: false, shield: false, pet: false };
 
     // 4. 2D HUD & UI Overlay Controller
@@ -149,6 +160,9 @@ AFRAME.registerComponent('space-game', {
       onSelectVrView: (vrView) => {
         this.applyVrViewSelection(vrView);
         this.updateHud();
+      },
+      onSelectCalibration: (mode) => {
+        this.applyCalibrationModeSelection(mode);
       },
       onTouchJoystick: (ax, ay) => {
         if (Math.hypot(ax, ay) > 0.05) {
@@ -229,7 +243,7 @@ AFRAME.registerComponent('space-game', {
       const labels = {
         KeyW: 'W', KeyA: 'A', KeyS: 'S', KeyD: 'D',
         ArrowUp: 'UP', ArrowDown: 'DOWN', ArrowLeft: 'LEFT', ArrowRight: 'RIGHT',
-        KeyP: 'P', KeyR: 'R'
+        KeyP: 'P', KeyR: 'R', KeyK: 'K'
       };
       if (labels[code]) this.ui.setLastKey(labels[code]);
 
@@ -239,6 +253,11 @@ AFRAME.registerComponent('space-game', {
       } else if (code === 'KeyP') {
         if (event.preventDefault) event.preventDefault();
         this.togglePause();
+      } else if (code === 'KeyK' && this.state === 'ready') {
+        if (event.preventDefault) event.preventDefault();
+        const nextMode = this.calibrationMode === 'eeg' ? 'standard' : 'eeg';
+        this.applyCalibrationModeSelection(nextMode);
+        return;
       } else if (code === 'Space' && this.state === 'playing' && this.familiarActive) {
         if (event.preventDefault) event.preventDefault();
         this.skipGettingFamiliar();
@@ -269,7 +288,8 @@ AFRAME.registerComponent('space-game', {
           ship: this.selectedShip,
           space: this.selectedSpace,
           pet: this.selectedPet,
-          vrView: this.selectedVrView
+          vrView: this.selectedVrView,
+          calibration: this.calibrationMode
         });
       }
     }
@@ -291,6 +311,9 @@ AFRAME.registerComponent('space-game', {
     this.levelProgressScale = wf.progressPaceScale;
     if (this.neuro && this.neuro.effects) {
       this.neuro.effects.requiredFocusDuration = wf.shieldFocusSec;
+    }
+    if (this.cockpitFx && typeof this.cockpitFx.setFirstPersonCabinStyle === 'function') {
+      this.cockpitFx.setFirstPersonCabinStyle(wf.firstPersonCabinStyle || 'enclosed');
     }
     if (this.ui && typeof this.ui.syncWorkflowSettingsUI === 'function') {
       this.ui.syncWorkflowSettingsUI(
@@ -430,6 +453,8 @@ AFRAME.registerComponent('space-game', {
     this.levelUpgradesCount = 0;
     this.familiarActive = false;
     this.familiarTimeRemaining = 0;
+    this.calibrationElapsed = 0;
+    this.eegCalibrationComplete = false;
     this.safeDockActive = false;
     this.safeDockTimeRemaining = 0;
     this.shieldWaveActive = false;
@@ -495,7 +520,9 @@ AFRAME.registerComponent('space-game', {
 
   startGettingFamiliar: function () {
     this.familiarActive = true;
-    this.familiarTimeRemaining = this.familiarDuration;
+    this.calibrationElapsed = 0;
+    this.eegCalibrationComplete = false;
+    this.familiarTimeRemaining = (this.calibrationMode === 'eeg') ? 0 : this.familiarDuration;
 
     this.asteroids.resetEmpty();
     if (this.distractors) {
@@ -503,7 +530,10 @@ AFRAME.registerComponent('space-game', {
       if (this.distractors.overlayEl) this.distractors.overlayEl.style.opacity = '0';
     }
 
-    this.ui.showFamiliarBanner(this.familiarTimeRemaining);
+    this.ui.showFamiliarBanner(this.familiarTimeRemaining, {
+      calibrationMode: this.calibrationMode,
+      elapsedSec: 0
+    });
     this.sound.playAvoid(1.0);
     this.setState('playing');
     this.updateHud();
@@ -515,10 +545,47 @@ AFRAME.registerComponent('space-game', {
     }
   },
 
+  applyCalibrationModeSelection: function (mode) {
+    this.calibrationMode = (mode === 'eeg') ? 'eeg' : 'standard';
+    if (this.ui && typeof this.ui.syncPreFlightCards === 'function') {
+      this.ui.syncPreFlightCards({
+        ship: this.selectedShip,
+        space: this.selectedSpace,
+        pet: this.selectedPet,
+        vrView: this.selectedVrView,
+        calibration: this.calibrationMode
+      });
+    }
+    if (this.vrHud && this.vrHud.visible && this.state === 'ready') {
+      const msg = this.calibrationMode === 'eeg'
+        ? 'CALIBRATION: EEG BASELINE (MANUAL FINISH · NO TIME LIMIT)'
+        : `CALIBRATION: STANDARD WARMUP (${Math.round(this.familiarDuration)}s)`;
+      this.vrHud.showTransientAlert(msg, this.calibrationMode === 'eeg' ? '#9b8aff' : '#55ecff', 2200);
+    }
+    this.updateHud();
+  },
+
+  // Future EEG hardware acquisition hook: false until external stream reports baseline ready
+  isEegCalibrationFinished: function () {
+    return !!(
+      this.eegCalibrationComplete ||
+      (this.neuro && typeof this.neuro.isEegCalibrationFinished === 'function' && this.neuro.isEegCalibrationFinished())
+    );
+  },
+
+  markEegCalibrationComplete: function (done = true) {
+    this.eegCalibrationComplete = !!done;
+    if (this.eegCalibrationComplete && this.familiarActive && this.calibrationMode === 'eeg') {
+      this.endGettingFamiliar();
+    }
+  },
+
   endGettingFamiliar: function () {
     if (!this.familiarActive) return;
     this.familiarActive = false;
     this.familiarTimeRemaining = 0;
+    this.calibrationElapsed = 0;
+    this.eegCalibrationComplete = false;
     this.ui.hideFamiliarBanner();
 
     // Gentle transition into flight corridor: dispatch first distant asteroid with ZERO fake upgrade toast
@@ -657,7 +724,7 @@ AFRAME.registerComponent('space-game', {
     }
     if (this.vrHud) {
       if (this.vrHud.setPeripheralBarsAllowed) {
-        this.vrHud.setPeripheralBarsAllowed(!isFirstPerson);
+        this.vrHud.setPeripheralBarsAllowed(false);
       }
       if (this.vrHud.setWindshieldFogAllowed) {
         this.vrHud.setWindshieldFogAllowed(isFirstPerson);
@@ -695,6 +762,24 @@ AFRAME.registerComponent('space-game', {
       if (this.ship && typeof this.ship.setHeadTiltAssist === 'function') {
         this.ship.setHeadTiltAssist(!this.ship.headTiltAssist);
       }
+    } else if (actionStr === 'calib:toggle') {
+      const nextCalib = (this.calibrationMode === 'eeg') ? 'standard' : 'eeg';
+      this.applyCalibrationModeSelection(nextCalib);
+      return;
+    } else if (actionStr.startsWith('neuro:inc:') || actionStr.startsWith('neuro:dec:')) {
+      const parts = actionStr.split(':');
+      const dir = parts[1] === 'inc' ? 0.1 : -0.1;
+      const param = parts[2];
+      if (this.neuro && param) {
+        this.neuro.adjustParameter(param, dir);
+        if (this.xrInput && this.platform && this.platform.isXRActive) {
+          this.xrInput.pulseHaptics(0.18, 35);
+        }
+      }
+    } else if (actionStr.startsWith('neuro:preset:') || actionStr === 'neuro:reset') {
+      const presetName = actionStr === 'neuro:reset' ? 'reset' : actionStr.split(':')[2];
+      this.applyControllerNeuroPreset(presetName);
+      return;
     } else if (actionStr === 'primary') {
       this.startOrResume();
       return;
@@ -708,7 +793,8 @@ AFRAME.registerComponent('space-game', {
         ship: this.selectedShip,
         space: this.selectedSpace,
         pet: this.selectedPet,
-        vrView: this.selectedVrView
+        vrView: this.selectedVrView,
+        calibration: this.calibrationMode
       });
     }
     this.updateHud();
@@ -898,7 +984,7 @@ AFRAME.registerComponent('space-game', {
     }
     if (this.vrHud) {
       if (this.vrHud.setPeripheralBarsAllowed) {
-        this.vrHud.setPeripheralBarsAllowed(effectiveView !== 'first-person');
+        this.vrHud.setPeripheralBarsAllowed(false);
       }
       if (this.vrHud.setWindshieldFogAllowed) {
         this.vrHud.setWindshieldFogAllowed(effectiveView === 'first-person');
@@ -1125,6 +1211,9 @@ AFRAME.registerComponent('space-game', {
       familiarActive: this.familiarActive,
       familiarTimeRemaining: this.familiarTimeRemaining,
       safeDockTimeRemaining: this.safeDockTimeRemaining,
+      calibrationMode: this.calibrationMode,
+      calibrationElapsed: this.calibrationElapsed,
+      firstPersonCabinStyle: this.workflowSettings ? this.workflowSettings.firstPersonCabinStyle : 'enclosed',
       shipUpgrades: this.shipUpgrades,
       selectedShip: this.selectedShip,
       selectedSpace: this.selectedSpace,
@@ -1216,12 +1305,26 @@ AFRAME.registerComponent('space-game', {
       this.shipUpgrades.engine
     );
 
-    // 5. Getting Familiar Warmup Timer & Countdown
+    // 5. Getting Familiar Warmup / EEG Baseline Calibration Timer
     if (this.familiarActive) {
-      this.familiarTimeRemaining -= dt;
-      this.ui.updateFamiliarCountdown(this.familiarTimeRemaining);
-      if (this.familiarTimeRemaining <= 0) {
-        this.endGettingFamiliar();
+      this.calibrationElapsed += dt;
+      if (this.calibrationMode === 'eeg') {
+        this.ui.updateFamiliarCountdown(0, {
+          calibrationMode: 'eeg',
+          elapsedSec: this.calibrationElapsed
+        });
+        if (this.isEegCalibrationFinished()) {
+          this.endGettingFamiliar();
+        }
+      } else {
+        this.familiarTimeRemaining -= dt;
+        this.ui.updateFamiliarCountdown(this.familiarTimeRemaining, {
+          calibrationMode: 'standard',
+          elapsedSec: this.calibrationElapsed
+        });
+        if (this.familiarTimeRemaining <= 0) {
+          this.endGettingFamiliar();
+        }
       }
     }
 
@@ -1280,6 +1383,7 @@ AFRAME.registerComponent('space-game', {
       bounds: activeBounds,
       safeDock: this.safeDockActive,
       gettingFamiliar: this.familiarActive,
+      vr360: !!(this.ship.inVRMode || this.androidSensor360),
       isStationary: this.isStationary,
       stationaryDuration: this.stationaryDuration
     };
