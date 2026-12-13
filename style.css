@@ -1075,9 +1075,10 @@ body.paused .android-pause-btn {
   body.android-device #neuro-panel {
     top: auto;
     bottom: 172px;
-    right: 8px;
-    width: min(300px, calc(100vw - 16px));
-    max-height: calc(100dvh - 315px);
+    right: 6px;
+    width: auto;
+    max-width: min(192px, 47vw);
+    max-height: calc(100dvh - 285px);
   }
   .neuro-content { padding: 10px 12px 12px; }
   #neuro-panel summary { padding: 9px 12px; font-size: 11px; }
@@ -1103,5 +1104,178 @@ body.paused .android-pause-btn {
   .android-pause-btn { padding: 8px 13px; font-size: 10px; }
   .familiar-banner, .safe-dock-banner, .shield-wave-banner { top: 98px; padding: 8px 14px; width: min(86vw, 440px); }
   .upgrade-toast-banner { top: 154px; padding: 8px 16px; width: min(86vw, 440px); }
-  body.android-device #neuro-panel { top: 46px; bottom: auto; right: 10px; width: min(260px, 44vw); max-height: calc(100dvh - 185px); }
+  body.android-device #neuro-panel {
+    top: 46px; bottom: auto; right: 6px;
+    width: auto; max-width: min(194px, 44vw);
+    max-height: calc(100dvh - 165px);
+  }
+}
+
+/* =====================================================================
+ * ANDROID-ONLY COMPACT NON-BLOCKING UI OVERRIDE
+ * Keeps 3D spaceship cosmos clear even with panels/settings open
+ * ===================================================================== */
+body.android-device #hud {
+  padding: 5px 8px;
+}
+body.android-device .brand-subtitle,
+body.android-device .upgrades-label {
+  display: none !important;
+}
+body.android-device .stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 4px;
+}
+body.android-device .stat {
+  min-width: 0;
+  padding: 3px 5px;
+  border-radius: 7px;
+}
+body.android-device .stat-label {
+  font-size: 6.5px;
+}
+body.android-device .stat strong {
+  font-size: 11px;
+  margin-top: 1px;
+}
+body.android-device .progression-banner {
+  margin-top: 4px;
+  gap: 4px;
+}
+body.android-device .level-badge,
+body.android-device .multiplier-badge,
+body.android-device .pet-badge {
+  padding: 2px 6px;
+  font-size: 7.5px;
+}
+body.android-device .progress-bar-track {
+  height: 5px;
+}
+body.android-device #neuro-panel {
+  right: 6px;
+  max-width: min(192px, 47vw);
+  border-radius: 11px;
+  background: rgba(7, 25, 45, 0.80);
+  backdrop-filter: blur(8px);
+}
+body.android-device #neuro-panel details[open] {
+  width: min(192px, 47vw);
+}
+body.android-device #neuro-panel summary {
+  padding: 6px 9px;
+  font-size: 9px;
+  letter-spacing: 0.05em;
+}
+body.android-device #neuro-panel summary small {
+  display: none;
+}
+body.android-device #neuro-panel .chevron {
+  font-size: 14px;
+  margin-left: 6px;
+}
+body.android-device #neuro-panel .neuro-content {
+  padding: 6px 8px 8px;
+}
+body.android-device #neuro-panel .neuro-note,
+body.android-device #neuro-panel .nf-control small {
+  display: none;
+}
+body.android-device #neuro-panel .nf-control {
+  margin-bottom: 5px;
+}
+body.android-device #neuro-panel .nf-control label {
+  font-size: 8px;
+}
+body.android-device #neuro-panel .nf-control output {
+  font-size: 9.5px;
+}
+body.android-device #neuro-panel .nf-control input[type=range] {
+  margin: 3px 0 1px;
+  height: 11px;
+}
+body.android-device #neuro-panel .neuro-shortcuts-toggle {
+  margin-bottom: 6px;
+  padding: 4px 6px;
+}
+body.android-device #neuro-panel .neuro-readout {
+  margin-top: 5px;
+  padding-top: 5px;
+  gap: 3px;
+}
+body.android-device #neuro-panel .neuro-readout span {
+  font-size: 7.5px;
+}
+body.android-device #neuro-panel .neuro-readout strong {
+  font-size: 8.5px;
+}
+body.android-device #neuro-panel .judge-presets-section {
+  margin-top: 6px;
+  padding-top: 6px;
+}
+body.android-device #neuro-panel .judge-preset-btn {
+  padding: 4px 5px;
+  font-size: 7.5px;
+}
+body.android-device #neuro-panel #reset-signals {
+  margin-top: 6px;
+  padding: 5px;
+  font-size: 8px;
+}
+body.android-device #screen .panel,
+body.android-device #screen .panel.selection-panel {
+  width: min(90vw, 460px);
+  max-height: 74dvh;
+  padding: 12px 14px;
+  background: rgba(6, 20, 38, 0.82);
+  backdrop-filter: blur(8px);
+}
+body.android-device .panel h1 {
+  font-size: 20px;
+}
+body.android-device .selection-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+body.android-device .selection-card {
+  padding: 7px 8px;
+}
+body.android-device .card-desc,
+body.android-device .workflow-hint,
+body.android-device .shortcut-toggle-desc {
+  display: none;
+}
+body.android-device .familiar-banner,
+body.android-device .safe-dock-banner,
+body.android-device .shield-wave-banner,
+body.android-device .upgrade-toast-banner {
+  top: 72px;
+  width: min(86vw, 320px);
+  padding: 6px 10px;
+  gap: 8px;
+}
+body.android-device .upgrade-toast-banner {
+  top: 124px;
+}
+body.android-device .familiar-title,
+body.android-device .dock-title,
+body.android-device .shield-title {
+  font-size: 10px;
+}
+body.android-device .familiar-sub,
+body.android-device .dock-sub,
+body.android-device .shield-desc {
+  font-size: 8.5px;
+}
+@media (max-height: 520px) {
+  body.android-device #neuro-panel {
+    top: 44px;
+    right: 6px;
+    max-width: min(186px, 38vw);
+    max-height: calc(100dvh - 135px);
+  }
+  body.android-device #neuro-panel details[open] {
+    width: min(186px, 38vw);
+  }
 }

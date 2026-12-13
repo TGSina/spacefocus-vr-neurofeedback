@@ -39,16 +39,23 @@ class CockpitEffects3D {
       'vr-cabin-roof-r', 'vr-cabin-roof-back', 'vr-cabin-wall-back-low'
     ].map((id) => document.getElementById(id));
     this.cabinSecondaryEls = [
-      'vr-cabin-brow', 'vr-cabin-sill-l', 'vr-cabin-head-l',
-      'vr-cabin-sill-r', 'vr-cabin-head-r', 'vr-cabin-wall-back-top',
-      'vr-cabin-wall-back-l', 'vr-cabin-wall-back-r'
+      'vr-cabin-brow', 'vr-cabin-chamfer-l', 'vr-cabin-chamfer-r',
+      'vr-cabin-sill-l', 'vr-cabin-head-l', 'vr-cabin-sill-r', 'vr-cabin-head-r',
+      'vr-cabin-wall-back-top', 'vr-cabin-wall-back-l', 'vr-cabin-wall-back-r',
+      'vr-cabin-rib-mid'
     ].map((id) => document.getElementById(id));
     this.cabinPostEls = [
-      'vr-cabin-post-fl', 'vr-cabin-post-bl', 'vr-cabin-post-fr', 'vr-cabin-post-br'
+      'vr-cabin-post-fl', 'vr-cabin-post-bl', 'vr-cabin-post-fr', 'vr-cabin-post-br',
+      'vr-cabin-rib-fore', 'vr-cabin-rib-aft'
     ].map((id) => document.getElementById(id));
     this.cabinTrimEls = [
       'vr-cabin-trim-l', 'vr-cabin-trim-r', 'vr-cabin-trim-back'
     ].map((id) => document.getElementById(id));
+    this.cabinSpecEls = {
+      '1': document.getElementById('vr-cabin-spec-1'),
+      '2': document.getElementById('vr-cabin-spec-2'),
+      '3': document.getElementById('vr-cabin-spec-3')
+    };
     this.shipVariantEls = ['1', '2', '3'].map((id) => ({
       id,
       el: document.getElementById(`ship-variant-${id}`)
@@ -128,27 +135,30 @@ class CockpitEffects3D {
       '1': {
         frame: '#728eaa',
         trim: '#55c2f3',
+        rib: '#48617a',
         spoke: '#d5e9f4',
-        deck: '#162231',
-        sill: '#2b3b4c',
+        deck: '#111c29',
+        sill: '#1b2a3a',
         buttonA: '#55c2f3',
         buttonB: '#d5e9f4'
       },
       '2': {
         frame: '#3b4e5d',
         trim: '#2de69c',
+        rib: '#324844',
         spoke: '#1c5240',
-        deck: '#15242d',
-        sill: '#2b3944',
+        deck: '#111e1b',
+        sill: '#1b2d29',
         buttonA: '#2de69c',
         buttonB: '#1c5240'
       },
       '3': {
         frame: '#ff2d78',
         trim: '#ff80bf',
+        rib: '#5b223d',
         spoke: '#ffd6e7',
-        deck: '#3d0b20',
-        sill: '#8c1d48',
+        deck: '#220c18',
+        sill: '#3c172b',
         buttonA: '#ff3399',
         buttonB: '#ffd6e7'
       }
@@ -175,7 +185,7 @@ class CockpitEffects3D {
     setColor(this.vrBtn4, p.buttonA);
     for (const el of this.cabinPrimaryEls) setColor(el, p.deck);
     for (const el of this.cabinSecondaryEls) setColor(el, p.sill);
-    for (const el of this.cabinPostEls) setColor(el, p.frame);
+    for (const el of this.cabinPostEls) setColor(el, p.rib || p.frame);
     for (const el of this.cabinTrimEls) setColor(el, p.trim);
   }
 
@@ -210,6 +220,9 @@ class CockpitEffects3D {
     setVis(this.vrPilotCockpit, pilotBoxActive);
     setVis(this.vrCockpitGlass, pilotBoxActive);
     setVis(this.vrCabinEnclosure, showEnclosedRoom);
+    for (const [id, specEl] of Object.entries(this.cabinSpecEls)) {
+      setVis(specEl, showEnclosedRoom && id === this.selectedShip);
+    }
 
     // In 1st-person Minimal Cockpit mode, hide ALL outer ship hulls & aft thrusters
     // (both A-Frame attribute and Three.js object3D.visible) so zero outer hull protrudes;

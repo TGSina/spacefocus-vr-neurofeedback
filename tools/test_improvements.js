@@ -1940,6 +1940,132 @@ q3Game.remove();
 
 console.log('PASS: All 8 Quest 3 fixes, EEG Baseline Calibration, Ray Alignment, Pause Neuro Panel, 360° Cabin & Aft Visibility verified!');
 
+console.log('\n--- TEST 18: QUEST 3 AUTO HAND GESTURES, ANDROID 360° STREAM LOCK / COMPACT UI & SHIP-SPECIALIZED CABINS ---');
+setMockUserAgent('Mozilla/5.0 (Linux; Android 12; Quest 3) AppleWebKit/537.36 (KHTML, like Gecko) OculusBrowser/31.0 Chrome/120.0.0.0 Mobile VR Safari/537.36');
+const handGame = Object.create(global.__component);
+handGame.init();
+const leftHandTrackEl = document.getElementById('left-hand-tracking');
+const rightHandTrackEl = document.getElementById('right-hand-tracking');
+
+// 1. Default input mode = 'auto' (Controllers Default; Hands turn on ONLY when controllers absent)
+if (handGame.workflowSettings.xrInputMode !== 'auto' || handGame.xrInput.activeInputSource !== 'controllers') {
+  throw new Error(`FAIL: Default XR input mode should be auto with controllers active, got pref=${handGame.workflowSettings.xrInputMode}, active=${handGame.xrInput.activeInputSource}`);
+}
+sceneEl.xrSession = { inputSources: [{ gamepad: { axes: [0, 0, 0, 0] }, profiles: ['meta-quest-touch-plus'] }, { hand: {} }] };
+sceneEl.dispatchEvent({ type: 'enter-vr' });
+if (handGame.xrInput.activeInputSource !== 'controllers' || rightHandTrackEl.getAttribute('visible') !== false) {
+  throw new Error('FAIL: Controllers MUST override hands when any controller is connected in auto mode');
+}
+// Remove controllers, keep hand source -> Auto-switch to hand gestures
+sceneEl.xrSession = { inputSources: [{ hand: {} }, { hand: {} }] };
+handGame.xrInput.evaluateInputSources();
+if (handGame.xrInput.activeInputSource !== 'hands' ||
+    rightHandTrackEl.getAttribute('visible') !== true ||
+    document.getElementById('right-hand').getAttribute('visible') !== false) {
+  throw new Error('FAIL: Hand gestures must auto-activate ONLY when controllers are not found');
+}
+// Reconnect controller -> Seamlessly switch back to controllers
+sceneEl.xrSession = { inputSources: [{ gamepad: {}, profiles: ['oculus-touch-v3'] }] };
+handGame.xrInput.evaluateInputSources();
+if (handGame.xrInput.activeInputSource !== 'controllers') {
+  throw new Error('FAIL: Connecting a controller should switch auto mode back to controllers immediately');
+}
+
+// 2. Developer setting #wf-xr-input-mode can force 'hands' or 'controllers'
+const xrModeSelect = document.getElementById('wf-xr-input-mode');
+xrModeSelect.value = 'hands';
+xrModeSelect.dispatchEvent({ type: 'change' });
+if (handGame.workflowSettings.xrInputMode !== 'hands' || handGame.xrInput.activeInputSource !== 'hands') {
+  throw new Error('FAIL: Developer XR Input Mode setting = hands must force hand gesture mode');
+}
+
+// Test Hand Pinch UI click, Right Pinch+Drag Virtual Air-Joystick (rig-relative), & Left Pinch Pause/Skip
+const vrShip3Card = document.getElementById('vr-menu-ship-3');
+vrShip3Card.setAttribute('data-vr-action', 'ship:3');
+rightHandTrackEl.dispatchEvent({ type: 'raycaster-intersection', detail: { els: [vrShip3Card] } });
+rightHandTrackEl.dispatchEvent({ type: 'pinchstarted', detail: { position: { x: 0.2, y: 1.0, z: -0.4 } } });
+rightHandTrackEl.dispatchEvent({ type: 'pinchended' });
+rightHandTrackEl.dispatchEvent({ type: 'raycaster-intersection-cleared' });
+if (handGame.selectedShip !== '3') {
+  throw new Error(`FAIL: Hand ray + pinchstarted should select Ship 3 in VR menu, got ${handGame.selectedShip}`);
+}
+
+// Start flight & skip warmup with Left Hand quick pinch
+handGame.startFresh();
+leftHandTrackEl.dispatchEvent({ type: 'pinchstarted', detail: { position: { x: -0.2, y: 1.0, z: -0.4 } } });
+leftHandTrackEl.dispatchEvent({ type: 'pinchended' });
+if (handGame.familiarActive) {
+  throw new Error('FAIL: Left-hand pinch during Getting Familiar should skip warmup immediately');
+}
+
+// Right-hand hold pinch + move hand steers analogInput (invariant to camera rig translation)
+handGame.ship.camera.position.set(1.5, 0.8, -0.15);
+rightHandTrackEl.dispatchEvent({ type: 'pinchstarted', detail: { position: { x: 1.7, y: 1.6, z: -0.4 } } });
+handGame.ship.camera.position.set(2.2, 1.1, -0.15); // simulate rig moving in world space
+rightHandTrackEl.dispatchEvent({ type: 'pinchmoved', detail: { position: { x: 2.2 + 0.2 + 0.09, y: 1.1 + 0.8 + 0.06, z: -0.4 } } });
+if (handGame.ship.analogInput.x <= 0.5 || handGame.ship.analogInput.y <= 0.3) {
+  throw new Error(`FAIL: Right-hand pinch+move air-joystick should steer analogInput rig-relatively, got (${handGame.ship.analogInput.x}, ${handGame.ship.analogInput.y})`);
+}
+rightHandTrackEl.dispatchEvent({ type: 'pinchended' });
+if (handGame.ship.analogInput.x !== 0 || handGame.ship.analogInput.y !== 0) {
+  throw new Error('FAIL: Releasing right pinch must zero analog steering immediately');
+}
+
+// 3. Curved Architectural Cabin & Ship-Specific Specialized Interiors (Ships 1, 2, 3)
+const spec1 = document.getElementById('vr-cabin-spec-1');
+const spec2 = document.getElementById('vr-cabin-spec-2');
+const spec3 = document.getElementById('vr-cabin-spec-3');
+handGame.ui.callbacks.onSelectShip('1');
+if (spec1.getAttribute('visible') !== true || spec2.getAttribute('visible') === true || spec3.getAttribute('visible') === true) {
+  throw new Error('FAIL: Ship 1 enclosed cabin must show only #vr-cabin-spec-1 specialized interior');
+}
+handGame.ui.callbacks.onSelectShip('2');
+if (spec2.getAttribute('visible') !== true || spec1.getAttribute('visible') === true || spec3.getAttribute('visible') === true) {
+  throw new Error('FAIL: Ship 2 enclosed cabin must show only #vr-cabin-spec-2 specialized interior');
+}
+handGame.ui.callbacks.onSelectShip('3');
+if (spec3.getAttribute('visible') !== true || spec1.getAttribute('visible') === true || spec2.getAttribute('visible') === true) {
+  throw new Error('FAIL: Ship 3 enclosed cabin must show only #vr-cabin-spec-3 specialized interior');
+}
+const cabinHtml = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
+if (!cabinHtml.includes('id="vr-cabin-rib-fore"') || !cabinHtml.includes('id="vr-cabin-chamfer-l"') ||
+    !cabinHtml.includes('hand-tracking-controls=')) {
+  throw new Error('FAIL: index.html missing curved cabin ribs/chamfers or hand-tracking-controls entities');
+}
+const readmeDoc = fs.readFileSync(path.join(__dirname, '../README.md'), 'utf8');
+if (!readmeDoc.includes('Hand Gestures') || !readmeDoc.includes('What Hand Gestures Cannot Do')) {
+  throw new Error('FAIL: README.md must document Quest 3 Hand Gestures and their limitations vs controllers');
+}
+handGame.remove();
+sceneEl.xrSession = null;
+
+// 4. Android 360° Single-Stream Lock (no gyro vs compass infinite loop) + non-touch look-controls + Compact CSS
+setMockUserAgent('Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36');
+const andFixGame = Object.create(global.__component);
+andFixGame.init();
+const camAttrAndroid = String(document.getElementById('main-camera').getAttribute('look-controls') || '');
+if (!camAttrAndroid.includes('enabled: true') || !camAttrAndroid.includes('touchEnabled: false')) {
+  throw new Error(`FAIL: Android 360° look-controls should set touchEnabled: false while keeping enabled: true, got ${camAttrAndroid}`);
+}
+global.window.dispatchEvent({ type: 'deviceorientation', absolute: false, alpha: 30, beta: 78, gamma: 0 });
+global.window.dispatchEvent({ type: 'deviceorientation', absolute: false, alpha: 35, beta: 78, gamma: 0 });
+// Interleave wildly offset magnetometer deviceorientationabsolute -> MUST be ignored to avoid spin loop!
+for (let k = 0; k < 10; k++) {
+  global.window.dispatchEvent({ type: 'deviceorientationabsolute', absolute: true, alpha: 245, beta: 78, gamma: 0 });
+}
+for (let s = 0; s < 10; s++) andFixGame.tick(200 + s * 40, 40);
+if (Math.abs(andFixGame.ship.camera.rotation.y) > 0.25) {
+  throw new Error(`FAIL: Conflicting deviceorientationabsolute compass events caused yaw jump/loop: ${andFixGame.ship.camera.rotation.y}`);
+}
+const andCss = fs.readFileSync(path.join(__dirname, '../style.css'), 'utf8');
+if (!andCss.includes('body.android-device #neuro-panel details[open]') ||
+    !andCss.includes('width: min(192px, 47vw)')) {
+  throw new Error('FAIL: style.css must compress Android panels/HUD so game view stays visible');
+}
+andFixGame.remove();
+
+console.log('PASS: Quest 3 Hand Gestures, Android 360° Stream Lock / Compact UI & Ship-Specialized 360° Cabins verified!');
+
 // Restore navigator
 if (origNavDesc) {
   Object.defineProperty(global, 'navigator', origNavDesc);

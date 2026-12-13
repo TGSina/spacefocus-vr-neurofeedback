@@ -44,7 +44,27 @@ AFRAME.registerComponent('space-game', {
         this.startFresh();
       },
       onNeuroPreset: (presetName) => this.applyControllerNeuroPreset(presetName),
-      onMenuAction: (actionStr) => this.handleVrMenuAction(actionStr)
+      onMenuAction: (actionStr) => this.handleVrMenuAction(actionStr),
+      onHandLeftQuickPinch: () => {
+        this.sound.init();
+        this.sound.resume();
+        if (this.familiarActive) {
+          this.skipGettingFamiliar();
+        } else if (this.state === 'playing' || this.state === 'paused') {
+          this.togglePause();
+        }
+      },
+      onInputModeChanged: (activeMode) => {
+        if (this.vrHud && this.vrHud.visible) {
+          const msg = activeMode === 'hands'
+            ? 'HAND GESTURES ACTIVE · R-PINCH+MOVE STEER · PINCH MENU · L-PINCH PAUSE'
+            : 'TOUCH PLUS CONTROLLERS ACTIVE';
+          this.vrHud.showTransientAlert(msg, activeMode === 'hands' ? '#4df8be' : '#55ecff', 2800);
+        }
+        if (this.state && this.passed !== undefined) {
+          this.updateHud();
+        }
+      }
     }) : null;
     this.cockpitFx = new window.CockpitEffects3D();
     this.vrHud = window.VRCockpitHUD ? new window.VRCockpitHUD() : null;
@@ -76,7 +96,9 @@ AFRAME.registerComponent('space-game', {
       safeDockHitWindowSec: 30,
       safeDockDurationSec: 10,
       safeDockCooldownSec: 35,
-      eventGapSec: 8
+      eventGapSec: 8,
+      firstPersonCabinStyle: 'enclosed',
+      xrInputMode: 'auto'
     };
 
     // 2. EEG / Neurofeedback Subsystem (Signal Acquisition + Mapping Effects + Judge Panel)
@@ -314,6 +336,9 @@ AFRAME.registerComponent('space-game', {
     }
     if (this.cockpitFx && typeof this.cockpitFx.setFirstPersonCabinStyle === 'function') {
       this.cockpitFx.setFirstPersonCabinStyle(wf.firstPersonCabinStyle || 'enclosed');
+    }
+    if (this.xrInput && typeof this.xrInput.setInputModePreference === 'function') {
+      this.xrInput.setInputModePreference(wf.xrInputMode || 'auto');
     }
     if (this.ui && typeof this.ui.syncWorkflowSettingsUI === 'function') {
       this.ui.syncWorkflowSettingsUI(
@@ -1214,6 +1239,7 @@ AFRAME.registerComponent('space-game', {
       calibrationMode: this.calibrationMode,
       calibrationElapsed: this.calibrationElapsed,
       firstPersonCabinStyle: this.workflowSettings ? this.workflowSettings.firstPersonCabinStyle : 'enclosed',
+      xrInputActiveMode: this.xrInput ? this.xrInput.activeInputSource : 'controllers',
       shipUpgrades: this.shipUpgrades,
       selectedShip: this.selectedShip,
       selectedSpace: this.selectedSpace,

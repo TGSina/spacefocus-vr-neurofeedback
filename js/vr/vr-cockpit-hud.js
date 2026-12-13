@@ -25,6 +25,7 @@ class VRCockpitHUD {
     this.menuViewEl = document.getElementById('vr-menu-view');
     this.menuTiltEl = document.getElementById('vr-menu-tilt');
     this.menuCalibEl = document.getElementById('vr-menu-calib');
+    this.menuFooterEl = document.getElementById('vr-menu-eeg-footer');
     this.menuShipEls = {
       '1': document.getElementById('vr-menu-ship-1'),
       '2': document.getElementById('vr-menu-ship-2'),
@@ -188,6 +189,7 @@ class VRCockpitHUD {
       safeDockTimeRemaining = 0,
       calibrationMode = 'standard',
       calibrationElapsed = 0,
+      xrInputActiveMode = 'controllers',
       eegSourceMode = 'simulator',
       neuroValues = null
     } = hudData;
@@ -252,30 +254,41 @@ class VRCockpitHUD {
     let alertValue = '';
     let alertColor = '#55ecff';
 
+    const isHands = xrInputActiveMode === 'hands';
     if (state === 'ready') {
-      alertValue = 'MISSION READY · USE LASER + TRIGGER OR PRESS [A] TO LAUNCH';
-      alertColor = '#55ecff';
+      alertValue = isHands
+        ? 'HAND MODE · POINT HAND RAY & PINCH BUTTONS TO START'
+        : 'MISSION READY · USE LASER + TRIGGER OR PRESS [A] TO LAUNCH';
+      alertColor = isHands ? '#4df8be' : '#55ecff';
     } else if (state === 'paused') {
-      alertValue = 'FLIGHT PAUSED · [A] RESUME  |  [R-GRIP] RESTART';
+      alertValue = isHands
+        ? 'PAUSED · PINCH RESUME/RESTART OR ADJUST NEURO SIDE PANEL'
+        : 'FLIGHT PAUSED · [A] RESUME  |  [R-GRIP] RESTART';
       alertColor = '#ffd166';
     } else if (state === 'breach') {
-      alertValue = `HULL DEPLETED (LVL ${level}/${maxLevel}) · [A] CONTINUE MISSION  |  [R-GRIP] RESTART`;
+      alertValue = isHands
+        ? `HULL DEPLETED (LVL ${level}/${maxLevel}) · PINCH CONTINUE OR RESTART`
+        : `HULL DEPLETED (LVL ${level}/${maxLevel}) · [A] CONTINUE MISSION  |  [R-GRIP] RESTART`;
       alertColor = '#ffb347';
     } else if (state === 'completed' || state === 'gameover') {
-      alertValue = `MISSION ACCOMPLISHED (${maxLevel}/${maxLevel} · ${points} PTS) · [A] ENDLESS  |  [R-GRIP] NEW`;
+      alertValue = isHands
+        ? `MISSION ACCOMPLISHED (${maxLevel}/${maxLevel} · ${points} PTS) · PINCH TO CONTINUE`
+        : `MISSION ACCOMPLISHED (${maxLevel}/${maxLevel} · ${points} PTS) · [A] ENDLESS  |  [R-GRIP] NEW`;
       alertColor = '#4df8be';
     } else if (safeDockActive) {
       const sec = Math.ceil(Math.max(0, safeDockTimeRemaining));
       alertValue = `SAFE DOCK RECOVERY · BREATHE DEEPLY · ${sec}s`;
       alertColor = '#38ef7d';
     } else if (familiarActive) {
+      const moveHint = isHands ? 'R-PINCH+MOVE HAND TO STEER' : 'MOVE THUMBSTICK';
+      const finishHint = isHands ? 'L-PINCH OR SPACE TO FINISH' : '[A] SKIP';
       if (calibrationMode === 'eeg') {
         const sec = Math.floor(Math.max(0, calibrationElapsed));
-        alertValue = `EEG BASELINE CALIBRATION · ${sec}s · [A] OR SPACE TO FINISH`;
+        alertValue = `EEG BASELINE CALIBRATION · ${sec}s · ${finishHint}`;
         alertColor = '#9b8aff';
       } else {
         const sec = Math.ceil(Math.max(0, familiarTimeRemaining));
-        alertValue = `GETTING FAMILIAR · MOVE THUMBSTICK · ${sec}s ([A] SKIP)`;
+        alertValue = `GETTING FAMILIAR · ${moveHint} · ${sec}s (${finishHint})`;
         alertColor = '#7fe4ff';
       }
     } else if (this.transientAlertText) {
@@ -481,10 +494,20 @@ class VRCockpitHUD {
     const vrView = String(hudData.selectedVrView || 'first-person');
     const headTilt = !!hudData.headTiltAssist;
     const calibrationMode = String(hudData.calibrationMode || 'standard');
+    const xrInputMode = String(hudData.xrInputActiveMode || 'controllers');
 
-    const key = [hudData.state, shipId, spaceId, petId, vrView, headTilt, calibrationMode, hudData.level, hudData.points].join('|');
+    const key = [hudData.state, shipId, spaceId, petId, vrView, headTilt, calibrationMode, xrInputMode, hudData.level, hudData.points].join('|');
     if (key === this.lastMenuKey) return;
     this.lastMenuKey = key;
+
+    if (this.menuFooterEl) {
+      this.menuFooterEl.setAttribute(
+        'value',
+        xrInputMode === 'hands'
+          ? 'HAND GESTURES ACTIVE · PINCH TO SELECT · FLIGHT: R-PINCH+MOVE STEER · L-PINCH PAUSE'
+          : 'POINT TRIGGER OR [A] LAUNCH · [B] CALIBRATION (READY) / PAUSE (FLIGHT) · [L] PRESETS'
+      );
+    }
 
     if (this.menuTitleEl) {
       const titles = {

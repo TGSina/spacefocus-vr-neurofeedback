@@ -456,10 +456,18 @@
 
           <div class="workflow-grid">
             <div class="workflow-field workflow-field-wide">
-              <label for="wf-cabin-style">1st-Person VR Cabin Design <output id="wf-cabin-style-val">360° Enclosed Cabin</output></label>
+              <label for="wf-cabin-style">1st-Person VR Cabin Design <output id="wf-cabin-style-val">Enclosed</output></label>
               <select id="wf-cabin-style">
-                <option value="enclosed" selected>360° Enclosed Cabin Room (Walls + Windows + Companion Inside)</option>
+                <option value="enclosed" selected>360° Enclosed Cabin Room (Curved Architecture + Ship-Specific Interior)</option>
                 <option value="minimal">Minimal Open Canopy (Front Oval Glass + Yoke Only)</option>
+              </select>
+            </div>
+            <div class="workflow-field workflow-field-wide">
+              <label for="wf-xr-input-mode">Quest 3 Input Mode (Dev) <output id="wf-xr-input-mode-val">Controllers Default (Auto)</output></label>
+              <select id="wf-xr-input-mode">
+                <option value="auto" selected>Controllers Default (Auto-enable Hand Gestures only if no controllers found)</option>
+                <option value="controllers">Force Touch Plus Controllers Only</option>
+                <option value="hands">Force Hand Gestures (Pinch Menu · R-Pinch+Move Steer · L-Pinch Pause)</option>
               </select>
             </div>
             <div class="workflow-field">
@@ -537,7 +545,7 @@
            space-game
            renderer="antialias: true; colorManagement: true"
            background="color: #020514"
-           webxr="referenceSpaceType: local; optionalFeatures: local-floor"
+           webxr="referenceSpaceType: local; optionalFeatures: local-floor, hand-tracking"
            xr-mode-ui="enabled: true">
     <a-ambient-light color="#8d9dbc" intensity="1.0"></a-ambient-light>
     <a-light type="directional" color="#e4edff" intensity="1.9" position="-8 12 8"></a-light>
@@ -715,69 +723,113 @@
         <a-circle id="vr-cockpit-glass" position="0 0.56 -1.08" rotation="10 0 0" radius="1.45" segments="64" scale="1.48 1.0 1"
                   material="color: #bfe8ff; transparent: true; opacity: 0.04; metalness: 0.15; roughness: 0.08; side: double; depthWrite: false"></a-circle>
 
-        <!-- True 360° Enclosed Spacecraft Cabin Room (Side/Ceiling/Rear Bulkhead Walls & Windows; Toggleable in Workflow Settings) -->
+        <!-- True 360° Curved Architectural Spacecraft Cabin (Smooth ribs + Ship-Specific Modules; Toggleable) -->
         <a-entity id="vr-cabin-enclosure" visible="false">
-          <!-- Floor Deck & Illuminated Edge Trim Rails -->
-          <a-box id="vr-cabin-floor" position="0 -0.38 -0.06" width="2.48" height="0.06" depth="2.10"
-                 material="color: #162231; metalness: 0.38; roughness: 0.55"></a-box>
-          <a-box id="vr-cabin-trim-l" position="-1.16 -0.34 -0.06" width="0.04" height="0.025" depth="2.04"
-                 material="color: #55c2f3; shader: flat; opacity: 0.72"></a-box>
-          <a-box id="vr-cabin-trim-r" position="1.16 -0.34 -0.06" width="0.04" height="0.025" depth="2.04"
-                 material="color: #55c2f3; shader: flat; opacity: 0.72"></a-box>
+          <!-- Recessed Matte Floor Deck + 45° Angled Lower Side Bolsters (eliminates harsh cube corners) -->
+          <a-box id="vr-cabin-floor" position="0 -0.40 -0.06" width="1.96" height="0.05" depth="2.10"
+                 material="color: #111c29; metalness: 0.42; roughness: 0.58"></a-box>
+          <a-box id="vr-cabin-chamfer-l" position="-1.10 -0.28 -0.06" rotation="0 0 -42" width="0.46" height="0.05" depth="2.08"
+                 material="color: #1b2a3a; metalness: 0.36; roughness: 0.52"></a-box>
+          <a-box id="vr-cabin-chamfer-r" position="1.10 -0.28 -0.06" rotation="0 0 42" width="0.46" height="0.05" depth="2.08"
+                 material="color: #1b2a3a; metalness: 0.36; roughness: 0.52"></a-box>
+          <a-box id="vr-cabin-trim-l" position="-0.96 -0.35 -0.06" rotation="0 0 -18" width="0.025" height="0.016" depth="2.02"
+                 material="color: #49a8d8; shader: flat; opacity: 0.44"></a-box>
+          <a-box id="vr-cabin-trim-r" position="0.96 -0.35 -0.06" rotation="0 0 18" width="0.025" height="0.016" depth="2.02"
+                 material="color: #49a8d8; shader: flat; opacity: 0.44"></a-box>
 
-          <!-- Front Upper Brow Arch & Outer Nose Sills (framing wide open front space window) -->
-          <a-box id="vr-cabin-brow" position="0 1.24 -1.06" width="2.48" height="0.16" depth="0.12"
-                 material="color: #2b3b4c; metalness: 0.35; roughness: 0.45"></a-box>
-          <a-box id="vr-cabin-dash-skirt" position="0 -0.18 -1.06" width="2.48" height="0.34" depth="0.14"
-                 material="color: #162231; metalness: 0.35; roughness: 0.50"></a-box>
+          <!-- Contoured Forward Coaming & Upper Curved Overhead Canopy Ribs -->
+          <a-torus id="vr-cabin-rib-fore" position="0 0.58 -1.04" rotation="0 0 -15" arc="210" radius="1.22" radius-tubular="0.036" segments-radial="10" segments-tubular="36"
+                   material="color: #48617a; metalness: 0.42; roughness: 0.42"></a-torus>
+          <a-torus id="vr-cabin-rib-mid" position="0 0.62 -0.06" rotation="0 0 -12" arc="204" radius="1.25" radius-tubular="0.032" segments-radial="10" segments-tubular="36"
+                   material="color: #314559; metalness: 0.40; roughness: 0.46"></a-torus>
+          <a-torus id="vr-cabin-rib-aft" position="0 0.58 0.90" rotation="0 0 -15" arc="210" radius="1.22" radius-tubular="0.036" segments-radial="10" segments-tubular="36"
+                   material="color: #48617a; metalness: 0.42; roughness: 0.42"></a-torus>
 
-          <!-- Left Cabin Wall + Lower Waist Bulkhead + Side Observation Window -->
-          <a-box id="vr-cabin-sill-l" position="-1.22 -0.08 -0.06" width="0.06" height="0.54" depth="2.06"
-                 material="color: #2b3b4c; metalness: 0.32; roughness: 0.50"></a-box>
-          <a-box id="vr-cabin-head-l" position="-1.22 1.15 -0.06" width="0.06" height="0.28" depth="2.06"
-                 material="color: #2b3b4c; metalness: 0.32; roughness: 0.50"></a-box>
-          <a-box id="vr-cabin-post-fl" position="-1.22 0.58 -1.04" width="0.09" height="0.88" depth="0.10"
-                 material="color: #728eaa; metalness: 0.35; roughness: 0.40"></a-box>
-          <a-box id="vr-cabin-post-bl" position="-1.22 0.58 0.92" width="0.09" height="0.88" depth="0.12"
-                 material="color: #728eaa; metalness: 0.35; roughness: 0.40"></a-box>
-          <a-plane id="vr-cabin-window-l" position="-1.20 0.60 -0.06" rotation="0 90 0" width="1.86" height="0.82"
-                   material="color: #bfe8ff; transparent: true; opacity: 0.08; side: double; depthWrite: false"></a-plane>
+          <a-box id="vr-cabin-dash-skirt" position="0 -0.22 -1.02" rotation="16 0 0" width="2.04" height="0.28" depth="0.12"
+                 material="color: #111c29; metalness: 0.38; roughness: 0.52"></a-box>
+          <a-torus id="vr-cabin-brow" position="0 0.96 -1.06" rotation="0 0 22" arc="136" radius="1.22" radius-tubular="0.028" segments-radial="8" segments-tubular="32"
+                   material="color: #1b2a3a; metalness: 0.40; roughness: 0.46"></a-torus>
 
-          <!-- Right Cabin Wall + Lower Waist Bulkhead + Side Observation Window -->
-          <a-box id="vr-cabin-sill-r" position="1.22 -0.08 -0.06" width="0.06" height="0.54" depth="2.06"
-                 material="color: #2b3b4c; metalness: 0.32; roughness: 0.50"></a-box>
-          <a-box id="vr-cabin-head-r" position="1.22 1.15 -0.06" width="0.06" height="0.28" depth="2.06"
-                 material="color: #2b3b4c; metalness: 0.32; roughness: 0.50"></a-box>
-          <a-box id="vr-cabin-post-fr" position="1.22 0.58 -1.04" width="0.09" height="0.88" depth="0.10"
-                 material="color: #728eaa; metalness: 0.35; roughness: 0.40"></a-box>
-          <a-box id="vr-cabin-post-br" position="1.22 0.58 0.92" width="0.09" height="0.88" depth="0.12"
-                 material="color: #728eaa; metalness: 0.35; roughness: 0.40"></a-box>
-          <a-plane id="vr-cabin-window-r" position="1.20 0.60 -0.06" rotation="0 -90 0" width="1.86" height="0.82"
-                   material="color: #bfe8ff; transparent: true; opacity: 0.08; side: double; depthWrite: false"></a-plane>
+          <!-- Curved Left Waist Sill, Overhead Canted Header & Panoramic Observation Window -->
+          <a-box id="vr-cabin-sill-l" position="-1.22 0.04 -0.06" rotation="0 0 -12" width="0.055" height="0.44" depth="2.04"
+                 material="color: #1b2a3a; metalness: 0.36; roughness: 0.50"></a-box>
+          <a-box id="vr-cabin-head-l" position="-1.04 1.06 -0.06" rotation="0 0 38" width="0.055" height="0.34" depth="2.04"
+                 material="color: #1b2a3a; metalness: 0.36; roughness: 0.50"></a-box>
+          <a-cylinder id="vr-cabin-post-fl" position="-1.13 0.58 -1.00" rotation="0 0 -11" radius="0.036" height="0.92" segments-radial="12"
+                      material="color: #48617a; metalness: 0.42; roughness: 0.40"></a-cylinder>
+          <a-cylinder id="vr-cabin-post-bl" position="-1.13 0.58 0.88" rotation="0 0 -11" radius="0.038" height="0.92" segments-radial="12"
+                      material="color: #48617a; metalness: 0.42; roughness: 0.40"></a-cylinder>
+          <a-plane id="vr-cabin-window-l" position="-1.18 0.58 -0.06" rotation="0 90 0" width="1.86" height="0.80"
+                   material="color: #bfe8ff; transparent: true; opacity: 0.05; side: double; depthWrite: false"></a-plane>
 
-          <!-- Overhead Cabin Ceiling Frame + Top Skylight Window (clear view up into overhead cosmos) -->
-          <a-box id="vr-cabin-roof-l" position="-0.98 1.29 -0.06" width="0.48" height="0.05" depth="2.06"
-                 material="color: #162231; metalness: 0.35; roughness: 0.45"></a-box>
-          <a-box id="vr-cabin-roof-r" position="0.98 1.29 -0.06" width="0.48" height="0.05" depth="2.06"
-                 material="color: #162231; metalness: 0.35; roughness: 0.45"></a-box>
-          <a-box id="vr-cabin-roof-back" position="0 1.29 0.72" width="1.48" height="0.05" depth="0.52"
-                 material="color: #162231; metalness: 0.35; roughness: 0.45"></a-box>
-          <a-plane id="vr-cabin-window-top" position="0 1.28 -0.26" rotation="90 0 0" width="1.48" height="1.42"
-                   material="color: #bfe8ff; transparent: true; opacity: 0.07; side: double; depthWrite: false"></a-plane>
+          <!-- Curved Right Waist Sill, Overhead Canted Header & Panoramic Observation Window -->
+          <a-box id="vr-cabin-sill-r" position="1.22 0.04 -0.06" rotation="0 0 12" width="0.055" height="0.44" depth="2.04"
+                 material="color: #1b2a3a; metalness: 0.36; roughness: 0.50"></a-box>
+          <a-box id="vr-cabin-head-r" position="1.04 1.06 -0.06" rotation="0 0 -38" width="0.055" height="0.34" depth="2.04"
+                 material="color: #1b2a3a; metalness: 0.36; roughness: 0.50"></a-box>
+          <a-cylinder id="vr-cabin-post-fr" position="1.13 0.58 -1.00" rotation="0 0 11" radius="0.036" height="0.92" segments-radial="12"
+                      material="color: #48617a; metalness: 0.42; roughness: 0.40"></a-cylinder>
+          <a-cylinder id="vr-cabin-post-br" position="1.13 0.58 0.88" rotation="0 0 11" radius="0.038" height="0.92" segments-radial="12"
+                      material="color: #48617a; metalness: 0.42; roughness: 0.40"></a-cylinder>
+          <a-plane id="vr-cabin-window-r" position="1.18 0.58 -0.06" rotation="0 -90 0" width="1.86" height="0.80"
+                   material="color: #bfe8ff; transparent: true; opacity: 0.05; side: double; depthWrite: false"></a-plane>
 
-          <!-- Rear Cabin Bulkhead + Aft Panoramic Porthole Window (turning 180° looks out back through rear window) -->
-          <a-box id="vr-cabin-wall-back-low" position="0 -0.06 0.96" width="2.48" height="0.62" depth="0.06"
-                 material="color: #162231; metalness: 0.35; roughness: 0.50"></a-box>
-          <a-box id="vr-cabin-wall-back-top" position="0 1.12 0.96" width="2.48" height="0.34" depth="0.06"
-                 material="color: #2b3b4c; metalness: 0.35; roughness: 0.50"></a-box>
-          <a-box id="vr-cabin-wall-back-l" position="-0.98 0.60 0.96" width="0.50" height="0.74" depth="0.06"
-                 material="color: #2b3b4c; metalness: 0.32; roughness: 0.50"></a-box>
-          <a-box id="vr-cabin-wall-back-r" position="0.98 0.60 0.96" width="0.50" height="0.74" depth="0.06"
-                 material="color: #2b3b4c; metalness: 0.32; roughness: 0.50"></a-box>
-          <a-box id="vr-cabin-trim-back" position="0 0.25 0.92" width="1.48" height="0.025" depth="0.04"
-                 material="color: #55c2f3; shader: flat; opacity: 0.72"></a-box>
-          <a-plane id="vr-cabin-window-back" position="0 0.60 0.94" rotation="0 180 0" width="1.46" height="0.72"
-                   material="color: #bfe8ff; transparent: true; opacity: 0.08; side: double; depthWrite: false"></a-plane>
+          <!-- Canted Overhead Side Canopy Panels & Clear Overhead Skylight Glass -->
+          <a-box id="vr-cabin-roof-l" position="-0.76 1.24 -0.06" rotation="0 0 16" width="0.44" height="0.045" depth="2.04"
+                 material="color: #111c29; metalness: 0.38; roughness: 0.46"></a-box>
+          <a-box id="vr-cabin-roof-r" position="0.76 1.24 -0.06" rotation="0 0 -16" width="0.44" height="0.045" depth="2.04"
+                 material="color: #111c29; metalness: 0.38; roughness: 0.46"></a-box>
+          <a-box id="vr-cabin-roof-back" position="0 1.26 0.68" width="1.28" height="0.045" depth="0.50"
+                 material="color: #111c29; metalness: 0.38; roughness: 0.46"></a-box>
+          <a-plane id="vr-cabin-window-top" position="0 1.26 -0.26" rotation="90 0 0" width="1.24" height="1.44"
+                   material="color: #bfe8ff; transparent: true; opacity: 0.05; side: double; depthWrite: false"></a-plane>
+
+          <!-- Curved Aft Bulkhead Cowl + Panoramic Circular/Oval Rear Observation Portal -->
+          <a-cylinder id="vr-cabin-wall-back-low" position="0 -0.04 0.38" open-ended="true" theta-start="-46" theta-length="92" radius="0.78" height="0.62" segments-radial="24"
+                      material="color: #111c29; metalness: 0.38; roughness: 0.52; side: double"></a-cylinder>
+          <a-box id="vr-cabin-wall-back-top" position="0 1.12 0.94" width="2.10" height="0.28" depth="0.05"
+                 material="color: #1b2a3a; metalness: 0.38; roughness: 0.50"></a-box>
+          <a-box id="vr-cabin-wall-back-l" position="-0.92 0.60 0.94" width="0.44" height="0.76" depth="0.05"
+                 material="color: #1b2a3a; metalness: 0.36; roughness: 0.50"></a-box>
+          <a-box id="vr-cabin-wall-back-r" position="0.92 0.60 0.94" width="0.44" height="0.76" depth="0.05"
+                 material="color: #1b2a3a; metalness: 0.36; roughness: 0.50"></a-box>
+          <a-torus id="vr-cabin-trim-back" position="0 0.58 0.92" radius="0.48" radius-tubular="0.022" segments-radial="8" segments-tubular="36" scale="1.45 0.88 1"
+                   material="color: #49a8d8; shader: flat; opacity: 0.44"></a-torus>
+          <a-circle id="vr-cabin-window-back" position="0 0.58 0.93" rotation="0 180 0" radius="0.46" segments="36" scale="1.42 0.85 1"
+                    material="color: #bfe8ff; transparent: true; opacity: 0.06; side: double; depthWrite: false"></a-circle>
+
+          <!-- Ship 1 Specialized Interior: Aegis Scout Aerodynamic Dorsal Spine & Winglet Fins -->
+          <a-entity id="vr-cabin-spec-1" visible="true">
+            <a-box position="0 1.31 -0.10" width="0.08" height="0.045" depth="1.65" material="color: #35526d; metalness: 0.45; roughness: 0.38"></a-box>
+            <a-box position="0 1.28 -0.10" width="0.022" height="0.014" depth="1.56" material="color: #4eb8e8; shader: flat; opacity: 0.48"></a-box>
+            <a-box position="-0.46 0.08 -0.64" rotation="12 -18 28" width="0.22" height="0.022" depth="0.14" material="color: #3d6385; metalness: 0.42"></a-box>
+            <a-box position="0.46 0.08 -0.64" rotation="12 18 -28" width="0.22" height="0.022" depth="0.14" material="color: #3d6385; metalness: 0.42"></a-box>
+            <a-cylinder position="-0.82 -0.26 -0.22" rotation="90 0 0" radius="0.035" height="0.95" segments-radial="10" material="color: #2f4b66; metalness: 0.48"></a-cylinder>
+            <a-cylinder position="0.82 -0.26 -0.22" rotation="90 0 0" radius="0.035" height="0.95" segments-radial="10" material="color: #2f4b66; metalness: 0.48"></a-cylinder>
+          </a-entity>
+
+          <!-- Ship 2 Specialized Interior: Vanguard Armored Cruiser Structural Trusses, Grab Bars & Capacitor Pods -->
+          <a-entity id="vr-cabin-spec-2" visible="false">
+            <a-box position="-0.62 1.22 -0.06" rotation="0 0 12" width="0.11" height="0.065" depth="1.76" material="color: #263d37; metalness: 0.50; roughness: 0.45"></a-box>
+            <a-box position="0.62 1.22 -0.06" rotation="0 0 -12" width="0.11" height="0.065" depth="1.76" material="color: #263d37; metalness: 0.50; roughness: 0.45"></a-box>
+            <a-cylinder position="-1.00 0.54 -0.82" rotation="0 0 -11" radius="0.020" height="0.34" segments-radial="10" material="color: #33b883; metalness: 0.42"></a-cylinder>
+            <a-cylinder position="1.00 0.54 -0.82" rotation="0 0 11" radius="0.020" height="0.34" segments-radial="10" material="color: #33b883; metalness: 0.42"></a-cylinder>
+            <a-box position="-0.84 -0.22 -0.18" width="0.24" height="0.22" depth="0.62" material="color: #1d352e; metalness: 0.46; roughness: 0.48"></a-box>
+            <a-box position="0.84 -0.22 -0.18" width="0.24" height="0.22" depth="0.62" material="color: #1d352e; metalness: 0.46; roughness: 0.48"></a-box>
+            <a-cylinder position="-0.74 0.36 0.84" radius="0.06" height="0.72" segments-radial="6" material="color: #1c4d3e; metalness: 0.50"></a-cylinder>
+            <a-cylinder position="0.74 0.36 0.84" radius="0.06" height="0.72" segments-radial="6" material="color: #1c4d3e; metalness: 0.50"></a-cylinder>
+          </a-entity>
+
+          <!-- Ship 3 Specialized Interior: Solaris Stealth Phantom Halo Arch, Swept Wing Blades & Aft Telemetry Core -->
+          <a-entity id="vr-cabin-spec-3" visible="false">
+            <a-torus position="0 1.18 -0.26" rotation="90 0 0" radius="0.54" radius-tubular="0.016" segments-radial="8" segments-tubular="40"
+                     material="color: #d96ba4; shader: flat; transparent: true; opacity: 0.34"></a-torus>
+            <a-box position="-0.98 0.24 -0.28" rotation="0 14 -32" width="0.22" height="0.024" depth="0.96" material="color: #6b2448; metalness: 0.45"></a-box>
+            <a-box position="0.98 0.24 -0.28" rotation="0 -14 32" width="0.22" height="0.024" depth="0.96" material="color: #6b2448; metalness: 0.45"></a-box>
+            <a-octahedron position="0 0.28 0.84" radius="0.09" material="color: #d978aa; metalness: 0.55; roughness: 0.25"></a-octahedron>
+            <a-torus position="0 0.28 0.84" rotation="68 18 0" radius="0.16" radius-tubular="0.012"
+                     material="color: #f09bc6; shader: flat; transparent: true; opacity: 0.42"></a-torus>
+          </a-entity>
         </a-entity>
 
         <!-- Low-Mounted Compact Yoke Base Mount & Subtle Flight Steering Wheel / Micro-Buttons -->
@@ -833,6 +885,16 @@
       <a-entity id="right-hand"
                 oculus-touch-controls="hand: right; model: true"
                 raycaster="objects: .vr-clickable; origin: -0.0065 -0.0186 -0.05; direction: -0.1239 -0.5944 -0.7946; near: 0.04; far: 12; showLine: false; lineColor: #55ecff; lineOpacity: 0.85"></a-entity>
+
+      <!-- WebXR Hand Tracking (Auto-activated ONLY when controllers are absent or via Developer Setting) -->
+      <a-entity id="left-hand-tracking"
+                hand-tracking-controls="hand: left; modelStyle: mesh; modelColor: #55ecff"
+                raycaster="objects: .vr-clickable; interval: 0; far: 12; showLine: false; lineColor: #4df8be; lineOpacity: 0.85"
+                visible="false"></a-entity>
+      <a-entity id="right-hand-tracking"
+                hand-tracking-controls="hand: right; modelStyle: mesh; modelColor: #4df8be"
+                raycaster="objects: .vr-clickable; interval: 0; far: 12; showLine: false; lineColor: #4df8be; lineOpacity: 0.85"
+                visible="false"></a-entity>
 
       <!-- Diegetic 3D HUD, In-VR Interactive Menus & Bio-Visors (Eye-relative on Camera Rig) -->
       <a-entity id="vr-cockpit-hud" visible="false">

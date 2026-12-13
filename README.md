@@ -83,6 +83,28 @@ All controls use layout-independent physical keycodes (compatible with English, 
 
 ---
 
+## Meta Quest 3 WebXR Controls (Controllers & Automatic Hand Gestures)
+
+### Input Source Priority (Safe Controllers-First Design)
+* **Touch Plus Controllers (Default):** Controllers are always prioritized whenever connected (`Quest 3 Input Mode: Auto` in **Game Workflow Settings**).
+* **Automatic Hand Gesture Fallback:** If you enter WebXR VR with **no controllers active/found** (e.g., controllers asleep on a desk) or select **Force Hand Gestures** in **Game Workflow Settings** on the setup screen, hand tracking (`hand-tracking-controls`) activates automatically. Waking up a controller switches back to controllers seamlessly.
+
+### How to Use Hand Gestures
+| Gesture | Active State | Action |
+|---|---|---|
+| **Point Hand Ray + Pinch (Index + Thumb Tap)** | Menu / Paused / Breach / Completed | Select Ships, Cosmic Themes, Companions, 1st/3rd View, Calibration Mode, Begin/Resume/Restart, or adjust Paused **Judge Neuro-Simulation** `±0.1` / Preset chips |
+| **Right Hand: Hold Pinch + Move Hand** | Active Flight / Warmup | **Virtual Air-Joystick** steering (up/down/left/right around the initial pinch point relative to cockpit; release pinch to center) |
+| **Left Hand: Quick Pinch Tap** | Calibration / Flight / Pause | Finish EEG Calibration / Skip Warmup, or **Pause / Resume** flight |
+| **Head-Tilt Steer (Menu Toggle)** | Active Flight | Optional gentle head-tilt assist works alongside or instead of pinching |
+
+> [!NOTE]
+> **What Hand Gestures Cannot Do Directly (Compared to Touch Plus Controllers):**
+> * **No 5 single-button instant Judge Neuro preset hotkeys during active flight** (on controllers: `X`, `Y`, `Left Trigger`, `Left Grip`, `Left Stick Click`). Instead, **Left Pinch** to Pause and pinch presets/sliders on the side **Judge Neuro-Simulation** panel.
+> * **No direct physical Restart button during flight** (`Right Grip / Stick Click`) — open Pause via Left Pinch and pinch **`↺ RESTART`**.
+> * **No physical haptic vibration rumble** on bare hands.
+
+---
+
 ## File Architecture (Modular Branch-Ready Layout)
 
 The codebase cleanly separates **EEG/Signal Acquisition & Cognitive Effects (`js/neuro/`)** from **3D/WebXR Components (`js/vr/`)** and **Core Game Orchestration & 2D HUD (`js/game/`)** so parallel feature branches can evolve and merge cleanly:

@@ -21,7 +21,8 @@ class WorkflowSettings {
       safeDockDurationSec:   { min: 5,    max: 20,   step: 1,    default: 10 },
       safeDockCooldownSec:   { min: 10,   max: 90,   step: 5,    default: 35 },
       eventGapSec:           { min: 0,    max: 25,   step: 1,    default: 8 },
-      firstPersonCabinStyle: { enumValues: ['enclosed', 'minimal'], default: 'enclosed' }
+      firstPersonCabinStyle: { enumValues: ['enclosed', 'minimal'], default: 'enclosed' },
+      xrInputMode:           { enumValues: ['auto', 'controllers', 'hands'], default: 'auto' }
     };
   }
 
@@ -44,7 +45,8 @@ class WorkflowSettings {
           safeDockDurationSec: 10,
           safeDockCooldownSec: 35,
           eventGapSec: 8,
-          firstPersonCabinStyle: 'enclosed'
+          firstPersonCabinStyle: 'enclosed',
+          xrInputMode: 'auto'
         }
       },
       gentle: {
@@ -64,7 +66,8 @@ class WorkflowSettings {
           safeDockDurationSec: 12,
           safeDockCooldownSec: 40,
           eventGapSec: 10,
-          firstPersonCabinStyle: 'enclosed'
+          firstPersonCabinStyle: 'enclosed',
+          xrInputMode: 'auto'
         }
       },
       testing: {
@@ -84,7 +87,8 @@ class WorkflowSettings {
           safeDockDurationSec: 8,
           safeDockCooldownSec: 12,
           eventGapSec: 2,
-          firstPersonCabinStyle: 'enclosed'
+          firstPersonCabinStyle: 'enclosed',
+          xrInputMode: 'auto'
         }
       }
     };

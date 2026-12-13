@@ -36,7 +36,8 @@ class GameHudUI {
       ['wf-safedock-cooldown',  'safeDockCooldownSec',   0],
       ['wf-safedock-duration',  'safeDockDurationSec',   0],
       ['wf-event-gap',          'eventGapSec',           0],
-      ['wf-cabin-style',        'firstPersonCabinStyle', -1]
+      ['wf-cabin-style',        'firstPersonCabinStyle', -1],
+      ['wf-xr-input-mode',      'xrInputMode',           -1]
     ];
 
     // Top telemetry stats
@@ -274,8 +275,15 @@ class GameHudUI {
       if (inputEl) inputEl.value = formatted;
       const outEl = document.getElementById(`${elId}-val`);
       if (outEl) {
+        const enumLabels = {
+          enclosed: 'Enclosed',
+          minimal: 'Minimal',
+          auto: 'Controllers Default (Auto)',
+          controllers: 'Controllers Only',
+          hands: 'Hand Gestures'
+        };
         outEl.textContent = isEnum
-          ? (formatted === 'minimal' ? 'Minimal' : 'Enclosed')
+          ? (enumLabels[formatted] || formatted)
           : (decimals > 0 ? `${formatted}x` : formatted);
       }
     }
