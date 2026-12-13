@@ -1019,6 +1019,27 @@ if (!styleCssSrc.includes('.touch-joystick') || !styleCssSrc.includes('.android-
 }
 console.log('PASS: Analog Joystick HTML/CSS, 360° VR xr-mode-ui & forward Shield Wave verified');
 
+// 10. Test Android 360° Single-Stream Lock (no gyro vs compass spin loop) + non-touch look-controls + Compact UI CSS
+const androidLookAttr = String(document.getElementById('main-camera').getAttribute('look-controls') || '');
+if (!androidLookAttr.includes('enabled: true') || !androidLookAttr.includes('touchEnabled: false')) {
+  throw new Error(`FAIL: Android 360° look-controls should set touchEnabled: false while keeping enabled: true, got ${androidLookAttr}`);
+}
+androidGame.ship.recenterSensorView();
+global.window.dispatchEvent({ type: 'deviceorientation', absolute: false, alpha: 30, beta: 78, gamma: 0 });
+global.window.dispatchEvent({ type: 'deviceorientation', absolute: false, alpha: 35, beta: 78, gamma: 0 });
+for (let k = 0; k < 10; k++) {
+  global.window.dispatchEvent({ type: 'deviceorientationabsolute', absolute: true, alpha: 245, beta: 78, gamma: 0 });
+}
+for (let s = 0; s < 10; s++) androidGame.tick(1600 + s * 40, 40);
+if (Math.abs(androidGame.ship.camera.rotation.y) > 0.25) {
+  throw new Error(`FAIL: Conflicting deviceorientationabsolute compass events caused yaw jump/loop: ${androidGame.ship.camera.rotation.y}`);
+}
+if (!styleCssSrc.includes('body.android-device #neuro-panel details[open]') ||
+    !styleCssSrc.includes('width: min(192px, 47vw)')) {
+  throw new Error('FAIL: style.css must compress Android panels/HUD so game view stays visible');
+}
+console.log('PASS: Android 360° single-stream lock & compact non-blocking panel CSS verified');
+
 // Restore navigator
 if (origNavDesc) {
   Object.defineProperty(global, 'navigator', origNavDesc);

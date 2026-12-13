@@ -17,6 +17,12 @@ class ShipController {
     this.androidSensor360Enabled = false;
     this.sensorLookOffset = { pitch: 0, yaw: 0, roll: 0 };
     this.sensorBaselineEuler = null;
+    this.sensorBaselineReady = false;
+    this.sensorBaselineYaw = 0;
+    this.sensorBaselinePitch = 0;
+    this.sensorBaselineRoll = 0;
+    this._lastSafeRawYaw = 0;
+    this.orientationStreamSource = null;
     this.sensorCalibrating = false;
     this.sensorSampleCount = 0;
     this.lastPhysicalKey = null;
@@ -218,19 +224,17 @@ class ShipController {
     };
   }
 
-  _quatToYXZEuler(q) {
-    const x = q.x, y = q.y, z = q.z, w = q.w;
-    const m12 = 2 * (y * z - w * x);
-    const m02 = 2 * (x * z + w * y);
-    const m22 = 1 - 2 * (x * x + y * y);
-    const m10 = 2 * (x * y + w * z);
-    const m11 = 1 - 2 * (x * x + z * z);
-
-    const pitch = Math.asin(-THREE.MathUtils.clamp(m12, -1, 1));
-    const nearPole = Math.abs(m12) >= 0.9999;
-    const yaw = nearPole ? 0 : Math.atan2(m02, m22);
-    const roll = nearPole ? 0 : Math.atan2(m10, m11);
-    return { pitch, yaw, roll };
+  _quatRotateVector(q, vx, vy, vz) {
+    const qx = q.x, qy = q.y, qz = q.z, qw = q.w;
+    const ix = qw * vx + qy * vz - qz * vy;
+    const iy = qw * vy + qz * vx - qx * vz;
+    const iz = qw * vz + qx * vy - qy * vx;
+    const iw = -qx * vx - qy * vy - qz * vz;
+    return {
+      x: ix * qw + iw * -qx + iy * -qz - iz * -qy,
+      y: iy * qw + iw * -qy + iz * -qx - ix * -qz,
+      z: iz * qw + iw * -qz + ix * -qy - iy * -qx
+    };
   }
 
   _wrapAngle(rad) {
@@ -244,6 +248,20 @@ class ShipController {
         event.gamma === null || event.gamma === undefined) {
       return;
     }
+
+    // Latch ONE orientation stream: Android Chrome fires BOTH relative deviceorientation
+    // and compass deviceorientationabsolute with offset azimuths; mixing both causes infinite yaw loops.
+    const isRelative = (event.type === 'deviceorientation' && event.absolute !== true);
+    if (isRelative) {
+      if (this.orientationStreamSource && this.orientationStreamSource !== 'relative') {
+        this.sensorCalibrating = true;
+      }
+      this.orientationStreamSource = 'relative';
+    } else {
+      if (this.orientationStreamSource === 'relative') return;
+      this.orientationStreamSource = 'absolute';
+    }
+
     const deg2rad = Math.PI / 180;
     const alpha = Number(event.alpha) * deg2rad;
     const beta = Number(event.beta) * deg2rad;
@@ -259,18 +277,40 @@ class ShipController {
     const qCamAlign = { x: -Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 }; // -90deg around X
     const qScreen = { x: 0, y: 0, z: -Math.sin(orient * 0.5), w: Math.cos(orient * 0.5) };
     const qWorld = this._quatMultiply(this._quatMultiply(qBase, qCamAlign), qScreen);
-    const worldEuler = this._quatToYXZEuler(qWorld);
 
-    if (!this.sensorBaselineEuler || this.sensorCalibrating) {
-      this.sensorBaselineEuler = { ...worldEuler };
+    // Extract continuous 3D camera basis vectors (eliminates Euler gimbal wrap flips at upright holds)
+    const fwd = this._quatRotateVector(qWorld, 0, 0, -1);
+    const right = this._quatRotateVector(qWorld, 1, 0, 0);
+    const horizLen = Math.hypot(fwd.x, fwd.z);
+    const rawYaw = horizLen > 0.10 ? Math.atan2(-fwd.x, -fwd.z) : this._lastSafeRawYaw;
+    if (horizLen > 0.10) {
+      this._lastSafeRawYaw = rawYaw;
+    }
+    const rawPitch = Math.asin(THREE.MathUtils.clamp(fwd.y, -1, 1));
+    const rawRoll = Math.atan2(right.y, Math.max(0.001, Math.hypot(right.x, right.z)));
+
+    if (!this.sensorBaselineReady || this.sensorCalibrating) {
+      this.sensorBaselineYaw = rawYaw;
+      this.sensorBaselinePitch = rawPitch;
+      this.sensorBaselineRoll = rawRoll;
+      this.sensorBaselineEuler = { pitch: rawPitch, yaw: rawYaw, roll: rawRoll };
+      this.sensorBaselineReady = true;
       this.sensorCalibrating = false;
       this.sensorLookOffset = { pitch: 0, yaw: 0, roll: 0 };
     } else {
-      this.sensorLookOffset = {
-        pitch: THREE.MathUtils.clamp(worldEuler.pitch - this.sensorBaselineEuler.pitch, -1.35, 1.35),
-        yaw: this._wrapAngle(worldEuler.yaw - this.sensorBaselineEuler.yaw),
-        roll: THREE.MathUtils.clamp(this._wrapAngle(worldEuler.roll - this.sensorBaselineEuler.roll) * 0.25, -0.35, 0.35)
-      };
+      const nextPitch = THREE.MathUtils.clamp(rawPitch - this.sensorBaselinePitch, -1.32, 1.32);
+      const nextYaw = this._wrapAngle(rawYaw - this.sensorBaselineYaw);
+      const nextRoll = THREE.MathUtils.clamp(this._wrapAngle(rawRoll - this.sensorBaselineRoll) * 0.18, -0.25, 0.25);
+
+      if (Math.abs(nextPitch - this.sensorLookOffset.pitch) > 0.002) {
+        this.sensorLookOffset.pitch = nextPitch;
+      }
+      if (Math.abs(this._wrapAngle(nextYaw - this.sensorLookOffset.yaw)) > 0.002) {
+        this.sensorLookOffset.yaw = nextYaw;
+      }
+      if (Math.abs(nextRoll - this.sensorLookOffset.roll) > 0.002) {
+        this.sensorLookOffset.roll = nextRoll;
+      }
     }
     this.sensorSampleCount++;
   }
@@ -281,12 +321,16 @@ class ShipController {
 
     if (this.androidSensor360Enabled) {
       this.sensorCalibrating = true;
+      this.sensorBaselineReady = false;
+      this.sensorBaselineEuler = null;
       if (camEl && typeof camEl.setAttribute === 'function' && !this.inVRMode) {
-        camEl.setAttribute('look-controls', 'enabled: true; magicWindowTrackingEnabled: false; touchEnabled: true');
+        camEl.setAttribute('look-controls', 'enabled: true; magicWindowTrackingEnabled: false; touchEnabled: false; pointerLockEnabled: false');
       }
     } else {
       this.sensorLookOffset = { pitch: 0, yaw: 0, roll: 0 };
       this.sensorBaselineEuler = null;
+      this.sensorBaselineReady = false;
+      this.orientationStreamSource = null;
       this.sensorCalibrating = false;
       if (this.camera && this.camera.rotation) {
         this.camera.rotation.set(0, 0, 0);
@@ -302,6 +346,7 @@ class ShipController {
 
   recenterSensorView() {
     this.sensorBaselineEuler = null;
+    this.sensorBaselineReady = false;
     this.sensorCalibrating = true;
     this.sensorLookOffset = { pitch: 0, yaw: 0, roll: 0 };
     if (this.camera && this.camera.rotation) {
@@ -342,12 +387,13 @@ class ShipController {
         camEl.setAttribute(
           'look-controls',
           this.androidSensor360Enabled
-            ? 'enabled: true; magicWindowTrackingEnabled: false; touchEnabled: true'
+            ? 'enabled: true; magicWindowTrackingEnabled: false; touchEnabled: false; pointerLockEnabled: false'
             : 'enabled: false'
         );
       }
       if (this.androidSensor360Enabled) {
         this.sensorCalibrating = true;
+        this.sensorBaselineReady = false;
         this.sensorBaselineEuler = null;
       }
       this.camera.position.set(0, 0, 14);
@@ -372,7 +418,7 @@ class ShipController {
     this.camera.position.z = 14;
 
     if (this.androidSensor360Enabled && this.camera.rotation) {
-      const smooth = Math.min(1, dt * 12);
+      const smooth = Math.min(1, dt * 8.5);
       this.camera.rotation.order = 'YXZ';
       const nextX = THREE.MathUtils.lerp(this.camera.rotation.x || 0, this.sensorLookOffset.pitch, smooth);
       const yawDiff = this._wrapAngle(this.sensorLookOffset.yaw - (this.camera.rotation.y || 0));
