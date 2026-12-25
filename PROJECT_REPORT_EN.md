@@ -62,12 +62,12 @@ Synthesized entirely via the native **Web Audio API** without external audio ass
 - **Breathing Guide Chords:** Soothing 432 Hz sine waves pacing respiration during the restorative Safe Dock phase.
 - **Non-Jarring Low-Frequency Tones:** Subtle tactile audio cues on obstacle proximity, replacing jarring buzzer sounds that provoke negative emotional reactions.
 
-### 3.6. Roadmap to 6DoF Immersive VR
-While the web prototype operates from an arcade third-person view for easy inspection by judges, full VR implementation transitions seamlessly:
-- The camera locks into a **First-Person Cockpit View**.
-- Diegetic 3D holographic glass HUDs flank the peripheral field of view.
-- The companion pet sits on the co-pilot console, providing gaze-contingent comfort.
-- Steering is mapped to head orientation (subtle tilt) or 6DoF motion controllers with haptic feedback.
+### 3.6. True 6DoF Immersive VR (Implemented on Meta Quest 3)
+On `quest3-compatible-true-vr` and `quest3-muse2`, the experience transitions seamlessly into immersive WebXR on **Meta Quest 3**:
+- The camera seats inside a **ship-specific enclosed 360° cockpit** (or toggleable minimal open-sky view), with a true 360° spherical cosmos and 360° surround distractors.
+- A Hi-DPI upper diegetic 3D HUD displays telemetry, progress, and live EEG mode (`SIMULATOR` vs `LIVE EEG STREAM`), with raycaster-clickable Setup/Pause menus and a side-mounted Pause Judge Neuro panel.
+- The companion pet sits inside the cockpit console for calming visual presence.
+- Steering supports **Touch Plus thumbsticks** (default, with haptics), **WebXR hand-tracking pinch air-joystick** (automatic fallback via `targetRaySpace`/joint rays and live pinch hysteresis), and optional **head-tilt assist**.
 
 ---
 
@@ -233,17 +233,14 @@ This section provides dedicated image placeholders, visual compositions, and cli
 
 ## 7. Technical Compliance & Architecture (WebXR / A-Frame)
 
-Built entirely using the Entity-Component-System (ECS) architecture in **A-Frame**:
-1. **Desktop & Mobile Readiness:** Runs with zero installation, zero extensions, and 60 FPS performance on Google Chrome, Microsoft Edge, and Mozilla Firefox.
-2. **Modular Codebase:**
-   - [js/neurofeedback.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/neurofeedback.js): Closed-loop signal simulator, `adjustParameter()` method, clamping, and scenario presets.
-   - [js/ship.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/ship.js): Physical keyboard steering, 3 ship variants, 3-part modular upgrades, and autopilot smooth flight.
-   - [js/environment.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/environment.js): 3 cosmic space presets, multi-layered parallax starfields, and distinct Solar-System celestial bodies.
-   - [js/asteroids.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/asteroids.js): Full-corridor 3D procedural obstacle field, cluster belt generation, and anti-camping sector targeting.
-   - [js/distractors.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/distractors.js): Peripheral neon comets, buoys, shards, exclusion zone enforcement, and 2D HUD noise.
-   - [js/audio.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/audio.js): Procedural Web Audio API sound synthesis (pentatonic chimes, 432 Hz breathing chords, engine drone).
-   - [js/game.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/game.js): Central coordinator, pre-flight selection logic, Judge shortcuts handler (`handleJudgeShortcut`), mid-session gifts dispenser, and Safe Dock state machine.
-3. **Automated Verification:** Verified via [tools/test_improvements.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/tools/test_improvements.js), passing 7 rigorous integration test suites (Anti-camping bug fix, Ship variants & upgrades, Celestial planets, 4-level gift spacing, Judge keyboard shortcuts, Mode overlap elimination, and Getting Familiar warmup mode).
+Built entirely using the Entity-Component-System (ECS) architecture in **A-Frame 1.8.0** (bundled locally under `js/vendor/` for offline reliability):
+1. **Desktop, Android & Meta Quest 3 Readiness:** Runs in Chrome, Edge, Firefox, Android Chrome/Firefox (analog joystick + 360° single-stream sensor lock), and Meta Quest 3 Browser (Touch Plus controllers + automatic WebXR hand gestures).
+2. **Modular Codebase (`quest3-muse2`):**
+   - **Neurofeedback & EEG (`js/neuro/`):** [signal-acquisition.js](js/neuro/signal-acquisition.js), [neuro-effects.js](js/neuro/neuro-effects.js), [neuro-panel.js](js/neuro/neuro-panel.js), [live-eeg.js](js/neuro/live-eeg.js) (Muse 2 live HTTP client + HTTPS tunnel URL guard), and [neurofeedback.js](js/neuro/neurofeedback.js) (`.jsonl` replay, live locks, `sourceMode` sync, stream hooks).
+   - **Muse 2 Python Backend (`eeg/`):** [live_game.py](eeg/live_game.py) (loopback server + `--quest-tunnel` CORS/Host support), [extract_parameters.py](eeg/extract_parameters.py) (Welch PSD + 60-window median/MAD baseline), [preprocessing_v3.py](eeg/preprocessing_v3.py) (causal notch/bandpass + adaptive artifact checks), plus [examples/synthetic_eeg.csv](examples/synthetic_eeg.csv) and [requirements.txt](requirements.txt).
+   - **3D WebXR & VR World (`js/vr/`):** [platform-detector.js](js/vr/platform-detector.js), [xr-input.js](js/vr/xr-input.js), [vr-cockpit-hud.js](js/vr/vr-cockpit-hud.js), [corridor-rails.js](js/vr/corridor-rails.js), [ship.js](js/vr/ship.js), [cockpit-fx.js](js/vr/cockpit-fx.js), [environment.js](js/vr/environment.js), [asteroids.js](js/vr/asteroids.js), [distractors.js](js/vr/distractors.js), and [audio.js](js/vr/audio.js).
+   - **Game Orchestration & UI (`js/game/`):** [workflow-settings.js](js/game/workflow-settings.js), [ui-hud.js](js/game/ui-hud.js), and [game.js](js/game/game.js).
+3. **Automated Verification:** Verified via [tools/test_improvements.js](tools/test_improvements.js), passing **19 automated test suites** covering anti-camping, ship variants/upgrades, celestial planets, 4-level gift spacing, judge shortcuts, mode overlap elimination, warmup mode, 0.4s hit freeze, anti-idling, modular EEG/VR contracts, Android mobile/360° lock, Meta Quest 3 cockpit/controllers/menus/360° cosmos/cabins/hand-tracking rays, calm 24-level pacing, EEG baseline calibration, and Muse 2 live/replay/URL-guard/VR-HUD integration.
 
 ---
 

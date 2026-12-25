@@ -43,6 +43,18 @@ global.document = {
         },
         attrs: {},
         listeners: {},
+        width: 296,
+        height: 152,
+        getContext() {
+          return {
+            clearRect() {},
+            beginPath() {},
+            moveTo() {},
+            lineTo() {},
+            stroke() {},
+            fillText() {}
+          };
+        },
         setAttribute(k, v, val) {
           if (val !== undefined) {
             this.attrs[`${k}.${v}`] = val;
@@ -211,6 +223,7 @@ global.AFRAME = {
 require('../js/neuro/signal-acquisition.js');
 require('../js/neuro/neuro-effects.js');
 require('../js/neuro/neuro-panel.js');
+require('../js/neuro/live-eeg.js');
 require('../js/neuro/neurofeedback.js');
 require('../js/vr/platform-detector.js');
 require('../js/vr/xr-input.js');
@@ -2142,6 +2155,198 @@ if (origNavDesc) {
   delete global.navigator;
 }
 
-console.log('\n=======================================');
-console.log('ALL TESTS PASSED SUCCESSFULLY!');
-console.log('=======================================');
+console.log('\n--- TEST 19: MUSE 2 LIVE EEG + QUEST 3 INTEGRATION (FIRST-PAGE URL, REPLAY, CALIBRATION & VR HUD) ---');
+(async () => {
+  const museGame = Object.create(global.__component);
+  museGame.init();
+  const neuro = museGame.neuro;
+
+  // 1. LiveEEG initializes inactive in simulator mode
+  if (!neuro.live || neuro.live.active) {
+    throw new Error('FAIL: LiveEEG should initialize inactive');
+  }
+  if (neuro.acquisition.sourceMode !== 'simulator') {
+    throw new Error(`FAIL: Initial sourceMode should be simulator, got ${neuro.acquisition.sourceMode}`);
+  }
+
+  // 2. EEG Server URL normalization & mixed-content guard (Option 1 same-origin & Option 2 Cloudflare HTTPS)
+  const serverInput = document.getElementById('eeg-server-url');
+  serverInput.value = '';
+  if (neuro.live.resolveApiBase().base !== '') {
+    throw new Error('FAIL: Blank EEG server URL must resolve to same-origin empty string');
+  }
+  serverInput.value = 'https://demo-muse.trycloudflare.com/';
+  if (neuro.live.resolveApiBase().base !== 'https://demo-muse.trycloudflare.com') {
+    throw new Error('FAIL: Trailing slash should be stripped from HTTPS tunnel URL');
+  }
+  serverInput.value = 'not-a-url';
+  if (neuro.live.resolveApiBase().ok !== false) {
+    throw new Error('FAIL: Invalid EEG server URL should be rejected');
+  }
+  const origLocation = global.window.location;
+  global.window.location = { protocol: 'https:' };
+  serverInput.value = 'http://192.168.1.25:8001';
+  if (neuro.live.resolveApiBase().ok !== false) {
+    throw new Error('FAIL: Plain http:// EEG server URL must be blocked on HTTPS pages');
+  }
+  global.window.location = origLocation;
+  serverInput.value = '';
+
+  // 3. Enter VR and confirm live lock drives VR HUD EEG strip, disables Start, shows Continue-without-EEG, preserves non-EEG params
+  sceneEl.dispatchEvent({ type: 'enter-vr' });
+  const vrEegStrip = document.getElementById('vr-hud-eeg-strip');
+  const skipBtn = document.getElementById('eeg-preflight-skip');
+
+  global.performance = global.performance || { now: () => Date.now() };
+  neuro.setShortcutsEnabled(true);
+  neuro.live.active = true;
+  neuro.live.ready = false;
+  neuro.live.manual = { attention: 0.70, cognitiveLoad: 0.40 };
+  neuro.setReplayScores({ attention: 0.62, cognitiveLoad: 0.35 }, true);
+  neuro.live.update({
+    status: 'baseline_calibration',
+    baselineWindows: 12,
+    baselineTarget: 60,
+    source: 'recording',
+    channels: ['TP9', 'AF7', 'AF8', 'TP10'],
+    quality: { TP9: 'PASS', AF7: 'PASS', AF8: 'PASS', TP10: 'PASS' },
+    parameters: { attention: null, cognitiveLoad: null }
+  });
+  museGame.updateHud();
+
+  if (!museGame.ui.button.disabled || skipBtn.hidden !== false) {
+    throw new Error('FAIL: While calibrating live EEG, BEGIN FLIGHT must be disabled and Continue-without-EEG must be visible');
+  }
+  if (!neuro.inputs.attention.disabled || !neuro.inputs.cognitiveLoad.disabled) {
+    throw new Error('FAIL: Attention and cognitiveLoad sliders must be disabled while live EEG is active');
+  }
+  if (!String(vrEegStrip.getAttribute('value')).includes('LIVE EEG STREAM')) {
+    throw new Error(`FAIL: VR HUD EEG strip should reflect LIVE EEG STREAM, got ${vrEegStrip.getAttribute('value')}`);
+  }
+  if (museGame.isEegCalibrationFinished()) {
+    throw new Error('FAIL: isEegCalibrationFinished must remain false before live baseline completes');
+  }
+
+  const stateBeforeStart = museGame.state;
+  museGame.startFresh();
+  if (museGame.state !== stateBeforeStart) {
+    throw new Error('FAIL: startFresh must return early when live EEG is active and not ready');
+  }
+
+  // Locked shortcuts & VR paused neuro steppers must not throw or overwrite live EEG values
+  const lockedShortcutResult = neuro.handleKeyboardEvent({ shiftKey: false }, 'Digit1');
+  if (lockedShortcutResult !== null || Math.abs(neuro.getAttention() - 0.62) > 0.001) {
+    throw new Error(`FAIL: Locked attention shortcut must return null without modifying live attention (res=${lockedShortcutResult}, att=${neuro.getAttention()}, active=${neuro.live.active})`);
+  }
+  neuro.applyPreset('flow');
+  if (Math.abs(neuro.getAttention() - 0.62) > 0.001 || Math.abs(neuro.getCognitiveLoad() - 0.35) > 0.001 ||
+      Math.abs(neuro.getRelaxation() - 0.75) > 0.001) {
+    throw new Error('FAIL: applyPreset must preserve live attention/load while updating relaxation');
+  }
+  neuro.resetValues();
+  if (Math.abs(neuro.getAttention() - 0.62) > 0.001 || Math.abs(neuro.getCognitiveLoad() - 0.35) > 0.001 ||
+      Math.abs(neuro.getRelaxation() - neuro.defaults.relaxation) > 0.001) {
+    throw new Error('FAIL: resetValues must preserve live attention/load while resetting relaxation');
+  }
+
+  // Live EEG reporting ready completes calibration hook & enables launch; Continue-without-EEG stops cleanly
+  global.performance = global.performance || { now: () => Date.now() };
+  neuro.live.update({
+    status: 'ready',
+    sequence: 1,
+    baselineWindows: 60,
+    baselineTarget: 60,
+    source: 'recording',
+    channels: ['TP9', 'AF7', 'AF8', 'TP10'],
+    quality: { TP9: 'PASS', AF7: 'PASS', AF8: 'PASS', TP10: 'PASS' },
+    parameters: { attention: 0.62, cognitiveLoad: 0.35 }
+  });
+  if (museGame.ui.button.disabled || !neuro.live.ready || !museGame.isEegCalibrationFinished()) {
+    throw new Error('FAIL: Ready live EEG must enable BEGIN FLIGHT and satisfy isEegCalibrationFinished()');
+  }
+  neuro.live.onSkip();
+  museGame.updateHud();
+  if (museGame.ui.button.disabled || neuro.acquisition.sourceMode !== 'simulator' ||
+      !String(vrEegStrip.getAttribute('value')).includes('SIMULATOR') ||
+      Math.abs(neuro.getAttention() - 0.70) > 0.001) {
+    throw new Error('FAIL: Continue-without-EEG must return to simulator mode and restore manual values');
+  }
+  sceneEl.dispatchEvent({ type: 'exit-vr' });
+
+  // 4. Invalid JSONL files rejected gracefully
+  await neuro.loadReplay({ text: async () => 'not-json' });
+  if (neuro.replay !== null || !String(neuro.replayStatus.textContent).includes('valid EEG features JSONL')) {
+    throw new Error('FAIL: Invalid JSONL should be rejected with status message');
+  }
+  await neuro.loadReplay({ text: async () => JSON.stringify({ windowEndLsl: 1, status: 'warmup', parameters: { attention: null, cognitiveLoad: null } }) });
+  if (neuro.replay !== null || !String(neuro.replayStatus.textContent).includes('No ready scores')) {
+    throw new Error('FAIL: JSONL without ready frames should be rejected');
+  }
+  await neuro.loadReplay({
+    text: async () => [
+      { windowEndLsl: 10.0, status: 'ready', parameters: { attention: 0.4, cognitiveLoad: 0.6 } },
+      { windowEndLsl: 9.5, status: 'ready', parameters: { attention: 0.5, cognitiveLoad: 0.5 } }
+    ].map(x => JSON.stringify(x)).join('\n')
+  });
+  if (neuro.replay !== null || !String(neuro.replayStatus.textContent).includes('increasing EEG timestamps')) {
+    throw new Error('FAIL: Non-increasing timestamps should be rejected');
+  }
+
+  // 5. Valid JSONL replay timeline, 2s hold, default fallback, rewind, and finish
+  const sampleJsonl = [
+    { windowEndLsl: 100.0, status: 'warmup', parameters: { attention: null, cognitiveLoad: null } },
+    { windowEndLsl: 100.5, status: 'ready', parameters: { attention: 0.88, cognitiveLoad: 0.22 } },
+    { windowEndLsl: 101.0, status: 'signal_rejected', parameters: { attention: null, cognitiveLoad: null } },
+    { windowEndLsl: 103.0, status: 'signal_rejected', parameters: { attention: null, cognitiveLoad: null } },
+    { windowEndLsl: 103.5, status: 'ready', parameters: { attention: 0.30, cognitiveLoad: 0.80 } }
+  ].map(x => JSON.stringify(x)).join('\n');
+
+  neuro.adjustParameter('attention', -0.10); // manual 0.60
+  await neuro.loadReplay({ text: async () => sampleJsonl });
+  if (!neuro.replay || neuro.replay.timeline.length !== 4 || neuro.acquisition.sourceMode !== 'stream') {
+    throw new Error('FAIL: Replay should start at first ready frame in stream mode');
+  }
+  neuro.updateReplay(0.5);
+  if (Math.abs(neuro.getAttention() - 0.88) > 0.001 || Math.abs(neuro.getCognitiveLoad() - 0.22) > 0.001) {
+    throw new Error('FAIL: Replay did not apply first ready frame');
+  }
+  neuro.updateReplay(1.0);
+  if (Math.abs(neuro.getAttention() - 0.88) > 0.001) {
+    throw new Error('FAIL: Replay should hold last valid score within 2s window');
+  }
+  neuro.updateReplay(1.0);
+  if (Math.abs(neuro.getAttention() - 0.88) > 0.001) {
+    throw new Error('FAIL: Replay should still hold score at 1.5s');
+  }
+  neuro.updateReplay(0.5);
+  if (Math.abs(neuro.getAttention() - neuro.defaults.attention) > 0.001 ||
+      Math.abs(neuro.getCognitiveLoad() - neuro.defaults.cognitiveLoad) > 0.001) {
+    throw new Error('FAIL: Replay must fall back to defaults after 2s without valid frames');
+  }
+  neuro.updateReplay(0.5);
+  if (Math.abs(neuro.getAttention() - 0.30) > 0.001 || Math.abs(neuro.getCognitiveLoad() - 0.80) > 0.001) {
+    throw new Error('FAIL: Replay did not recover on subsequent ready frame');
+  }
+  neuro.updateReplay(1.0);
+  if (!neuro.replay.finished || Math.abs(neuro.getAttention() - 0.60) > 0.001 ||
+      neuro.acquisition.sourceMode !== 'simulator') {
+    throw new Error('FAIL: Replay finish must restore manual values and simulator mode');
+  }
+  neuro.resetTracking();
+  if (neuro.replay.finished || neuro.replay.index !== 0) {
+    throw new Error('FAIL: resetTracking must rewind finished replay');
+  }
+  neuro.applyPreset('flow');
+  if (neuro.replay !== null) {
+    throw new Error('FAIL: applyPreset must clear active replay');
+  }
+  museGame.remove();
+  console.log('PASS: Muse 2 + Quest 3 integration (URL guard, preflight skip, VR HUD live mode, replay & fallback) verified!');
+
+  console.log('\n=======================================');
+  console.log('ALL TESTS PASSED SUCCESSFULLY!');
+  console.log('=======================================');
+})().catch(err => {
+  console.error(err);
+  process.exit(1);
+});

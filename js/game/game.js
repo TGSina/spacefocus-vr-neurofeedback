@@ -111,6 +111,7 @@ AFRAME.registerComponent('space-game', {
     };
     this.neuro.onPresetApplied = (presetName) => this.handlePresetApplied(presetName);
     this.neuro.onResetApplied = () => this.handleResetApplied();
+    this.neuro.onLiveStatus = () => this.updateFlightButton();
 
     // 3. Pre-Flight & Gameplay Configuration
     this.selectedShip = '1';
@@ -464,6 +465,14 @@ AFRAME.registerComponent('space-game', {
       const xrOn = !!(this.platform && this.platform.isXRActive);
       this.xrInput.setMenuPointerActive(xrOn && state !== 'playing');
     }
+    this.updateFlightButton();
+  },
+
+  updateFlightButton: function () {
+    const live = this.neuro && this.neuro.live;
+    if (this.ui && this.ui.button) {
+      this.ui.button.disabled = this.state !== 'paused' && Boolean(live && live.active && !live.ready);
+    }
   },
 
   reset: function () {
@@ -537,6 +546,7 @@ AFRAME.registerComponent('space-game', {
   },
 
   startFresh: function () {
+    if (this.neuro.live && this.neuro.live.active && !this.neuro.live.ready) return;
     this.reset();
     this.setState('playing');
     this.ui.hideOverlay();
@@ -590,10 +600,11 @@ AFRAME.registerComponent('space-game', {
     this.updateHud();
   },
 
-  // Future EEG hardware acquisition hook: false until external stream reports baseline ready
+  // EEG hardware acquisition hook: true when external live stream reports baseline ready
   isEegCalibrationFinished: function () {
     return !!(
       this.eegCalibrationComplete ||
+      (this.neuro && this.neuro.live && this.neuro.live.active && this.neuro.live.ready) ||
       (this.neuro && typeof this.neuro.isEegCalibrationFinished === 'function' && this.neuro.isEegCalibrationFinished())
     );
   },
@@ -1263,6 +1274,7 @@ AFRAME.registerComponent('space-game', {
       this.recoveryGraceRemaining = Math.max(0, this.recoveryGraceRemaining - dt);
     }
     const wf = this.workflowSettings;
+    this.neuro.updateReplay(dt);
 
     // 1. Acquire Signals & Compute All Neurofeedback Directives
     const directives = this.neuro.step(dt, {

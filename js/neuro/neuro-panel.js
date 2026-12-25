@@ -195,6 +195,7 @@ class NeuroPanelUI {
       const newVal = typeof this.callbacks.onAdjustRequested === 'function'
         ? this.callbacks.onAdjustRequested(param, delta)
         : this.acquisition.adjustValue(param, delta);
+      if (newVal === undefined) return null;
       const sign = delta > 0 ? '+' : '';
       return `${paramLabels[param]} ${sign}${delta.toFixed(1)} (${newVal.toFixed(2)})`;
     }
@@ -206,6 +207,7 @@ class NeuroPanelUI {
       const newVal = typeof this.callbacks.onAdjustRequested === 'function'
         ? this.callbacks.onAdjustRequested(param, 0.10)
         : this.acquisition.adjustValue(param, 0.10);
+      if (newVal === undefined) return null;
       return `${paramLabels[param]} +0.1 (${newVal.toFixed(2)})`;
     }
     if (code === 'Minus' || code === 'NumpadSubtract' || code === 'BracketLeft') {
@@ -214,6 +216,7 @@ class NeuroPanelUI {
       const newVal = typeof this.callbacks.onAdjustRequested === 'function'
         ? this.callbacks.onAdjustRequested(param, -0.10)
         : this.acquisition.adjustValue(param, -0.10);
+      if (newVal === undefined) return null;
       return `${paramLabels[param]} -0.1 (${newVal.toFixed(2)})`;
     }
 

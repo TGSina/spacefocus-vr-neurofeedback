@@ -142,24 +142,24 @@ Strict spatial separation prevents users from misinterpreting distractors as tar
 
 | File | Status | Description |
 |---|---|---|
-| [index.html](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/index.html) | Modified | Pre-flight selection modal, `#neuro-panel` simulation controls, shortcut pills, and A-Frame 3D WebXR scene |
-| [style.css](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/style.css) | Modified | Toggle switches, shortcut key pills, `.shortcut-active-pulse` feedback, banners, and responsive styles |
-| [js/neuro/signal-acquisition.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/neuro/signal-acquisition.js) | Created | Raw cognitive/EEG signal store, presets, fatigue collision tracking & live stream provider API |
-| [js/neuro/neuro-effects.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/neuro/neuro-effects.js) | Created | Closed-loop cognitive biomarker -> gameplay directives mapping engine (zero 3D/DOM dependencies) |
-| [js/neuro/neuro-panel.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/neuro/neuro-panel.js) | Created | Judge HUD slider/preset DOM controls, diagnostics output, and conflict-free shortcuts |
-| [js/neuro/neurofeedback.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/neuro/neurofeedback.js) | Refactored | Modular coordinator facade bridging acquisition, effect directives, and panel UI |
-| [js/game/ui-hud.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/game/ui-hud.js) | Created | 2D HUD metrics, pre-flight selection UI, overlays, banners, and cockpit fog presentation |
-| [js/game/game.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/game/game.js) | Refactored | Thin scene/state orchestrator connecting `neuro` directives with `vr` & `ui-hud` |
-| [js/vr/cockpit-fx.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/vr/cockpit-fx.js) | Created | 3D cockpit companion animations, thruster plasma colors, Safe Dock & Shield Wave 3D FX |
-| [js/vr/ship.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/vr/ship.js) | Refactored | Ship variants, modular 3D upgrades, autopilot cruise & directive-driven kinematics |
-| [js/vr/distractors.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/vr/distractors.js) | Refactored | Peripheral 3D distractors consuming precomputed directives without embedded EEG thresholds |
-| [js/vr/environment.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/vr/environment.js) | Moved | 3 Solar-System cosmic themes (`deep-cosmos`, `crimson-nebula`, `amethyst-void`) |
-| [js/vr/asteroids.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/vr/asteroids.js) | Moved | Full-corridor spawning, anti-camping defense, and stationary ship targeting |
-| [js/vr/audio.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/vr/audio.js) | Moved | Procedural Web Audio chimes, Safe Dock chords, and `playUpgrade()` fanfare |
-| [tools/test_improvements.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/tools/test_improvements.js) | Modified | Automated integration test suite covering all 9 test scenarios |
-| [README.md](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/README.md) | Modified | Minimal quick-start guide, mechanics reference, and keyboard controls |
-| [project_documentation_game_design.md](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/project_documentation_game_design.md) | Modified | Full English game design and biocybernetic specification document |
-| [CHANGELOG_NEUROFEEDBACK.md](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/CHANGELOG_NEUROFEEDBACK.md) | Modified | English Stage 3+ upgrade and bug-fix changelog |
+| [index.html](index.html) | Modified | Pre-flight selection modal, `#neuro-panel` simulation controls, shortcut pills, and A-Frame 3D WebXR scene |
+| [style.css](style.css) | Modified | Toggle switches, shortcut key pills, `.shortcut-active-pulse` feedback, banners, and responsive styles |
+| [js/neuro/signal-acquisition.js](js/neuro/signal-acquisition.js) | Created | Raw cognitive/EEG signal store, presets, fatigue collision tracking & live stream provider API |
+| [js/neuro/neuro-effects.js](js/neuro/neuro-effects.js) | Created | Closed-loop cognitive biomarker -> gameplay directives mapping engine (zero 3D/DOM dependencies) |
+| [js/neuro/neuro-panel.js](js/neuro/neuro-panel.js) | Created | Judge HUD slider/preset DOM controls, diagnostics output, and conflict-free shortcuts |
+| [js/neuro/neurofeedback.js](js/neuro/neurofeedback.js) | Refactored | Modular coordinator facade bridging acquisition, effect directives, and panel UI |
+| [js/game/ui-hud.js](js/game/ui-hud.js) | Created | 2D HUD metrics, pre-flight selection UI, overlays, banners, and cockpit fog presentation |
+| [js/game/game.js](js/game/game.js) | Refactored | Thin scene/state orchestrator connecting `neuro` directives with `vr` & `ui-hud` |
+| [js/vr/cockpit-fx.js](js/vr/cockpit-fx.js) | Created | 3D cockpit companion animations, thruster plasma colors, Safe Dock & Shield Wave 3D FX |
+| [js/vr/ship.js](js/vr/ship.js) | Refactored | Ship variants, modular 3D upgrades, autopilot cruise & directive-driven kinematics |
+| [js/vr/distractors.js](js/vr/distractors.js) | Refactored | Peripheral 3D distractors consuming precomputed directives without embedded EEG thresholds |
+| [js/vr/environment.js](js/vr/environment.js) | Moved | 3 Solar-System cosmic themes (`deep-cosmos`, `crimson-nebula`, `amethyst-void`) |
+| [js/vr/asteroids.js](js/vr/asteroids.js) | Moved | Full-corridor spawning, anti-camping defense, and stationary ship targeting |
+| [js/vr/audio.js](js/vr/audio.js) | Moved | Procedural Web Audio chimes, Safe Dock chords, and `playUpgrade()` fanfare |
+| [tools/test_improvements.js](tools/test_improvements.js) | Modified | Automated integration test suite covering all 9 test scenarios |
+| [README.md](README.md) | Modified | Minimal quick-start guide, mechanics reference, and keyboard controls |
+| [project_documentation_game_design.md](project_documentation_game_design.md) | Modified | Full English game design and biocybernetic specification document |
+| [CHANGELOG_NEUROFEEDBACK.md](CHANGELOG_NEUROFEEDBACK.md) | Modified | English Stage 3+ upgrade and bug-fix changelog |
 
 ---
 
@@ -182,7 +182,7 @@ Strict spatial separation prevents users from misinterpreting distractors as tar
 - **Warmup Duration:** At every fresh flight launch (`BEGIN FLIGHT` or `R`), the session starts in an 8-second `Getting Familiar` phase (`familiarDuration = 8.0`).
 - **Obstacle-Free Free Movement:** Asteroid and distractor spawning is disabled so players can freely practice `WASD` / Arrow Key controls, inertia feel, and viewport bounds.
 - **Countdown Banner & Quick Skip:** Displays an active countdown (`ASTEROID CORRIDOR IN: 8s`) with instant skip via `Space` or clicking `SKIP`, smoothly dispatching incoming asteroids and showing `CORRIDOR ENGAGED` upon completion.
-- **Verification:** Validated in TEST 7 of [tools/test_improvements.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/tools/test_improvements.js).
+- **Verification:** Validated in TEST 7 of [tools/test_improvements.js](tools/test_improvements.js).
 
 ---
 
@@ -199,9 +199,9 @@ Strict spatial separation prevents users from misinterpreting distractors as tar
 - **Fix:**
   1. Added continuous movement/input tracking (`hasMoveInput`, `isGliding`, `distMoved > 0.10 * dt`). Idling for $\ge 1.0$s activates `isStationary = true`.
   2. Blocked both `onAvoided()` and continuous progress trickling while `isStationary` is active.
-  3. Propagated `isStationary` to [js/vr/asteroids.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/vr/asteroids.js), clamping next spawn cooldown to $\le 0.65$s and aiming oncoming asteroids directly at $(X_{ship} \pm 0.2, Y_{ship} \pm 0.175)$ with capped repeat intervals ($\le 0.75$s) to force active dodging.
+  3. Propagated `isStationary` to [js/vr/asteroids.js](js/vr/asteroids.js), clamping next spawn cooldown to $\le 0.65$s and aiming oncoming asteroids directly at $(X_{ship} \pm 0.2, Y_{ship} \pm 0.175)$ with capped repeat intervals ($\le 0.75$s) to force active dodging.
   4. Steering input immediately clears `isStationary` and restores normal play.
-- **Verification:** Validated in TEST 8 and TEST 9 of [tools/test_improvements.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/tools/test_improvements.js).
+- **Verification:** Validated in TEST 8 and TEST 9 of [tools/test_improvements.js](tools/test_improvements.js).
 
 ---
 
@@ -210,18 +210,40 @@ Strict spatial separation prevents users from misinterpreting distractors as tar
 To enable parallel development and conflict-free merging between two future workstreams (**EEG Signal Acquisition & Effects** vs. **3D Environment-to-True-VR**), all logic and presentation layers were decoupled without modifying any gameplay rules:
 
 1. **Neurofeedback & EEG Domain (`js/neuro/`):**
-   - [signal-acquisition.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/neuro/signal-acquisition.js): Manages normalized cognitive biomarker states `[0.00, 1.00]`, presets, impact fatigue inference, and a pluggable `setExternalProvider(provider)` / `ingestExternalSample(sample)` stream interface for live EEG hardware adapters.
-   - [neuro-effects.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/neuro/neuro-effects.js): Pure effect-mapping engine (zero DOM/3D dependencies) translating raw cognitive signals into high-level gameplay directives (`flight`, `visuals`, `progression`, `obstacles`, `distractors`, and `triggerSafeDock` / `stepImpulseControl`).
-   - [neuro-panel.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/neuro/neuro-panel.js): Owns Judge HUD DOM bindings, diagnostic readouts, presets, and keyboard shortcut controls.
-   - [neurofeedback.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/neuro/neurofeedback.js): Coordinator facade (`NeurofeedbackSimulator`) exposing `step()` and maintaining full backwards compatibility.
+   - [signal-acquisition.js](js/neuro/signal-acquisition.js): Manages normalized cognitive biomarker states `[0.00, 1.00]`, presets, impact fatigue inference, and a pluggable `setExternalProvider(provider)` / `ingestExternalSample(sample)` stream interface for live EEG hardware adapters.
+   - [neuro-effects.js](js/neuro/neuro-effects.js): Pure effect-mapping engine (zero DOM/3D dependencies) translating raw cognitive signals into high-level gameplay directives (`flight`, `visuals`, `progression`, `obstacles`, `distractors`, and `triggerSafeDock` / `stepImpulseControl`).
+   - [neuro-panel.js](js/neuro/neuro-panel.js): Owns Judge HUD DOM bindings, diagnostic readouts, presets, and keyboard shortcut controls.
+   - [neurofeedback.js](js/neuro/neurofeedback.js): Coordinator facade (`NeurofeedbackSimulator`) exposing `step()` and maintaining full backwards compatibility.
 
 2. **3D WebXR & True-VR World Domain (`js/vr/`):**
-   - [ship.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/vr/ship.js): Consumes `flight` directives directly without embedded EEG formulas.
-   - [distractors.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/vr/distractors.js): Consumes `distractors` visual directives cleanly without embedded attention thresholds.
-   - [cockpit-fx.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/vr/cockpit-fx.js): Dedicated 3D FX controller for companion animations, engine plasma, Safe Dock sphere, and Shield Wave ripple.
-   - [environment.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/vr/environment.js), [asteroids.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/vr/asteroids.js), and [audio.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/vr/audio.js): Pure 3D scene and Web Audio synthesis modules.
+   - [ship.js](js/vr/ship.js): Consumes `flight` directives directly without embedded EEG formulas.
+   - [distractors.js](js/vr/distractors.js): Consumes `distractors` visual directives cleanly without embedded attention thresholds.
+   - [cockpit-fx.js](js/vr/cockpit-fx.js): Dedicated 3D FX controller for companion animations, engine plasma, Safe Dock sphere, and Shield Wave ripple.
+   - [environment.js](js/vr/environment.js), [asteroids.js](js/vr/asteroids.js), and [audio.js](js/vr/audio.js): Pure 3D scene and Web Audio synthesis modules.
 
 3. **Game Loop & 2D Presentation UI (`js/game/`):**
-   - [ui-hud.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/game/ui-hud.js): Encapsulates all 2D HUD DOM updates, menus, banners, and cockpit fog opacity.
-   - [game.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/game/game.js): Thin orchestrator wiring `neuro` directives into `vr` and `ui-hud`.
-- **Verification:** Architecture contract and external EEG stream injection verified in TEST 10 of [tools/test_improvements.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/tools/test_improvements.js).
+   - [ui-hud.js](js/game/ui-hud.js): Encapsulates all 2D HUD DOM updates, menus, banners, and cockpit fog opacity.
+   - [game.js](js/game/game.js): Thin orchestrator wiring `neuro` directives into `vr` and `ui-hud`.
+- **Verification:** Architecture contract and external EEG stream injection verified in TEST 10 of [tools/test_improvements.js](tools/test_improvements.js).
+
+---
+
+## 12. Meta Quest 3 True-VR, 360° Cabins, Calm Pacing & Hand-Tracking Fixes (`quest3-compatible-true-vr`)
+
+- **Platform & WebXR Core:** Added `js/vr/platform-detector.js` (`quest3` checked before `android-mobile`), `js/vr/xr-input.js` (Touch Plus controllers, haptics, raycaster menus, automatic hand-gesture fallback), `js/vr/vr-cockpit-hud.js` (Hi-DPI upper diegetic console, EEG telemetry strip, setup/pause menus, side Pause neuro panel, 360° low-attention mist sphere), `js/vr/corridor-rails.js` (expanding to 9.2×5.0 in VR), and `js/game/workflow-settings.js` (24 gentler levels, 5 default hull hits, Continue vs Restart on hull depletion, enclosed vs minimal ship-specific 360° cabins, and EEG Baseline manual calibration mode).
+- **Android Mobile Compatibility:** Analog virtual joystick, single-stream orientation latching to prevent Chrome 360° spin loops, and compact portrait/landscape panels under `body.android-device`.
+- **Hand-Tracking Root-Cause Fixes (`eeb7904`):**
+  - Replaced `raycaster` on `#left-hand-tracking` / `#right-hand-tracking` (which A-Frame 1.8.0 resets to `(0,0,0)` every frame) with dedicated `#left-hand-ray` / `#right-hand-ray` entities driven per XR frame (`xr-hand-pointer-sync`) by WebXR `targetRaySpace` (and `thumb-tip`/`index-finger-tip` joint-midpoint fallback).
+  - Fixed right-hand virtual air-joystick steering by using WebXR `refSpace` coordinates directly (removing rig-position double-subtraction), cloning A-Frame's reused `pinchEventDetail.position`, projecting onto camera yaw-right/up, adding EMA smoothing (`0.38`), `0.012 m` deadzone, `0.075 m × 0.065 m` throw, and live joint pinch hysteresis (`2.0 cm` start / `3.6 cm` release).
+  - Added glowing pinch beads, hover cursor rings, and a 3D virtual air-joystick ring+knob; fixed gaze/profileless source exclusion and hover line color updates without rewriting `raycaster`.
+
+---
+
+## 13. Muse 2 Live EEG + Quest 3 Integration (`quest3-muse2`)
+
+- **Clean Merge:** Branched `quest3-muse2` from `quest3-compatible-true-vr` (`eeb7904`) and merged `eeg-muse2` (`afe1d5e`) — preserving all 18 Quest 3 / Android / Desktop suites, `js/vr/` hand-tracking fixes, and `eeg/` preprocessing/extraction/server files.
+- **First-Page Muse 2 Connection Card (`#eeg-preflight-card`):** Exposes optional **EEG Server URL** (blank for same-origin, or `https://*.trycloudflare.com` for GitHub Pages), **Connect Muse 2** / **Stop Muse 2** button, live status badge (`SIMULATOR` / `CONNECTING` / `CALIBRATING` / `LIVE`), and **Continue without EEG** instant simulator fallback.
+- **Cross-Origin HTTPS Tunnel Support (`eeg/live_game.py`):** Added `--allow-host`, `--allow-origin`, `--quest-tunnel` (`*.trycloudflare.com` + `https://tgsina.github.io`), `OPTIONS` preflight, Private Network Access header, and strict non-wildcard origin matching while remaining bound to `127.0.0.1:8001`.
+- **Mixed-Content Protection & Calibration Hooks (`js/neuro/live-eeg.js`, `js/game/game.js`):** Blocks plain `http://` server URLs on `https://` pages; flips `acquisition.sourceMode` to `'stream'` so Quest 3's upper VR HUD shows `● LIVE EEG STREAM`; satisfies `isEegCalibrationFinished()` once live baseline completes; guards locked `attention`/`cognitiveLoad` shortcuts and presets.
+- **Offline Bundled A-Frame & Replay:** Serves `js/vendor/aframe-1.8.0.min.js` offline and supports `.jsonl` recorded replay with 2-second hold/fallback.
+- **Verification:** Verified across all **19 test suites** in [tools/test_improvements.js](tools/test_improvements.js) (including **TEST 19** covering URL validation, mixed-content guard, pre-flight skip, VR HUD live status, calibration hook, locked shortcuts, and `.jsonl` replay).

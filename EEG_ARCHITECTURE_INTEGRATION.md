@@ -33,7 +33,7 @@ To enable parallel development across **EEG Signal Acquisition** (Branch A) and 
 * **`js/neuro/` (EEG Acquisition, Biomarker Mapping & Signal UI):** `SignalAcquisition`, `NeuroEffectEngine`, `NeuroPanelUI`, and `NeurofeedbackSimulator` contain zero Three.js or A-Frame scene code. Any device driver, band-power extraction, smoothing filter, or adaptive curve can be developed here independently.
 
 ### Where Neurofeedback Connects to Game Scenarios (Biocybernetic Feedback Loop)
-While rendering and hardware drivers are decoupled, EEG parameters are naturally coupled to **clinical game scenarios and state transitions** at a small set of explicit contract points in [js/game/game.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/game/game.js):
+While rendering and hardware drivers are decoupled, EEG parameters are naturally coupled to **clinical game scenarios and state transitions** at a small set of explicit contract points in [js/game/game.js](js/game/game.js):
 
 1. **Neuro $\rightarrow$ Scenario Directives (`neuro.step(dt, context)`):**
    * **Attention $\rightarrow$ Agility & Cockpit Fog:** High attention increases lateral steering responsiveness; attention `< 0.50` introduces milky cockpit fog (`cockpitFogOpacity`) without penalty.
@@ -52,7 +52,7 @@ While rendering and hardware drivers are decoupled, EEG parameters are naturally
 
 ## 2. How to Connect Any EEG Device into `js/neuro/`
 
-The [SignalAcquisition](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/neuro/signal-acquisition.js) and [NeurofeedbackSimulator](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/neuro/neurofeedback.js) classes provide **two plug-in patterns** depending on whether your EEG driver pushes events asynchronously or buffers samples per frame.
+The [SignalAcquisition](js/neuro/signal-acquisition.js) and [NeurofeedbackSimulator](js/neuro/neurofeedback.js) classes provide **three plug-in patterns** depending on whether your EEG driver pulls samples per frame, pushes async events, or polls a local/tunneled Python HTTP server (`quest3-muse2`):
 
 ### Target Normalized Schema (`[0.00, 1.00]`)
 Every external adapter should output an object containing any subset of the 5 parameters (values are automatically clamped to `[0, 1]`):
@@ -125,17 +125,25 @@ socket.onmessage = (event) => {
 };
 ```
 
-Calling `ingestExternalSignals(...)` automatically clamps values to `[0.00, 1.00]`, updates [SignalAcquisition](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/neuro/signal-acquisition.js), mirrors values onto the `#neuro-panel` sliders, and recalculates HUD diagnostics without interrupting gameplay.
+Calling `ingestExternalSignals(...)` automatically clamps values to `[0.00, 1.00]`, updates [SignalAcquisition](js/neuro/signal-acquisition.js), mirrors values onto the `#neuro-panel` sliders, and recalculates HUD diagnostics without interrupting gameplay.
+
+---
+
+### Pattern C: Implemented Muse 2 HTTP/LSL Polling Client (`js/neuro/live-eeg.js` + `eeg/live_game.py`)
+Used on branch **`quest3-muse2`** (merged from `eeg-muse2`):
+* Python (`eeg/live_game.py`) ingests LSL (`muselsl stream`), applies causal filtering and adaptive artifact checks (`eeg/preprocessing_v3.py`), extracts Welch PSD scores relative to a 60-window median/MAD baseline (`eeg/extract_parameters.py`), saves raw CSVs under `data/raw_eeg/`, and exposes `/api/local-eeg/start`, `/api/local-eeg`, and `/api/local-eeg/stop`.
+* Browser (`js/neuro/live-eeg.js`) polls every `450 ms`, drives **only** `attention` and `cognitiveLoad` (leaving `relaxation`, `fatigue`, and `distractionLevel` interactive), flips `acquisition.sourceMode` to `'stream'` so Quest 3's [js/vr/vr-cockpit-hud.js](js/vr/vr-cockpit-hud.js) displays **`● LIVE EEG STREAM`**, satisfies `isEegCalibrationFinished()` in [js/game/game.js](js/game/game.js), enforces a 2-second hold/default fallback on rejected windows, and supports **Continue without EEG** instant Simulator fallback.
+* **Quest 3 HTTPS Tunnel Support:** Use `python eeg/live_game.py --quest-tunnel` with `cloudflared tunnel --url http://127.0.0.1:8001` for either same-origin Quest 3 browsing (leave `#eeg-server-url` blank) or cross-origin GitHub Pages (`https://tgsina.github.io`, paste the `https://*.trycloudflare.com` URL into `#eeg-server-url`). Plain `http://` endpoints are rejected on HTTPS pages to prevent mixed-content blocks.
 
 ---
 
 ### Where to Place New EEG Code (Merge-Safe Convention)
 1. Place new adapter or DSP/FFT scripts inside `js/neuro/` (for example, `js/neuro/muse2-adapter.js` or `js/neuro/emotiv-adapter.js`).
-2. Add their `<script>` tag strictly inside **`MODULE GROUP 1: NEUROFEEDBACK & EEG SUBSYSTEM`** in [index.html](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/index.html).
-3. Keep all connection controls/status indicators inside `#neuro-panel` or [js/neuro/neuro-panel.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/neuro/neuro-panel.js) so `js/vr/` and `js/game/` remain untouched.
+2. Add their `<script>` tag strictly inside **`MODULE GROUP 1: NEUROFEEDBACK & EEG SUBSYSTEM`** in [index.html](index.html).
+3. Keep all connection controls/status indicators inside `#eeg-preflight-card`, `#neuro-panel`, or [js/neuro/neuro-panel.js](js/neuro/neuro-panel.js) so `js/vr/` remains untouched.
 
 ---
 
 ### Device-Specific Quick-Start Guides
-For concrete sensor layouts, SDK/protocol setup, signal-to-parameter formulas, and ready-to-adapt code templates for the two supported target devices (**Muse 2.0** and **Emotiv Insight 1.0**), see:
-* [EEG_DEVICE_GUIDES_MUSE2_EMOTIV_INSIGHT.md](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/EEG_DEVICE_GUIDES_MUSE2_EMOTIV_INSIGHT.md)
+For concrete sensor layouts, SDK/protocol setup, signal-to-parameter formulas, Windows software links, and ready-to-adapt code templates for **Muse 2.0** and **Emotiv Insight 1.0**, see:
+* [EEG_DEVICE_GUIDES_MUSE2_EMOTIV_INSIGHT.md](EEG_DEVICE_GUIDES_MUSE2_EMOTIV_INSIGHT.md)

@@ -1,12 +1,22 @@
 # Developer Quick-Start Guides: Connecting Muse 2.0 & Emotiv Insight 1.0
 
-This document provides **two independent developer quick-start guides** for streaming live EEG parameters into **Space Focus** via the modular [js/neuro/](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/neuro) subsystem—without altering any 3D WebXR rendering ([js/vr/](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/vr)) or UI/HUD code ([js/game/ui-hud.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/game/ui-hud.js)).
+This document provides **two independent developer quick-start guides** for streaming live EEG parameters into **Space Focus** via the modular [js/neuro/](js/neuro) subsystem—without altering any 3D WebXR rendering ([js/vr/](js/vr)) or UI/HUD code ([js/game/ui-hud.js](js/game/ui-hud.js)).
 
-For architectural details on subsystem isolation and how EEG values drive closed-loop gameplay scenarios, read [EEG_ARCHITECTURE_INTEGRATION.md](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/EEG_ARCHITECTURE_INTEGRATION.md) first.
+For architectural details on subsystem isolation and how EEG values drive closed-loop gameplay scenarios, read [EEG_ARCHITECTURE_INTEGRATION.md](EEG_ARCHITECTURE_INTEGRATION.md) first.
+
+> [!NOTE]
+> **Live Implemented Pipeline (`quest3-muse2` branch):** Muse 2 LSL streaming (`muselsl` → `eeg/live_game.py` → `js/neuro/live-eeg.js`) and `.jsonl` recorded replay are already integrated on this branch with first-page connection controls, `Continue without EEG` simulator fallback, Quest 3 VR HUD live status, and `--quest-tunnel` Cloudflare HTTPS support. See [eeg/README.md](eeg/README.md) for full signal-processing details.
 
 ---
 
 # Guide 1: Connecting InteraXon Muse 2 (Muse 2.0)
+
+## 0. Windows Software & Tunnel Setup Links
+* **Python 3.11:** `winget install -e --id Python.Python.3.11`
+* **muselsl (BLE → LSL streamer):** `pip install -r requirements.txt` — [PyPI](https://pypi.org/project/muselsl/) · [GitHub](https://github.com/alexandrebarachant/muse-lsl)
+* **BlueMuse (optional Windows GUI LSL streamer for Muse):** [GitHub Releases](https://github.com/kowalej/BlueMuse/releases)
+* **Official Muse Developer Portal:** [developer.choosemuse.com](http://developer.choosemuse.com)
+* **Cloudflare Tunnel (`cloudflared`, free HTTPS for Meta Quest 3):** `winget install --id Cloudflare.cloudflared -e`
 
 ## 1. Hardware Profile & Sensor Layout
 * **Primary EEG Channels (10–20 system):** `TP9` (left temporal), `AF7` (left frontal), `AF8` (right frontal), `TP10` (right temporal) sampled at **256 Hz**.
@@ -44,7 +54,7 @@ Accumulate a **1–2 second sliding window** (256–512 samples per channel), ap
 
 ## 4. Drop-In JS Adapter Template (`js/neuro/muse2-adapter.js`)
 
-Add a script inside **`MODULE GROUP 1`** in [index.html](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/index.html) (or bundle/import `muse-js` as ESM):
+Add a script inside **`MODULE GROUP 1`** in [index.html](index.html) (or bundle/import `muse-js` as ESM):
 
 ```javascript
 /* Example adapter linking a Muse 2 EEG stream (WebSocket bridge or muse-js)
@@ -122,13 +132,18 @@ window.Muse2NeuroAdapter = Muse2NeuroAdapter;
 ```
 
 ## 5. Testing Checklist for Muse 2.0
-1. Add a **"Connect Muse 2"** button inside `#neuro-panel` ([index.html](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/index.html)) that invokes `connectWebBluetooth` or `connectWebSocketBridge`.
+1. Add a **"Connect Muse 2"** button inside `#neuro-panel` ([index.html](index.html)) that invokes `connectWebBluetooth` or `connectWebSocketBridge` (already wired on `quest3-muse2` for the `eeg/live_game.py` LSL pipeline).
 2. Confirm `#neuro-panel` sliders move smoothly in real time and diagnostic outputs (`STEERING AGILITY`, `REWARD MULTIPLIER`, `OBSTACLE DENSITY`) react immediately.
 3. Verify visual isolation: close eyes for 5s (`relaxation` should cross `0.60` and light `×2.0 FLOW ACTIVE`); intentionally squint/blink rapidly (`attention` drops below `0.50`, triggering milky cockpit fog cleanly).
 
 ---
 
 # Guide 2: Connecting Emotiv Insight 1.0 (Emotiv Inc.)
+
+## 0. Windows Software & Developer Links
+* **Emotiv Launcher (required local Cortex service):** [emotiv.com](https://www.emotiv.com) · [emotiv.dev](https://www.emotiv.dev)
+* **Emotiv Developer Program:** [emotiv.com/developer](https://www.emotiv.com/developer/)
+* **Cortex API Manual (WebSocket JSON-RPC 2.0):** [emotiv.gitbook.io/cortex-api](https://emotiv.gitbook.io/cortex-api)
 
 ## 1. Hardware Profile & Sensor Layout
 * **5 EEG Channels (10–20 system):** `AF3` (left frontal), `AF4` (right frontal), `T7` (left temporal), `T8` (right temporal), `Pz` (parietal midline), typically sampled at **128 Hz**.
