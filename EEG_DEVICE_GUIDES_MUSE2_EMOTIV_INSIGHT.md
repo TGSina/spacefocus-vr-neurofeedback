@@ -5,7 +5,7 @@ This document provides **two independent developer quick-start guides** for stre
 For architectural details on subsystem isolation and how EEG values drive closed-loop gameplay scenarios, read [EEG_ARCHITECTURE_INTEGRATION.md](EEG_ARCHITECTURE_INTEGRATION.md) first.
 
 > [!NOTE]
-> **Live Implemented Pipeline (`quest3-muse2` branch):** Muse 2 LSL streaming (`muselsl` → `eeg/live_game.py` → `js/neuro/live-eeg.js`) and `.jsonl` recorded replay are already integrated on this branch with first-page connection controls, `Continue without EEG` simulator fallback, Quest 3 VR HUD live status, and `--quest-tunnel` Cloudflare HTTPS support. See [eeg/README.md](eeg/README.md) for full signal-processing details.
+> **Live Implemented Pipeline (`quest3-muse2` branch):** Muse 2 LSL streaming (`muselsl` → `eeg/live_game.py` → `js/neuro/live-eeg.js`) and `.jsonl` recorded replay are already integrated on this branch with the **top-of-page** Muse 2 connection card, **60-window obstacle-free 360° VR calibration**, `Continue without EEG` simulator fallback, Quest 3 VR HUD live status, and **Tailscale Funnel / Cloudflare Tunnel** HTTPS support. See [eeg/README.md](eeg/README.md) for full signal-processing details.
 
 ---
 
@@ -16,7 +16,28 @@ For architectural details on subsystem isolation and how EEG values drive closed
 * **muselsl (BLE → LSL streamer):** `pip install -r requirements.txt` — [PyPI](https://pypi.org/project/muselsl/) · [GitHub](https://github.com/alexandrebarachant/muse-lsl)
 * **BlueMuse (optional Windows GUI LSL streamer for Muse):** [GitHub Releases](https://github.com/kowalej/BlueMuse/releases)
 * **Official Muse Developer Portal:** [developer.choosemuse.com](http://developer.choosemuse.com)
-* **Cloudflare Tunnel (`cloudflared`, free HTTPS for Meta Quest 3):** `winget install --id Cloudflare.cloudflared -e`
+* **Tailscale Funnel (Recommended HTTPS tunnel for Quest 3 — permanent URL, port `443`):** `winget install Tailscale.Tailscale` — [tailscale.com/kb/1223/funnel](https://tailscale.com/kb/1223/funnel)
+* **Cloudflare Tunnel (`cloudflared`, optional free quick HTTPS tunnel, port `7844`):** `winget install --id Cloudflare.cloudflared -e`
+
+### 0b. Muse 2 Bluetooth Streaming & Quest 3 HTTPS Sharing (`localhost` vs Tunnels)
+1. **Why Windows (not WSL2) for Bluetooth?** WSL2 lacks native Bluetooth/BLE passthrough and NAT complicates LSL discovery. Run `muselsl` on the **Windows laptop** with Python 3.11 (`.venv-win`):
+   * Charge & power on Muse 2 (make sure no phone app is holding the BLE connection).
+   * Run `.\.venv-win\Scripts\python.exe -m muselsl list`, then `.\.venv-win\Scripts\python.exe -m muselsl stream` (verify `TP9, AF7, AF8, TP10` at **256 Hz**; or use **BlueMuse** GUI).
+2. **Why HTTPS instead of `localhost`?** On Meta Quest 3, `http://127.0.0.1:8001` points to the headset itself (not your PC), WebXR requires `https://`, and GitHub Pages blocks plain `http://` mixed-content requests.
+3. **Share port `8001` over HTTPS (choose one):**
+   * **Tailscale Funnel (permanent `.ts.net` URL, port `443`):**
+     ```powershell
+     .\.venv-win\Scripts\python.exe eeg/live_game.py --allow-host .ts.net --allow-origin https://tgsina.github.io
+     # Second PowerShell window:
+     tailscale funnel 8001
+     ```
+   * **Cloudflare Tunnel (`.trycloudflare.com` URL, requires port `7844`):**
+     ```powershell
+     .\.venv-win\Scripts\python.exe eeg/live_game.py --quest-tunnel
+     # Second PowerShell window:
+     cloudflared tunnel --protocol http2 --url http://127.0.0.1:8001
+     ```
+   Paste the printed `https://` URL into the top **MUSE 2 LIVE EEG** card on GitHub Pages (or open that URL directly in Quest 3 Browser with the box blank), tap **Connect Muse 2**, and enter obstacle-free **360° VR Calibration** (`60 clean windows`).
 
 ## 1. Hardware Profile & Sensor Layout
 * **Primary EEG Channels (10–20 system):** `TP9` (left temporal), `AF7` (left frontal), `AF8` (right frontal), `TP10` (right temporal) sampled at **256 Hz**.

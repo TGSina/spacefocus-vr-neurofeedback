@@ -641,8 +641,9 @@ body.impact #impact-flash { opacity: 1; }
 #eeg-live-plot small { display: block; margin-top: 3px; }
 #eeg-live-preflight { margin: 8px 0 0; color: #9ce6ff; font-size: 11.5px; line-height: 1.4; }
 .eeg-preflight-card {
-  margin: 14px auto 4px; padding: 10px 14px; max-width: 720px; text-align: left;
-  background: #071b31cc; border: 1px solid #4faed866; border-radius: 12px;
+  margin: 16px auto 6px; padding: 12px 15px; max-width: 780px; text-align: left;
+  background: #071b31dd; border: 1px solid #55d8ff88; border-radius: 12px;
+  box-shadow: 0 0 18px rgba(79, 174, 216, 0.16);
 }
 .eeg-preflight-head {
   display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 7px;
@@ -842,6 +843,22 @@ body.impact #impact-flash { opacity: 1; }
 }
 .skip-familiar-badge:hover {
   background: #258ac7; box-shadow: 0 0 12px #58d8ff99; transform: scale(1.05);
+}
+.familiar-progress-track {
+  width: 100%; height: 6px; margin-top: 7px; border-radius: 999px;
+  background: rgba(8, 28, 48, 0.92); border: 1px solid rgba(115, 220, 255, 0.35);
+  overflow: hidden;
+}
+.familiar-progress-track[hidden] { display: none !important; }
+.familiar-progress-fill {
+  height: 100%; width: 0%; border-radius: 999px;
+  background: linear-gradient(90deg, #9b8aff, #4df8be);
+  transition: width 260ms ease-out;
+  box-shadow: 0 0 10px rgba(77, 248, 190, 0.45);
+}
+.familiar-progress-fill.is-check-fit {
+  background: linear-gradient(90deg, #ff9f43, #ffd166);
+  box-shadow: 0 0 10px rgba(255, 209, 102, 0.5);
 }
 
 /* Safe Dock Autopilot Notification Banner */

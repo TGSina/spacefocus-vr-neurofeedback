@@ -248,6 +248,9 @@
         <span class="familiar-countdown"><span id="familiar-countdown-label">ASTEROID CORRIDOR IN:</span> <strong id="familiar-countdown-sec">8s</strong></span>
         <button id="skip-familiar-btn" type="button" class="skip-familiar-badge" title="Skip warmup and spawn asteroids immediately">SKIP [SPACE] ▶</button>
       </div>
+      <div id="familiar-progress-track" class="familiar-progress-track" hidden>
+        <div id="familiar-progress-fill" class="familiar-progress-fill"></div>
+      </div>
     </div>
   </div>
 
@@ -301,6 +304,20 @@
       <p id="screen-description">
         Configure your spaceship model, cosmic atmosphere, and cockpit companion before launch. Real-time cognitive parameters alter agility and rewards dynamically.
       </p>
+
+      <!-- Muse 2 Live EEG Connection (Top priority on setup page; optional Simulator fallback) -->
+      <div id="eeg-preflight-card" class="eeg-preflight-card" aria-label="Muse 2 Live EEG Connection">
+        <div class="eeg-preflight-head">
+          <span class="eeg-preflight-title">MUSE 2 LIVE EEG <small>(OPTIONAL)</small></span>
+          <span id="eeg-preflight-badge" class="eeg-preflight-badge">SIMULATOR</span>
+        </div>
+        <div class="eeg-preflight-row">
+          <input id="eeg-server-url" type="url" placeholder="EEG Server URL (blank = same origin, or https://...ts.net / .trycloudflare.com)" aria-label="Optional Muse 2 EEG Server HTTPS URL" />
+          <button id="eeg-preflight-connect" type="button" class="eeg-preflight-btn">Connect Muse 2</button>
+          <button id="eeg-preflight-skip" type="button" class="eeg-preflight-btn eeg-preflight-skip" hidden>Continue without EEG</button>
+        </div>
+        <p id="eeg-live-preflight">Connect Muse 2 to enter obstacle-free 360° VR while collecting 60 clean baseline windows, or launch directly in Simulator mode.</p>
+      </div>
 
       <!-- Pre-Flight Selection Container -->
       <div id="preflight-selection" class="preflight-selection">
@@ -426,8 +443,8 @@
             <div class="selection-card" data-calibration="eeg" role="radio" aria-checked="false" tabindex="0">
               <div class="card-icon">🧠</div>
               <div class="card-title">EEG Baseline Calibration</div>
-              <div class="card-desc">Open 360° calibration room — No time limit; ends on EEG lock or Space / Finish</div>
-              <div class="card-tag">EEG BASELINE · MANUAL</div>
+              <div class="card-desc">Open 360° space VR (no obstacles yet) while collecting 60 clean EEG windows; auto-starts on lock or press Space / Finish</div>
+              <div class="card-tag">60 CLEAN WINDOWS · VR</div>
             </div>
           </div>
         </div>
@@ -449,20 +466,6 @@
             </span>
           </div>
         </div>
-      </div>
-
-      <!-- Muse 2 Live EEG Connection (Optional: simulator works seamlessly when disconnected) -->
-      <div id="eeg-preflight-card" class="eeg-preflight-card" aria-label="Muse 2 Live EEG Connection">
-        <div class="eeg-preflight-head">
-          <span class="eeg-preflight-title">MUSE 2 LIVE EEG <small>(OPTIONAL)</small></span>
-          <span id="eeg-preflight-badge" class="eeg-preflight-badge">SIMULATOR</span>
-        </div>
-        <div class="eeg-preflight-row">
-          <input id="eeg-server-url" type="url" placeholder="EEG Server URL (blank = same origin, or https://*.trycloudflare.com)" aria-label="Optional Muse 2 EEG Server HTTPS URL" />
-          <button id="eeg-preflight-connect" type="button" class="eeg-preflight-btn">Connect Muse 2</button>
-          <button id="eeg-preflight-skip" type="button" class="eeg-preflight-btn eeg-preflight-skip" hidden>Continue without EEG</button>
-        </div>
-        <p id="eeg-live-preflight">Optional: connect Muse 2 via your laptop server, or launch directly in Simulator mode.</p>
       </div>
 
       <div class="preflight-actions">

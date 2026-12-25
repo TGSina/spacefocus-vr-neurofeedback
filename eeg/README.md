@@ -88,16 +88,41 @@ alertness. [Workload meta-analysis](https://pubmed.ncbi.nlm.nih.gov/35128686/)
   `null` as unavailable. The exported file can be used to develop playback
   or a live bridge to the A-Frame game.
 
-## Quest 3 WebXR & Cloudflare HTTPS Tunnel (`quest3-muse2`)
+## Quest 3 WebXR & HTTPS Tunnels (`quest3-muse2`)
 
-On Meta Quest 3, WebXR requires `https://` and `localhost` points to the headset rather than the PC. Start the live server with `--quest-tunnel` and expose port `8001` via a free Cloudflare Quick Tunnel:
+### Why HTTPS instead of `localhost`?
+* Inside Meta Quest 3 Browser, `http://127.0.0.1:8001` refers to **the Quest 3 itself**, not the laptop connected to Muse 2.
+* WebXR requires **`https://`** (plain `http://` LAN IPs disable immersive VR).
+* When opening the game on GitHub Pages (`https://tgsina.github.io/...`), browsers block plain `http://` EEG requests (mixed content).
 
+### 1. Start Muse 2 Bluetooth → LSL (Windows Laptop)
+Power on Muse 2 (disconnect any phone app first), then in Windows PowerShell (Python 3.11 env):
 ```powershell
-python eeg/live_game.py --quest-tunnel
-# In another terminal:
-cloudflared tunnel --url http://127.0.0.1:8001
+.\.venv-win\Scripts\python.exe -m muselsl list
+.\.venv-win\Scripts\python.exe -m muselsl stream
+```
+*(Or use [BlueMuse](https://github.com/kowalej/BlueMuse/releases). For hardware-free testing, skip this step and pass `--replay-raw examples/synthetic_eeg.csv` to `eeg/live_game.py`.)*
+
+### 2A. Share over HTTPS with Tailscale Funnel *(Recommended — permanent URL, port `443`)*
+```powershell
+# Terminal 2: live EEG server allowing *.ts.net + https://tgsina.github.io CORS
+.\.venv-win\Scripts\python.exe eeg/live_game.py --allow-host .ts.net --allow-origin https://tgsina.github.io
+
+# Terminal 3: expose port 8001 over HTTPS (requires Tailscale Funnel enabled in admin dashboard)
+tailscale funnel 8001
 ```
 
-* **Option 1 (Same-Origin):** Open the printed `https://<random>.trycloudflare.com` URL directly on Quest 3 and leave the **EEG Server URL** input blank.
-* **Option 2 (GitHub Pages):** Open your `https://tgsina.github.io/...` Quest 3 URL, paste `https://<random>.trycloudflare.com` into the first-page **EEG Server URL** field, and click **Connect Muse 2**. For custom forks/origins, pass `--allow-origin https://<your-origin>` and `--allow-host <host>` (supports leading `.` suffixes such as `.trycloudflare.com`).
-* **Without EEG:** Leave Muse 2 disconnected or click **Continue without EEG** to run in Simulator mode immediately.
+### 2B. Share over HTTPS with Cloudflare Quick Tunnel (`cloudflared`)
+```powershell
+# Terminal 2: live EEG server allowing *.trycloudflare.com + https://tgsina.github.io CORS
+.\.venv-win\Scripts\python.exe eeg/live_game.py --quest-tunnel
+
+# Terminal 3: free trusted HTTPS URL (requires outbound TCP 7844 & normal SRV DNS)
+cloudflared tunnel --protocol http2 --url http://127.0.0.1:8001
+```
+Wait for `INF Registered tunnel connection ... protocol=http2`. If your Wi-Fi ISP blocks port `7844` or a VPN breaks SRV DNS, use **Tailscale Funnel** above.
+
+### 3. Connect & Calibrate Inside 360° VR
+* **GitHub Pages (cross-origin):** Open `https://tgsina.github.io/spacefocus-vr-neurofeedback/` on Quest 3, paste the `https://...ts.net` or `https://...trycloudflare.com` URL into the **top** **MUSE 2 LIVE EEG** card, and click **Connect Muse 2**. For custom forks, pass `--allow-origin https://<your-origin>` and `--allow-host <suffix>`.
+* **Same-Origin:** Open the printed `https://...` tunnel URL directly on Quest 3 and leave **EEG Server URL** blank.
+* **60-Window VR Calibration:** Connecting a live session automatically selects **EEG Baseline Calibration** mode. Click **ENTER EEG CALIBRATION →** (or **ENTER VR**) to look around obstacle-free 360° space while the **60 clean windows** progress bar and `AF7`/`AF8` contact hints update live in both the 2D banner and the VR HUD; obstacles begin automatically once locked. Click **Continue without EEG** anytime to run in Simulator mode.

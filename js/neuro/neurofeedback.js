@@ -44,8 +44,15 @@ class NeurofeedbackSimulator {
     this.onResetApplied = null;
     this.onShortcutsToggled = null;
     this.onLiveStatus = null;
+    this.onLiveConnected = null;
 
     this.live = window.LiveEEG ? new window.LiveEEG(this) : null;
+  }
+
+  getLiveCalibrationProgress() {
+    return this.live && typeof this.live.getCalibrationProgress === 'function'
+      ? this.live.getCalibrationProgress()
+      : null;
   }
 
   /* -------------------------------------------------------------

@@ -28,35 +28,63 @@ Live EEG drives **Attention** and **Cognitive Workload** via **Muse 2 → Blueto
    python -m pip install -r requirements.txt
    ```
    *(Optional Qt viewers in `eeg/acquisition.py` and `eeg/preprocessing*.py` also need `PyQt6==6.12.1 pyqtgraph==0.14.0`.)*
-2. **Start a Muse 2 LSL stream** (terminal 1, on the Windows laptop with Bluetooth):
-   ```bash
-   muselsl list
-   muselsl stream
-   ```
-3. **Start the live EEG server** (terminal 2, from the repo root):
-   ```bash
-   python eeg/live_game.py
+2. **Muse 2 Bluetooth → LSL stream** (Terminal 1, on the **Windows laptop** with Bluetooth — WSL2 cannot access native BLE reliably):
+   * Power on **Muse 2** (keep it near your laptop; do **not** leave it connected to the Muse phone app, because Muse only accepts one Bluetooth connection at a time).
+   * In Windows PowerShell with your Python 3.11 environment active (for example `.venv-win`):
+     ```powershell
+     .\.venv-win\Scripts\python.exe -m muselsl list
+     .\.venv-win\Scripts\python.exe -m muselsl stream
+     ```
+   * Leave Terminal 1 running once it prints `Streaming EEG...` (4 channels: `TP9`, `AF7`, `AF8`, `TP10` at **256 Hz**). *(Windows GUI alternative: [BlueMuse](https://github.com/kowalej/BlueMuse/releases).)*
+3. **Start the live EEG server** (Terminal 2, from the repo root):
+   ```powershell
+   .\.venv-win\Scripts\python.exe eeg/live_game.py
    ```
    Or test the full live pipeline **without a headset** using the bundled synthetic 256 Hz recording:
-   ```bash
-   python eeg/live_game.py --replay-raw examples/synthetic_eeg.csv
+   ```powershell
+   .\.venv-win\Scripts\python.exe eeg/live_game.py --replay-raw examples/synthetic_eeg.csv
    ```
-4. **Desktop play:** Open [`http://127.0.0.1:8001/`](http://127.0.0.1:8001/), click **Connect Muse 2** on the first-page **MUSE 2 LIVE EEG** card (or **Connect Live EEG** inside the right-hand panel), stay still with eyes open while the 60-window baseline completes (~52 s with clean EEG), then click **BEGIN FLIGHT**. Click **Continue without EEG** at any time to fall back immediately to Simulator mode. Live CSVs are saved under `data/raw_eeg/`.
+4. **Desktop play:** Open [`http://127.0.0.1:8001/`](http://127.0.0.1:8001/), click **Connect Muse 2** in the **MUSE 2 LIVE EEG** card at the **top** of the first page (this auto-selects **EEG Baseline Calibration**), click **ENTER EEG CALIBRATION →** (or **ENTER VR**) to look around obstacle-free 360° space while the **60 clean windows** (~52 s with clean EEG) complete, and asteroids begin automatically when baseline locks. Click **Continue without EEG** at any time to return immediately to Simulator mode. Live CSVs are saved under `data/raw_eeg/`.
 
-### Meta Quest 3 + Muse 2 over Free HTTPS (`cloudflared`)
+### Meta Quest 3 + Muse 2 over HTTPS (Why Not `localhost`?)
 
-Meta Quest 3 Browser requires **`https://`** for immersive WebXR, and HTTPS pages cannot call plain `http://` laptop addresses. Start the EEG server with `--quest-tunnel` and expose it via a free **Cloudflare Quick Tunnel**:
+Previously, playing on the same laptop used `http://127.0.0.1:8001/` (`localhost`). That does **not** work wirelessly on Meta Quest 3 for three reasons:
+1. **`localhost` points to the headset itself:** Inside Quest 3 Browser, `127.0.0.1` means "the Quest 3", not your laptop running Muse 2 and `eeg/live_game.py`.
+2. **WebXR requires `https://`:** Quest 3 disables immersive VR over plain `http://` LAN addresses (like `http://192.168.1.25:8001`).
+3. **GitHub Pages blocks `http://` (Mixed Content):** Because `https://tgsina.github.io/...` is loaded over HTTPS, the browser refuses any request to a plain `http://` EEG server.
+
+To bridge your **Windows laptop** (`127.0.0.1:8001`) to **Quest 3** over trusted `https://`, pick **either** free tunnel method below:
+
+#### Method 1 — Tailscale Funnel *(Recommended: permanent URL, uses port `443`)*
+Works cleanly on networks or ISPs that block Cloudflare's port `7844`, gives a **fixed permanent URL** (`https://<your-pc>.<tailnet>.ts.net`), and has no browser warning page.
+
+1. Install & sign in: `winget install Tailscale.Tailscale` (enable **HTTPS Certificates** and **Funnel** in the Tailscale admin dashboard).
+2. **Terminal 2 (EEG server allowing `.ts.net` + GitHub Pages CORS):**
+   ```powershell
+   .\.venv-win\Scripts\python.exe eeg/live_game.py --allow-host .ts.net --allow-origin https://tgsina.github.io
+   ```
+   *(Add `--replay-raw examples/synthetic_eeg.csv` to test without Muse 2 hardware.)*
+3. **Terminal 3 (expose port `8001` via HTTPS Funnel):**
+   ```powershell
+   tailscale funnel 8001
+   ```
+   Copy the printed `https://<machine>.<tailnet>.ts.net` URL.
+
+#### Method 2 — Cloudflare Quick Tunnel (`cloudflared`)
+Zero account required, creates a temporary `https://<random>.trycloudflare.com` URL. *(Requires outbound TCP port `7844` and normal SRV DNS; some VPNs or Wi-Fi ISPs block port `7844` — use `--protocol http2` or switch to Method 1 Tailscale Funnel if it times out.)*
 
 ```powershell
 # Terminal 2: live EEG server allowing *.trycloudflare.com + https://tgsina.github.io CORS
-python eeg/live_game.py --quest-tunnel
+.\.venv-win\Scripts\python.exe eeg/live_game.py --quest-tunnel
 
 # Terminal 3: free trusted HTTPS URL pointing to loopback port 8001
-cloudflared tunnel --url http://127.0.0.1:8001
+cloudflared tunnel --protocol http2 --url http://127.0.0.1:8001
 ```
+Wait until Terminal 3 logs **`INF Registered tunnel connection ... protocol=http2`**, then copy the printed `https://<random>.trycloudflare.com` URL.
 
-* **Option 1 (Same-Origin Tunnel — simplest):** Open the printed `https://<random>.trycloudflare.com` URL directly inside Quest 3 Browser. Leave the **EEG Server URL** box blank and tap **Connect Muse 2**. Zero CORS needed.
-* **Option 2 (GitHub Pages + Tunnel URL):** Point GitHub Pages at `quest3-muse2`, open the `https://<user>.github.io/...` URL in Quest 3 Browser, paste the printed `https://<random>.trycloudflare.com` URL into the **EEG Server URL** field on the first page, and tap **Connect Muse 2**. *(If your fork uses a different Pages domain, pass `--allow-origin https://<your-origin>` to `eeg/live_game.py`.)*
+#### Connect Inside Meta Quest 3 (Same for Both Methods)
+* **Option A (GitHub Pages + Tunnel URL):** Open `https://tgsina.github.io/spacefocus-vr-neurofeedback/` in Quest 3 Browser, paste the tunnel `https://...` URL into the **EEG Server URL** box in the top **MUSE 2 LIVE EEG** card, tap **Connect Muse 2**, and tap **ENTER VR** (you can look around obstacle-free 360° space while the **60 clean windows** calibrate, then flight begins automatically). *(If your fork uses a different Pages domain, pass `--allow-origin https://<your-origin>` to `eeg/live_game.py`.)*
+* **Option B (Same-Origin Tunnel — simplest):** Open the printed `https://...` tunnel URL **directly** in Quest 3 Browser, leave **EEG Server URL** blank, and tap **Connect Muse 2**. Zero CORS needed.
 * **Wired Alternative (no internet/tunnel):** Connect Quest 3 over USB-C, run `adb reverse tcp:8001 tcp:8001`, and open `http://localhost:8001/` on Quest 3.
 
 ### Replay a Muse 2 Recording (`.jsonl`)
@@ -190,7 +218,7 @@ The codebase cleanly separates **EEG/Signal Acquisition & Cognitive Effects (`js
 | [js/game/workflow-settings.js](js/game/workflow-settings.js) | `game` (Config) | Calm default pacing, hull integrity, cooldowns, cabin style, and Quest 3 XR input mode settings |
 | [js/game/ui-hud.js](js/game/ui-hud.js) | `game` (UI) | 2D HUD metrics, Android compact layout/joystick, pre-flight cards, warmup/recovery/upgrade banners, and fog overlay |
 | [js/game/game.js](js/game/game.js) | `game` (Core) | Thin A-Frame orchestrator connecting `neuro` directives, Muse 2 live/replay hooks & `vr` / `ui-hud` |
-| [tools/test_improvements.js](tools/test_improvements.js) | Tests | Automated regression & integration test suite (**19 comprehensive test suites**) |
+| [tools/test_improvements.js](tools/test_improvements.js) | Tests | Automated regression & integration test suite (**20 comprehensive test suites**) |
 
 ---
 
@@ -200,7 +228,7 @@ Run the automated test suite with Node.js:
 ```bash
 node tools/test_improvements.js
 ```
-Verifies all 19 suites: anti-camping defense, 3 ship variants, modular upgrades, celestial environments, 4-level gift spacing, judge shortcuts, mode overlap elimination, warmup mode, 0.4s hit freeze, anti-idling targeting, modular EEG/VR architecture contract, Android mobile analog joystick/360° lock/compact UI, Meta Quest 3 cockpit/controllers/HUD/360° cosmos/cabins/hand-tracking rays & pinch hysteresis, calm 24-level pacing, EEG baseline calibration, and Muse 2 live/replay/URL-guard/VR-HUD integration.
+Verifies all 20 suites: anti-camping defense, 3 ship variants, modular upgrades, celestial environments, 4-level gift spacing, judge shortcuts, mode overlap elimination, warmup mode, 0.4s hit freeze, anti-idling targeting, modular EEG/VR architecture contract, Android mobile analog joystick/360° lock/compact UI, Meta Quest 3 cockpit/controllers/HUD/360° cosmos/cabins/hand-tracking rays & pinch hysteresis, calm 24-level pacing, EEG baseline calibration, Muse 2 live/replay/URL-guard/VR-HUD integration, and top-of-page Muse 2 card + 60-window obstacle-free 360° VR calibration auto-launch.
 
 ---
 

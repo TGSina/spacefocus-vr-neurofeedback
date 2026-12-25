@@ -111,7 +111,17 @@ AFRAME.registerComponent('space-game', {
     };
     this.neuro.onPresetApplied = (presetName) => this.handlePresetApplied(presetName);
     this.neuro.onResetApplied = () => this.handleResetApplied();
-    this.neuro.onLiveStatus = () => this.updateFlightButton();
+    this.neuro.onLiveStatus = () => {
+      this.updateFlightButton();
+      if (this.state && this.passed !== undefined) {
+        this.updateHud();
+      }
+    };
+    this.neuro.onLiveConnected = () => {
+      if (this.state === 'ready' && this.calibrationMode !== 'eeg') {
+        this.applyCalibrationModeSelection('eeg');
+      }
+    };
 
     // 3. Pre-Flight & Gameplay Configuration
     this.selectedShip = '1';
@@ -468,10 +478,23 @@ AFRAME.registerComponent('space-game', {
     this.updateFlightButton();
   },
 
+  getEegCalibrationState: function () {
+    return (this.neuro && typeof this.neuro.getLiveCalibrationProgress === 'function')
+      ? this.neuro.getLiveCalibrationProgress()
+      : null;
+  },
+
   updateFlightButton: function () {
     const live = this.neuro && this.neuro.live;
     if (this.ui && this.ui.button) {
-      this.ui.button.disabled = this.state !== 'paused' && Boolean(live && live.active && !live.ready);
+      const calibratingLive = Boolean(live && live.active && !live.ready);
+      const allowCalibrationInVr = this.calibrationMode === 'eeg';
+      this.ui.button.disabled = this.state !== 'paused' && calibratingLive && !allowCalibrationInVr;
+      if (this.state === 'ready') {
+        this.ui.button.textContent = (calibratingLive && allowCalibrationInVr)
+          ? 'ENTER EEG CALIBRATION →'
+          : 'BEGIN FLIGHT →';
+      }
     }
   },
 
@@ -546,7 +569,7 @@ AFRAME.registerComponent('space-game', {
   },
 
   startFresh: function () {
-    if (this.neuro.live && this.neuro.live.active && !this.neuro.live.ready) return;
+    if (this.neuro.live && this.neuro.live.active && !this.neuro.live.ready && this.calibrationMode !== 'eeg') return;
     this.reset();
     this.setState('playing');
     this.ui.hideOverlay();
@@ -567,7 +590,8 @@ AFRAME.registerComponent('space-game', {
 
     this.ui.showFamiliarBanner(this.familiarTimeRemaining, {
       calibrationMode: this.calibrationMode,
-      elapsedSec: 0
+      elapsedSec: 0,
+      eegCalibration: this.getEegCalibrationState()
     });
     this.sound.playAvoid(1.0);
     this.setState('playing');
@@ -593,10 +617,11 @@ AFRAME.registerComponent('space-game', {
     }
     if (this.vrHud && this.vrHud.visible && this.state === 'ready') {
       const msg = this.calibrationMode === 'eeg'
-        ? 'CALIBRATION: EEG BASELINE (MANUAL FINISH · NO TIME LIMIT)'
+        ? 'CALIBRATION: EEG BASELINE (60 CLEAN WINDOWS · NO OBSTACLES)'
         : `CALIBRATION: STANDARD WARMUP (${Math.round(this.familiarDuration)}s)`;
       this.vrHud.showTransientAlert(msg, this.calibrationMode === 'eeg' ? '#9b8aff' : '#55ecff', 2200);
     }
+    this.updateFlightButton();
     this.updateHud();
   },
 
@@ -618,6 +643,8 @@ AFRAME.registerComponent('space-game', {
 
   endGettingFamiliar: function () {
     if (!this.familiarActive) return;
+    const lockedByLiveEeg = this.calibrationMode === 'eeg' &&
+      Boolean(this.neuro && this.neuro.live && this.neuro.live.active && this.neuro.live.ready);
     this.familiarActive = false;
     this.familiarTimeRemaining = 0;
     this.calibrationElapsed = 0;
@@ -631,7 +658,10 @@ AFRAME.registerComponent('space-game', {
     this.lastMajorEventTime = this.elapsed;
 
     if (this.vrHud && this.vrHud.visible) {
-      this.vrHud.showTransientAlert('FLIGHT CORRIDOR ENGAGED · STEER CALMLY', '#7fe4ff', 1800);
+      const msg = lockedByLiveEeg
+        ? 'EEG BASELINE LOCKED (60/60) · FLIGHT CORRIDOR ENGAGED'
+        : 'FLIGHT CORRIDOR ENGAGED · STEER CALMLY';
+      this.vrHud.showTransientAlert(msg, lockedByLiveEeg ? '#4df8be' : '#7fe4ff', 2200);
     }
 
     this.setState('playing');
@@ -1258,6 +1288,7 @@ AFRAME.registerComponent('space-game', {
       selectedVrView: this.selectedVrView,
       headTiltAssist: !!(this.ship && this.ship.headTiltAssist),
       eegSourceMode: this.neuro && this.neuro.acquisition ? this.neuro.acquisition.sourceMode : 'simulator',
+      eegCalibration: this.getEegCalibrationState(),
       neuroValues: this.neuro ? this.neuro.values : null
     };
     this.ui.syncHudState(hudData);
@@ -1349,7 +1380,8 @@ AFRAME.registerComponent('space-game', {
       if (this.calibrationMode === 'eeg') {
         this.ui.updateFamiliarCountdown(0, {
           calibrationMode: 'eeg',
-          elapsedSec: this.calibrationElapsed
+          elapsedSec: this.calibrationElapsed,
+          eegCalibration: this.getEegCalibrationState()
         });
         if (this.isEegCalibrationFinished()) {
           this.endGettingFamiliar();

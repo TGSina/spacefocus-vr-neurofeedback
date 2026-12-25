@@ -75,6 +75,8 @@ class GameHudUI {
     this.familiarSub = document.getElementById('familiar-sub');
     this.familiarCountdownLabel = document.getElementById('familiar-countdown-label');
     this.familiarCountdownSec = document.getElementById('familiar-countdown-sec');
+    this.familiarProgressTrack = document.getElementById('familiar-progress-track');
+    this.familiarProgressFill = document.getElementById('familiar-progress-fill');
     this.skipFamiliarBtn = document.getElementById('skip-familiar-btn');
 
     // Android-Only Mobile Touch & Sensor VR Controls (UI-only; no neuro/EEG changes)
@@ -619,14 +621,58 @@ class GameHudUI {
   updateFamiliarCountdown(secondsRemaining, options = {}) {
     const isEeg = options && options.calibrationMode === 'eeg';
     const elapsedSec = options && options.elapsedSec ? options.elapsedSec : 0;
+    const eegCalib = options && options.eegCalibration ? options.eegCalibration : null;
+    const liveCalibActive = Boolean(isEeg && eegCalib && eegCalib.active);
+
     if (this.familiarTitle) {
       this.familiarTitle.textContent = isEeg
-        ? '✦ EEG BASELINE CALIBRATION · SIGNAL ACQUISITION ✦'
+        ? '✦ EEG BASELINE CALIBRATION · 60 CLEAN WINDOWS ✦'
         : '✦ PRE-FLIGHT CALIBRATION · OBSTACLE-FREE WARMUP ✦';
+    }
+
+    if (liveCalibActive) {
+      const target = Number.isFinite(eegCalib.target) && eegCalib.target > 0 ? eegCalib.target : 60;
+      const windows = Number.isFinite(eegCalib.windows) ? Math.max(0, Math.min(target, eegCalib.windows)) : 0;
+      const pct = Math.round((windows / target) * 100);
+      const st = eegCalib.status;
+      const needsFit = st === 'signal_rejected' || st === 'invalid_spectrum';
+      let subText = `Look around 360° freely with zero obstacles — Collecting clean windows (${windows}/${target})`;
+      if (st === 'waiting') {
+        subText = 'Waiting for Muse 2 EEG stream — No obstacles will spawn until calibration finishes';
+      } else if (st === 'warmup' || st === 'artifact_calibration') {
+        subText = 'Checking signal quality — Keep still and blink normally while exploring 360° space';
+      } else if (needsFit) {
+        subText = `${eegCalib.contactHint || 'Keep still for clean EEG'} — Waiting for clean windows (${windows}/${target})`;
+      } else if (st === 'server_lost' || st === 'error' || st === 'ended') {
+        subText = eegCalib.message || 'EEG stream interrupted — Still obstacle-free; reconnect or press Space to launch';
+      } else if (st === 'ready') {
+        subText = 'Baseline locked! Entering asteroid corridor…';
+      }
+      if (this.familiarSub) this.familiarSub.textContent = subText;
+      if (this.familiarCountdownLabel) this.familiarCountdownLabel.textContent = 'CLEAN WINDOWS:';
+      if (this.familiarCountdownSec) {
+        this.familiarCountdownSec.textContent = `${windows} / ${target} (${pct}%) · ${Math.floor(Math.max(0, elapsedSec))}s`;
+      }
+      if (this.familiarProgressTrack) this.familiarProgressTrack.hidden = false;
+      if (this.familiarProgressFill) {
+        if (this.familiarProgressFill.style) this.familiarProgressFill.style.width = `${pct}%`;
+        if (this.familiarProgressFill.classList) {
+          this.familiarProgressFill.classList.toggle('is-check-fit', needsFit);
+        }
+      }
+      if (this.skipFamiliarBtn) {
+        this.skipFamiliarBtn.textContent = 'SKIP & LAUNCH [SPACE] ▶';
+      }
+      return;
+    }
+
+    if (this.familiarProgressTrack) this.familiarProgressTrack.hidden = true;
+    if (this.familiarProgressFill && this.familiarProgressFill.classList) {
+      this.familiarProgressFill.classList.remove('is-check-fit');
     }
     if (this.familiarSub) {
       this.familiarSub.textContent = isEeg
-        ? 'Move freely & look around 360° while calibrating baseline EEG signals — No time limit; manual finish when ready'
+        ? 'Look around 360° freely with zero obstacles — Connect Muse 2 for 60-window baseline, or press Space / Finish anytime'
         : 'Move freely with WASD / Stick / Head-Tilt to get used to your spacecraft before asteroids arrive';
     }
     if (this.familiarCountdownLabel) {

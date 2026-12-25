@@ -191,6 +191,7 @@ class VRCockpitHUD {
       calibrationElapsed = 0,
       xrInputActiveMode = 'controllers',
       eegSourceMode = 'simulator',
+      eegCalibration = null,
       neuroValues = null
     } = hudData;
 
@@ -209,7 +210,13 @@ class VRCockpitHUD {
     const fatPct = Math.round((nv.fatigue ?? 0.15) * 100);
     const distPct = Math.round((nv.distractionLevel ?? 0.30) * 100);
     const isStream = eegSourceMode === 'stream';
-    const eegLabel = isStream ? 'LIVE EEG STREAM' : 'SIMULATOR';
+    const liveCalib = Boolean(familiarActive && calibrationMode === 'eeg' && eegCalibration && eegCalibration.active);
+    const calibTarget = (eegCalibration && eegCalibration.target > 0) ? eegCalibration.target : 60;
+    const calibWindows = eegCalibration ? Math.max(0, Math.min(calibTarget, eegCalibration.windows || 0)) : 0;
+    const calibPct = Math.round((calibWindows / calibTarget) * 100);
+    const eegLabel = (liveCalib && !eegCalibration.ready)
+      ? `CALIB ${calibWindows}/${calibTarget} (${calibPct}%)`
+      : (isStream ? 'LIVE EEG STREAM' : 'SIMULATOR');
     const eegStripSummary = `EEG: ${eegLabel} · ATT ${attPct}% · REL ${relPct}% · LOAD ${loadPct}% · FAT ${fatPct}% · DIST ${distPct}%`;
 
     // Sync DOM text fallback nodes (readable in headless tests & non-canvas fallback)
@@ -283,9 +290,33 @@ class VRCockpitHUD {
       const moveHint = isHands ? 'R-PINCH+MOVE HAND TO STEER' : 'MOVE THUMBSTICK';
       const finishHint = isHands ? 'L-PINCH OR SPACE TO FINISH' : '[A] SKIP';
       if (calibrationMode === 'eeg') {
-        const sec = Math.floor(Math.max(0, calibrationElapsed));
-        alertValue = `EEG BASELINE CALIBRATION · ${sec}s · ${finishHint}`;
-        alertColor = '#9b8aff';
+        if (eegCalibration && eegCalibration.active) {
+          const st = eegCalibration.status;
+          if (st === 'waiting') {
+            alertValue = `EEG CALIBRATION · WAITING FOR MUSE 2 (${calibWindows}/${calibTarget}) · ${finishHint}`;
+            alertColor = '#ffd166';
+          } else if (st === 'warmup' || st === 'artifact_calibration') {
+            alertValue = `EEG CALIBRATION · SIGNAL QUALITY CHECK · KEEP STILL`;
+            alertColor = '#9b8aff';
+          } else if (st === 'signal_rejected' || st === 'invalid_spectrum') {
+            const hint = (eegCalibration.contactHint || 'CHECK CONTACT & KEEP STILL').toUpperCase();
+            alertValue = `CALIB ${calibWindows}/${calibTarget} (${calibPct}%) · ${hint}`;
+            alertColor = '#ffd166';
+          } else if (st === 'server_lost' || st === 'error' || st === 'ended') {
+            alertValue = `EEG INTERRUPTED (${calibWindows}/${calibTarget}) · ${finishHint}`;
+            alertColor = '#ffb347';
+          } else if (st === 'ready') {
+            alertValue = `EEG BASELINE LOCKED (${calibTarget}/${calibTarget}) · LAUNCHING`;
+            alertColor = '#4df8be';
+          } else {
+            alertValue = `EEG CALIBRATION · ${calibWindows}/${calibTarget} CLEAN WINDOWS (${calibPct}%)`;
+            alertColor = '#9b8aff';
+          }
+        } else {
+          const sec = Math.floor(Math.max(0, calibrationElapsed));
+          alertValue = `EEG BASELINE CALIBRATION · ${sec}s · ${finishHint}`;
+          alertColor = '#9b8aff';
+        }
       } else {
         const sec = Math.ceil(Math.max(0, familiarTimeRemaining));
         alertValue = `GETTING FAMILIAR · ${moveHint} · ${sec}s (${finishHint})`;
@@ -305,7 +336,7 @@ class VRCockpitHUD {
     if (!this.consoleCanvasSurf) return;
     const key = [
       data.passed, data.hullStr, data.timeStr, data.points,
-      data.level, data.maxLevel, data.pct, data.is2xMultiplier, data.isStream,
+      data.level, data.maxLevel, data.pct, data.is2xMultiplier, data.isStream, data.eegLabel,
       data.attPct, data.relPct, data.loadPct, data.fatPct, data.distPct
     ].join('|');
     if (key === this.lastConsoleKey) return;
@@ -434,7 +465,8 @@ class VRCockpitHUD {
 
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.font = '800 30px Inter, "Segoe UI", Arial, sans-serif';
+        const fontSize = textValue.length > 56 ? 24 : (textValue.length > 44 ? 27 : 30);
+        ctx.font = `800 ${fontSize}px Inter, "Segoe UI", Arial, sans-serif`;
         ctx.fillStyle = colorHex || '#55ecff';
         ctx.fillText(textValue, width / 2, height / 2 + 1);
         texture.needsUpdate = true;
@@ -540,7 +572,7 @@ class VRCockpitHUD {
     this.drawMenuButtonCard(
       this.menuCalibEl,
       'CALIBRATION MODE',
-      isEegCalib ? 'EEG BASELINE (MANUAL FINISH · [B])' : 'STANDARD WARMUP (TIMED · [B])',
+      isEegCalib ? 'EEG BASELINE (60 WINDOWS · [B])' : 'STANDARD WARMUP (TIMED · [B])',
       true,
       isEegCalib ? '#9b8aff' : '#55ecff'
     );

@@ -17,6 +17,13 @@ class LiveEEG {
     this.lastReady = null;
     this.sequence = null;
     this.apiBase = '';
+    this.baselineWindows = 0;
+    this.baselineTarget = 60;
+    this.streamStatus = 'disconnected';
+    this.source = null;
+    this.qualityFlags = null;
+    this.contactHint = '';
+    this.statusMessage = '';
     this.onConnect = () => this.active ? this.stop() : this.start();
     this.onSkip = () => this.stop('Continuing in Simulator mode without Live EEG.');
     this.onToggle = () => {
@@ -33,6 +40,20 @@ class LiveEEG {
     this.syncBadge('SIMULATOR', '');
   }
 
+  getCalibrationProgress() {
+    return {
+      active: this.active,
+      ready: this.ready,
+      status: this.streamStatus,
+      windows: this.baselineWindows,
+      target: this.baselineTarget,
+      source: this.source,
+      quality: this.qualityFlags,
+      contactHint: this.contactHint,
+      message: this.statusMessage
+    };
+  }
+
   resolveApiBase() {
     const raw = (this.serverUrlInput && typeof this.serverUrlInput.value === 'string')
       ? this.serverUrlInput.value.trim()
@@ -44,7 +65,7 @@ class LiveEEG {
     }
     const pageProto = (typeof window !== 'undefined' && window.location && window.location.protocol) || '';
     if (pageProto === 'https:' && /^http:\/\//i.test(cleaned)) {
-      return { ok: false, error: 'HTTPS pages require an https:// EEG server URL (use Cloudflare Tunnel).' };
+      return { ok: false, error: 'HTTPS pages require an https:// EEG server URL (use Tailscale Funnel or Cloudflare Tunnel).' };
     }
     return { ok: true, base: cleaned };
   }
@@ -108,6 +129,12 @@ class LiveEEG {
     this.ready = false;
     this.lastReady = null;
     this.sequence = null;
+    this.baselineWindows = 0;
+    this.baselineTarget = 60;
+    this.streamStatus = 'connecting';
+    this.source = null;
+    this.qualityFlags = null;
+    this.contactHint = '';
     const request = {};
     this.request = request;
     this.syncBadge('CONNECTING', 'is-calibrating');
@@ -126,6 +153,8 @@ class LiveEEG {
         return;
       }
       this.session = session;
+      this.streamStatus = 'waiting';
+      this.neuro.onLiveConnected?.();
       this.poll(request);
     } catch {
       if (this.request === request) {
@@ -141,6 +170,13 @@ class LiveEEG {
     if (!this.active) return;
     this.active = false;
     this.ready = false;
+    this.streamStatus = 'disconnected';
+    this.baselineWindows = 0;
+    this.baselineTarget = 60;
+    this.source = null;
+    this.qualityFlags = null;
+    this.contactHint = '';
+    this.statusMessage = message;
     this.request = null;
     clearTimeout(this.timer);
     this.endCapture(this.session);
@@ -205,8 +241,16 @@ class LiveEEG {
     }
 
     const prefix = frame.source === 'recording' ? 'Test recording · ' : '';
-    const progress = `${frame.baselineWindows ?? 0} of ${frame.baselineTarget ?? 60} clean windows collected`;
+    const target = Number.isFinite(frame.baselineTarget) && frame.baselineTarget > 0 ? frame.baselineTarget : 60;
+    const windows = Number.isFinite(frame.baselineWindows) ? Math.max(0, Math.min(target, frame.baselineWindows)) : 0;
+    const progress = `${windows} of ${target} clean windows collected`;
     const action = holding ? 'Holding the last valid scores.' : 'Using default scores if you are in flight.';
+    this.streamStatus = frame.status || 'server_lost';
+    this.baselineWindows = windows;
+    this.baselineTarget = target;
+    this.source = frame.source ?? this.source;
+    this.qualityFlags = frame.quality ?? null;
+    this.contactHint = '';
     let message;
     switch (frame.status) {
       case 'waiting':
@@ -234,8 +278,9 @@ class LiveEEG {
         this.syncBadge('CHECK FIT', 'is-calibrating');
         const check = ['AF7', 'AF8'].filter(channel =>
           frame.quality?.[channel] && !['PASS', 'CALIBRATING', 'WARMUP'].includes(frame.quality[channel]));
+        this.contactHint = check.length ? `Check forehead contact at ${check.join(' and ')} and keep still` : 'Keep still for clean EEG';
         const hint = check.length ? ` Check forehead contact at ${check.join(' and ')} and keep still.` : '';
-        message = frame.baselineWindows < frame.baselineTarget
+        message = windows < target
           ? `Calibration waiting for clean EEG. ${progress}.${hint}`
           : `EEG window rejected.${hint} ${action}`;
         break;
@@ -252,7 +297,8 @@ class LiveEEG {
         this.syncBadge('RECONNECTING', 'is-calibrating');
         message = `Connection to the EEG server interrupted. ${action}`;
     }
-    this.showStatus(prefix + message);
+    this.statusMessage = prefix + message;
+    this.showStatus(this.statusMessage);
   }
 
   draw(rows, channels) {

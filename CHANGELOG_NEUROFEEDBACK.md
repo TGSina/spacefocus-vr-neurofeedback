@@ -247,3 +247,11 @@ To enable parallel development and conflict-free merging between two future work
 - **Mixed-Content Protection & Calibration Hooks (`js/neuro/live-eeg.js`, `js/game/game.js`):** Blocks plain `http://` server URLs on `https://` pages; flips `acquisition.sourceMode` to `'stream'` so Quest 3's upper VR HUD shows `● LIVE EEG STREAM`; satisfies `isEegCalibrationFinished()` once live baseline completes; guards locked `attention`/`cognitiveLoad` shortcuts and presets.
 - **Offline Bundled A-Frame & Replay:** Serves `js/vendor/aframe-1.8.0.min.js` offline and supports `.jsonl` recorded replay with 2-second hold/fallback.
 - **Verification:** Verified across all **19 test suites** in [tools/test_improvements.js](tools/test_improvements.js) (including **TEST 19** covering URL validation, mixed-content guard, pre-flight skip, VR HUD live status, calibration hook, locked shortcuts, and `.jsonl` replay).
+
+### Muse 2 Top-of-Page UI, 60-Window VR Baseline Calibration & Tailscale/Cloudflare Docs (`quest3-muse2`)
+- **Top-of-Page Connection Priority (`index.html`, `style.css`):** Moved `#eeg-preflight-card` above `#preflight-selection` so **MUSE 2 LIVE EEG** is the primary action on the setup screen; updated URL placeholder for both `.ts.net` and `.trycloudflare.com`.
+- **Connected 60-Window EEG Baseline Calibration (`js/neuro/live-eeg.js`, `js/neuro/neurofeedback.js`, `js/game/game.js`, `js/game/ui-hud.js`, `js/vr/vr-cockpit-hud.js`):**
+  - Added renderer-agnostic `LiveEEG.getCalibrationProgress()` snapshot and `onLiveConnected` callback (auto-selects `EEG Baseline Calibration` mode on live connect in `ready` state).
+  - Allowed launching into obstacle-free 360° Space VR while collecting the **60 clean baseline windows** in `eeg` mode (`BEGIN FLIGHT` stays disabled only in `standard` timed warmup mode).
+  - Rendered live `windows / 60 (%)` progress bar, `AF7`/`AF8` forehead contact hints, and automatic flight-corridor start on baseline lock across both the 2D `#familiar-banner` and 3D Quest 3 VR cockpit HUD (`CALIB x/60`).
+- **Documentation & Testing:** Updated repo docs with plain-English **Why HTTPS instead of `localhost`**, Windows **Muse 2 Bluetooth (`muselsl`/BlueMuse)** steps, and **Tailscale Funnel** + **Cloudflare Tunnel (`--protocol http2`)** guides; added **TEST 20** (20/20 suites pass).

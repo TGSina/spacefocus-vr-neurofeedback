@@ -2343,6 +2343,109 @@ console.log('\n--- TEST 19: MUSE 2 LIVE EEG + QUEST 3 INTEGRATION (FIRST-PAGE UR
   museGame.remove();
   console.log('PASS: Muse 2 + Quest 3 integration (URL guard, preflight skip, VR HUD live mode, replay & fallback) verified!');
 
+  console.log('\n--- TEST 20: FIRST-PAGE MUSE 2 ORDER & 60-WINDOW VR BASELINE CALIBRATION FLOW ---');
+  const orderHtml = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
+  const museCardPos = orderHtml.indexOf('id="eeg-preflight-card"');
+  const shipSelectPos = orderHtml.indexOf('id="preflight-selection"');
+  if (museCardPos < 0 || shipSelectPos < 0 || museCardPos >= shipSelectPos) {
+    throw new Error(`FAIL: #eeg-preflight-card must appear above #preflight-selection (muse=${museCardPos}, selection=${shipSelectPos})`);
+  }
+
+  const calGame = Object.create(global.__component);
+  calGame.init();
+  const calNeuro = calGame.neuro;
+  const calTrack = document.getElementById('familiar-progress-track');
+  const calFill = document.getElementById('familiar-progress-fill');
+  const calSub = document.getElementById('familiar-sub');
+  const calSec = document.getElementById('familiar-countdown-sec');
+  const calVrStrip = document.getElementById('vr-hud-eeg-strip');
+
+  // Auto-select EEG Baseline mode when live connection succeeds in ready state
+  calNeuro.onLiveConnected();
+  if (calGame.calibrationMode !== 'eeg') {
+    throw new Error(`FAIL: onLiveConnected in ready state should switch calibrationMode to eeg, got ${calGame.calibrationMode}`);
+  }
+
+  // Active 60-window calibration in EEG mode enables launch into obstacle-free 360° VR space
+  sceneEl.dispatchEvent({ type: 'enter-vr' });
+  calNeuro.live.active = true;
+  calNeuro.live.ready = false;
+  calNeuro.live.manual = { attention: 0.70, cognitiveLoad: 0.40 };
+  calNeuro.setReplayScores({ attention: 0.70, cognitiveLoad: 0.40 }, true);
+  calNeuro.live.update({
+    status: 'baseline_calibration',
+    baselineWindows: 12,
+    baselineTarget: 60,
+    source: 'recording',
+    channels: ['TP9', 'AF7', 'AF8', 'TP10'],
+    quality: { TP9: 'PASS', AF7: 'PASS', AF8: 'PASS', TP10: 'PASS' },
+    parameters: { attention: null, cognitiveLoad: null }
+  });
+  if (calGame.ui.button.disabled || !String(calGame.ui.button.textContent).includes('CALIBRATION')) {
+    throw new Error(`FAIL: EEG Baseline mode must allow entering VR while calibrating (disabled=${calGame.ui.button.disabled}, text='${calGame.ui.button.textContent}')`);
+  }
+
+  // Switching back to standard mode while calibrating blocks launch again
+  calGame.applyCalibrationModeSelection('standard');
+  if (!calGame.ui.button.disabled) {
+    throw new Error('FAIL: Switching back to standard mode while calibrating must disable BEGIN FLIGHT');
+  }
+  calGame.applyCalibrationModeSelection('eeg');
+
+  calGame.startFresh();
+  if (calGame.state !== 'playing' || !calGame.familiarActive || calGame.asteroids.asteroids.length !== 0) {
+    throw new Error('FAIL: startFresh in EEG mode while calibrating must launch obstacle-free VR calibration room');
+  }
+  for (let i = 0; i < 650; i++) {
+    calGame.tick(5000 + i * 50, 50); // 32.5 simulated seconds with zero obstacles
+  }
+  if (!calGame.familiarActive || calGame.asteroids.asteroids.length !== 0 || calGame.distractors.distractors.length !== 0) {
+    throw new Error('FAIL: 360° VR EEG calibration must stay obstacle-free and distractor-free until 60 clean windows finish');
+  }
+  if (calTrack.hidden !== false || calFill.style.width !== '20%' || !String(calSec.textContent).includes('12 / 60')) {
+    throw new Error(`FAIL: 2D calibration banner must show 12 / 60 (20%) progress bar, got hidden=${calTrack.hidden}, width=${calFill.style.width}, text='${calSec.textContent}'`);
+  }
+  if (!String(calGame.vrHud.lastAlertString).includes('12/60') || !String(calVrStrip.getAttribute('value')).includes('CALIB 12/60')) {
+    throw new Error(`FAIL: VR HUD must show live 12/60 clean window count, got alert='${calGame.vrHud.lastAlertString}', strip='${calVrStrip.getAttribute('value')}'`);
+  }
+
+  // Signal rejection shows AF7 contact hint on both 2D banner & VR HUD without spawning obstacles
+  calNeuro.live.update({
+    status: 'signal_rejected',
+    baselineWindows: 12,
+    baselineTarget: 60,
+    source: 'muse',
+    channels: ['TP9', 'AF7', 'AF8', 'TP10'],
+    quality: { TP9: 'PASS', AF7: 'NOISE', AF8: 'PASS', TP10: 'PASS' },
+    parameters: { attention: null, cognitiveLoad: null }
+  });
+  calGame.tick(40000, 50);
+  if (!String(calSub.textContent).includes('AF7') || !calFill.classList.has('is-check-fit') ||
+      !String(calGame.vrHud.lastAlertString).includes('AF7')) {
+    throw new Error(`FAIL: Rejected EEG window must surface AF7 contact hint in 2D & VR, got sub='${calSub.textContent}', vr='${calGame.vrHud.lastAlertString}'`);
+  }
+
+  // Reaching 60/60 ready windows automatically launches the asteroid flight corridor
+  calNeuro.live.update({
+    status: 'ready',
+    sequence: 1,
+    baselineWindows: 60,
+    baselineTarget: 60,
+    source: 'muse',
+    channels: ['TP9', 'AF7', 'AF8', 'TP10'],
+    quality: { TP9: 'PASS', AF7: 'PASS', AF8: 'PASS', TP10: 'PASS' },
+    parameters: { attention: 0.78, cognitiveLoad: 0.34 }
+  });
+  calGame.tick(40050, 50);
+  if (calGame.familiarActive || calGame.asteroids.asteroids.length < 1 ||
+      !String(calGame.vrHud.lastAlertString).includes('LOCKED (60/60)')) {
+    throw new Error(`FAIL: Ready 60/60 EEG baseline must auto-start flight corridor, got familiar=${calGame.familiarActive}, asteroids=${calGame.asteroids.asteroids.length}, alert='${calGame.vrHud.lastAlertString}'`);
+  }
+  calNeuro.live.stop();
+  sceneEl.dispatchEvent({ type: 'exit-vr' });
+  calGame.remove();
+  console.log('PASS: Muse 2 top-of-page card & 60-window obstacle-free 360° VR calibration flow verified!');
+
   console.log('\n=======================================');
   console.log('ALL TESTS PASSED SUCCESSFULLY!');
   console.log('=======================================');
