@@ -112,7 +112,7 @@ Adjustable live via the right-hand **Judge Simulation HUD** (sliders or keyboard
 | **Attention** (`0.0 - 1.0`) | $\theta/\beta$ Ratio | **Agility & Fog:** Scales steering speed (35%–135%) and control inertia. Low attention creates milky cockpit fog; high attention turns engine plasma cyan blue. |
 | **Relaxation** (`0.0 - 1.0`) | SMR (12–15 Hz) | **2.0x Flow Multiplier:** Reaching $\ge 0.60$ doubles progression speed, reinforcing calm focus without muscular tension. |
 | **Cognitive Workload** (`0.0 - 1.0`) | Frontal Theta | **Adaptive Relief:** High workload reduces obstacle density (`density = 1`) and speed to prevent cognitive overload; low workload increases challenge with dense clusters (`density = 3`). |
-| **Mental Fatigue** (`0.0 - 1.0`) | Error Accumulation | **Autopilot Safe Dock:** High fatigue ($\ge 0.80$) or consecutive hits trigger a **12-second non-punitive recovery phase** (autopilot, guided breathing pacer, 1 hull repair). |
+| **Mental Fatigue** (`0.0 - 1.0`) | Error Accumulation | **Autopilot Safe Dock:** Sustained fatigue ($\ge 0.78$ for `10s`) or `3` hits in `30s` (configurable in **Game Workflow Settings**) trigger a **10-second non-punitive recovery phase** (autopilot, guided breathing pacer, 1 hull repair). |
 | **Distraction Level** (`0.0 - 1.0`) | Peripheral ERP | **Impulse Control:** Spawns peripheral neon comets and buoys. Resisting distractions while maintaining focus ($\ge 0.70$) discharges a **Shield Wave** (vaporizes obstacles + 15% progress boost). |
 
 ### 3. Gamified Progression & 3D Upgrades
@@ -146,7 +146,7 @@ All controls use layout-independent physical keycodes (compatible with English, 
 ### Judge Keyboard Shortkeys (Live Evaluation)
 
 > [!NOTE]
-> **Default is OFF:** Enable the **Judge Shortcuts Toggle** in the pre-flight menu (Section 4) or click the toggle inside the Judge HUD at any time.
+> **Default is OFF:** Enable the **Judge Shortcuts Toggle** in the pre-flight menu (Section 6) or click the toggle inside the Judge HUD at any time.
 
 #### Parameter Stepping ($\pm 0.10$ Step Size, Clamped 0.00 – 1.00):
 - **Keys `1` to `5`:** Decrease parameter by `0.10`
@@ -157,7 +157,7 @@ All controls use layout-independent physical keycodes (compatible with English, 
 #### Quick Test Presets (1-Click Evaluation Scenarios):
 - **`Z` (or `F1`):** **⚡ Deep Flow (2x)** — High attention (0.85) & relaxation (0.75) $\rightarrow$ Agile flight + 2x multiplier.
 - **`X` (or `F2`):** **💤 Low Attention** — Low attention (0.25) $\rightarrow$ Sluggish controls + cockpit fog.
-- **`C` (or `F3`):** **🛑 Trigger Safe Dock** — Critical fatigue (0.85) $\rightarrow$ 12s restorative autopilot cruise.
+- **`C` (or `F3`):** **🛑 Trigger Safe Dock** — Critical fatigue (0.85) $\rightarrow$ 10s restorative autopilot cruise.
 - **`V` (or `F4`):** **💥 Distractor Storm** — High distraction (0.85) $\rightarrow$ Peripheral storm + Shield Wave trigger.
 - **`B` (or `F5`):** **RESET ALL SIGNALS** — Restores all 5 parameters to standard defaults.
 

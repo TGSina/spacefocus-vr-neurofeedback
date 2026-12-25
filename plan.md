@@ -7,13 +7,14 @@ This roadmap guides step-by-step development from the current Desktop/initial An
 ## 0. Non-Negotiable Architecture Rules & Branching Workflow
 
 ### Strict Zero-Regression Rule on EEG & Neurofeedback Logic
-* **Do NOT modify `js/neuro/` during UI/UX, Android, or Quest 3 VR phases:**
+* **Do NOT modify `js/neuro/` during UI/UX, Android, or Quest 3-only VR phases:**
   * [js/neuro/signal-acquisition.js](js/neuro/signal-acquisition.js)
   * [js/neuro/neuro-effects.js](js/neuro/neuro-effects.js)
   * [js/neuro/neuro-panel.js](js/neuro/neuro-panel.js)
+  * [js/neuro/live-eeg.js](js/neuro/live-eeg.js) *(added on `quest3-muse2` for Muse 2 live polling)*
   * [js/neuro/neurofeedback.js](js/neuro/neurofeedback.js)
 * All 3D, VR, and UI layers must continue reading normalized `NeuroDirectives` (`flight`, `visuals`, `progression`, `obstacles`, `distractors`, `triggerSafeDock`) and reporting game events back via `neuro.registerCollision()`, `neuro.recoverFromSafeDock()`, and `neuro.stepImpulseControl()`.
-* **Mandatory check after every milestone:** `git diff master -- js/neuro/` must stay completely empty, and all tests in [tools/test_improvements.js](tools/test_improvements.js) must pass 100%.
+* **Mandatory check on VR-only branches:** `git diff master -- js/neuro/` stays empty on `quest3-compatible-true-vr` (while `quest3-muse2` intentionally integrates `eeg-muse2` changes into `js/neuro/`), and all tests in [tools/test_improvements.js](tools/test_improvements.js) must pass 100%.
 
 ### Hybrid Branching + Single Runtime Detector Strategy
 Because GitHub Pages deploys **one branch per URL** and Meta Quest 3's browser (`OculusBrowser`) also includes `Android` in its User-Agent string:
@@ -44,7 +45,7 @@ Because GitHub Pages deploys **one branch per URL** and Meta Quest 3's browser (
 * **Automated Node Suite:** `node tools/test_improvements.js` — add assertions verifying `#shield-wave` forward Z-wave scaling and zero JS errors.
 * **DOM Layout / Non-Overlap Check:** Verify computed positions at `390×844` (Portrait) and `844×390` (Landscape) confirm zero bounding-box intersection between `#touch-dpad`, `#neuro-panel`, `#android-pause-btn`, and `#hud` vs. banners.
 * **Neuro Isolation Check:** `git diff master -- js/neuro/` returns empty.
-* **Device Check:** Push to `android-mobile-compatible` and verify on Android Chrome & Android Firefox via GitHub Pages (`https://tgsina.github.io/SpaceShip/`).
+* **Device Check:** Push to `android-mobile-compatible` and verify on Android Chrome & Android Firefox via GitHub Pages (`https://tgsina.github.io/spacefocus-vr-neurofeedback/`).
 
 ---
 
@@ -116,11 +117,19 @@ Because GitHub Pages deploys **one branch per URL** and Meta Quest 3's browser (
      * VR analog thumbstick responsiveness & cockpit fog opacity (`attention`)
      * VR `2.0x` Flow progress bar acceleration (`relaxation`)
      * Dynamic corridor asteroid speed & density (`cognitiveLoad`)
-     * 12s Restorative Safe Dock autopilot + 432 Hz chords + hull repair (`fatigue`)
+     * 10s default Restorative Safe Dock autopilot + 432 Hz chords + hull repair (`fatigue`)
      * Peripheral neon distractor storms & haptic Shield Wave purge (`distractionLevel` + sustained `attention`)
 4. **Future Release Step (After Headset & Live EEG Testing):**
    * Keep `quest3-compatible-true-vr` clean from EEG code (`eeb7904` includes hand-tracking `targetRaySpace` ray & pinch air-joystick fixes).
    * Perform combined Quest 3 + Muse 2 integration on **`quest3-muse2`** (and later Emotiv Insight on **`quest3-emotiv`**) before merging back into `android-mobile-compatible` or `master`.
+
+### Milestone 4 Tests & Checks
+* **Automated Node Suite:**
+  * Analog thumbstick input (`ax`, `ay`), deadzone filtering (`< 0.12`), attention-scaled responsiveness parity, and `isMovingInputActive()` anti-idling clearing.
+  * Controller button events triggering Warmup Skip, Pause/Continue, and Restart cleanly.
+  * Haptic pulse mock invocation on `onHit()` and `triggerShieldWave()`.
+  * Full End-to-End Workflow Test: external EEG stream provider (`setSignalProvider`) driving Quest 3 `isXRActive === true` cockpit HUD + analog controller steering + Safe Dock + Shield Wave + 4-level gift spacing simultaneously.
+* **Final Cleanliness Check:** `git diff master -- js/neuro/` stays empty on `quest3-compatible-true-vr`; all `node tools/test_improvements.js` suites pass 100%; clean fast-forward merge tested before pushing.
 
 ---
 
@@ -133,14 +142,6 @@ Because GitHub Pages deploys **one branch per URL** and Meta Quest 3's browser (
 - [x] **Tests & Documentation:** All **20 suites** pass in [tools/test_improvements.js](tools/test_improvements.js) (**TEST 19–20** cover URL guard, pre-flight skip, VR HUD sync, top-of-page card order, 60-window obstacle-free VR calibration, auto-launch on lock, locked shortcuts, and `.jsonl` replay). Docs updated with **Why HTTPS instead of `localhost`**, Windows **Muse 2 Bluetooth (`muselsl` / BlueMuse)**, **Tailscale Funnel**, and **Cloudflare Tunnel**.
 - [ ] **Next — Hardware Validation:** Test `quest3-muse2` on physical Meta Quest 3 + Muse 2 via **Tailscale Funnel** (or `cloudflared` where port `7844` is open) and validate hand-tracking rays (`eeb7904`) inside the headset.
 - [ ] **Next — Future Emotiv Branch (`quest3-emotiv`):** Once Emotiv Insight live code is added, branch `eeg-emotiv-insight` from `master` (`56ee44d`) and merge into a new `quest3-emotiv` branch from `quest3-compatible-true-vr`.
-
-### Milestone 4 Tests & Checks
-* **Automated Node Suite:**
-  * Analog thumbstick input (`ax`, `ay`), deadzone filtering (`< 0.12`), attention-scaled responsiveness parity, and `isMovingInputActive()` anti-idling clearing.
-  * Controller button events triggering Warmup Skip, Pause/Continue, and Restart cleanly.
-  * Haptic pulse mock invocation on `onHit()` and `triggerShieldWave()`.
-  * Full End-to-End Workflow Test: external EEG stream provider (`setSignalProvider`) driving Quest 3 `isXRActive === true` cockpit HUD + analog controller steering + Safe Dock + Shield Wave + 4-level gift spacing simultaneously.
-* **Final Cleanliness Check:** `git diff master -- js/neuro/` stays empty; all `node tools/test_improvements.js` suites pass 100%; clean fast-forward merge tested before pushing.
 
 ---
 

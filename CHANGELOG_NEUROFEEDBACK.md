@@ -47,8 +47,8 @@ Because physical EEG headsets and VR hardware are not required for competition e
   - **High Workload / Overload (`load >= 0.70`):** Relieves cognitive strain by dropping obstacle density to `1`, widening spawn intervals (up to ~`2.25s`), and slowing obstacle speed (`speedScale` down to `0.75x`).
   - **Low Workload / Underload (`load <= 0.30`):** Utilizes surplus capacity by spawning multi-lane clusters (`density = 2–3`) at shorter intervals (~`0.50s`) and higher speed (`speedScale` up to `1.65x`).
 - **Mental Fatigue & Safe Dock Autopilot:**
-  - Triggered by 2 consecutive hits, manual fatigue $\ge 0.80$ on impact, or live judge slider push $\ge 0.85$.
-  - Engages a **12-second non-punitive autopilot recovery phase**:
+  - Triggered by `3` hits within `30s`, `10s` sustained fatigue ($\ge 0.78$, configurable in **Game Workflow Settings**), or live judge Safe Dock preset (`C` / `F3`).
+  - Engages a **10-second default non-punitive autopilot recovery phase** (configurable in **Game Workflow Settings**):
     - Deploys a glowing emerald forcefield around the spacecraft.
     - Restores 1 hull integrity unit (`hits--` if damaged).
     - Displays a guided respiration pacer (`BREATHE IN... BREATHE OUT...`) paired with soothing 432 Hz chords.
@@ -119,7 +119,7 @@ Strict spatial separation prevents users from misinterpreting distractors as tar
 ## 6. Judge Keyboard Shortcuts & Toggle Controls
 
 ### A) Default-OFF Safety Toggle & Synced HUD Control
-- Pre-flight Mission Setup Section 4 (`#toggle-judge-shortcuts`) defaults to **OFF** to prevent accidental triggers during play.
+- Pre-flight Mission Setup Section 6 (`#toggle-judge-shortcuts`) defaults to **OFF** to prevent accidental triggers during play.
 - Mirrored by a live compact switch inside `#neuro-panel` (`#judge-shortcuts-active`), displaying glowing `ACTIVE` badges and key pills (`[1 / ⇧1]`–`[5 / ⇧5]`, `[Z]`–`[B]`) when enabled.
 
 ### B) 5-Parameter Stepping (`±0.10`, Clamped `[0.00, 1.00]`)
@@ -156,7 +156,7 @@ Strict spatial separation prevents users from misinterpreting distractors as tar
 | [js/vr/environment.js](js/vr/environment.js) | Moved | 3 Solar-System cosmic themes (`deep-cosmos`, `crimson-nebula`, `amethyst-void`) |
 | [js/vr/asteroids.js](js/vr/asteroids.js) | Moved | Full-corridor spawning, anti-camping defense, and stationary ship targeting |
 | [js/vr/audio.js](js/vr/audio.js) | Moved | Procedural Web Audio chimes, Safe Dock chords, and `playUpgrade()` fanfare |
-| [tools/test_improvements.js](tools/test_improvements.js) | Modified | Automated integration test suite covering all 9 test scenarios |
+| [tools/test_improvements.js](tools/test_improvements.js) | Modified | Automated integration test suite covering all 20 test suites |
 | [README.md](README.md) | Modified | Minimal quick-start guide, mechanics reference, and keyboard controls |
 | [project_documentation_game_design.md](project_documentation_game_design.md) | Modified | Full English game design and biocybernetic specification document |
 | [CHANGELOG_NEUROFEEDBACK.md](CHANGELOG_NEUROFEEDBACK.md) | Modified | English Stage 3+ upgrade and bug-fix changelog |
@@ -246,7 +246,7 @@ To enable parallel development and conflict-free merging between two future work
 - **Cross-Origin HTTPS Tunnel Support (`eeg/live_game.py`):** Added `--allow-host`, `--allow-origin`, `--quest-tunnel` (`*.trycloudflare.com` + `https://tgsina.github.io`), `OPTIONS` preflight, Private Network Access header, and strict non-wildcard origin matching while remaining bound to `127.0.0.1:8001`.
 - **Mixed-Content Protection & Calibration Hooks (`js/neuro/live-eeg.js`, `js/game/game.js`):** Blocks plain `http://` server URLs on `https://` pages; flips `acquisition.sourceMode` to `'stream'` so Quest 3's upper VR HUD shows `● LIVE EEG STREAM`; satisfies `isEegCalibrationFinished()` once live baseline completes; guards locked `attention`/`cognitiveLoad` shortcuts and presets.
 - **Offline Bundled A-Frame & Replay:** Serves `js/vendor/aframe-1.8.0.min.js` offline and supports `.jsonl` recorded replay with 2-second hold/fallback.
-- **Verification:** Verified across all **19 test suites** in [tools/test_improvements.js](tools/test_improvements.js) (including **TEST 19** covering URL validation, mixed-content guard, pre-flight skip, VR HUD live status, calibration hook, locked shortcuts, and `.jsonl` replay).
+- **Verification:** Initial merge verified across 19 suites in [tools/test_improvements.js](tools/test_improvements.js) (**TEST 19** covers URL validation, mixed-content guard, pre-flight skip, VR HUD live status, calibration hook, locked shortcuts, and `.jsonl` replay); see below for **TEST 20**.
 
 ### Muse 2 Top-of-Page UI, 60-Window VR Baseline Calibration & Tailscale/Cloudflare Docs (`quest3-muse2`)
 - **Top-of-Page Connection Priority (`index.html`, `style.css`):** Moved `#eeg-preflight-card` above `#preflight-selection` so **MUSE 2 LIVE EEG** is the primary action on the setup screen; updated URL placeholder for both `.ts.net` and `.trycloudflare.com`.

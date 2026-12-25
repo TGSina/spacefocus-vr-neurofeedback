@@ -39,11 +39,11 @@ While rendering and hardware drivers are decoupled, EEG parameters are naturally
    * **Attention $\rightarrow$ Agility & Cockpit Fog:** High attention increases lateral steering responsiveness; attention `< 0.50` introduces milky cockpit fog (`cockpitFogOpacity`) without penalty.
    * **Relaxation $\ge 0.60$ + Attention $\ge 0.50$ $\rightarrow$ `2.0x` Flow Multiplier:** Doubles progression bar gain via `evaluateAvoidanceReward()` and `continuousProgressRate`.
    * **Cognitive Workload $\rightarrow$ Closed-Loop Obstacle Relief:** High load (`>= 0.70`) reduces asteroid density (`density = 1`) and velocity; low load (`<= 0.30`) increases cluster challenge (`density = 3`).
-   * **Mental Fatigue $\ge 0.85$ $\rightarrow$ Safe Dock Scenario:** Requests entry into the 12-second non-punitive Autopilot Safe Dock recovery cruise.
-   * **Distraction + Sustained Focus $\rightarrow$ Shield Wave:** Holding attention `>= 0.70` for `3.5s` while peripheral distractors are active triggers `stepImpulseControl()` and discharges a full-field Shield Wave (`+15%` progress).
+   * **Mental Fatigue $\ge 0.78$ (sustained `10s`) $\rightarrow$ Safe Dock Scenario:** Requests entry into the default `10`-second non-punitive Autopilot Safe Dock recovery cruise (configurable in **Game Workflow Settings**).
+   * **Distraction + Sustained Focus $\rightarrow$ Shield Wave:** Holding attention `>= 0.70` for `15s` (default in **Game Workflow Settings**) while peripheral distractors are active triggers `stepImpulseControl()` and discharges a full-field Shield Wave (`+15%` progress).
 
 2. **Scenario State $\rightarrow$ Neuro Adjustments (Upstream Feedback):**
-   * **Collisions raise fatigue:** On asteroid impact, `onHit()` calls `neuro.registerCollision(elapsed)`, incrementing `fatigue` by `+0.25` and triggering Safe Dock after 2 consecutive hits or fatigue `>= 0.80`.
+   * **Collisions raise fatigue:** On asteroid impact, `onHit()` calls `neuro.registerCollision(elapsed)`, incrementing `fatigue` by `+0.25` and triggering Safe Dock after `3` hits within `30s` or `10s` sustained fatigue (configurable in **Game Workflow Settings**).
    * **Safe Dock reduces fatigue:** Exiting recovery (`endSafeDock()`) calls `neuro.recoverFromSafeDock()`, lowering `fatigue` by `0.50` (floor `0.10`) and resetting consecutive hits.
    * **Therapeutic Phase Gating:** During the 8-second `Getting Familiar` warmup (`familiarActive`) and `Safe Dock` (`safeDockActive`), peripheral distractors, Shield Wave charging, and continuous progress trickling are paused.
    * **Fair-Play Guards:** The `0.4s` Impact Progress Freeze (`isHitFrozen()`) and `1.0s` Anti-Idling stationary check (`isStationary`) gate scoring and progression regardless of elevated EEG Focus/Flow readings.

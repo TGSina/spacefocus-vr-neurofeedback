@@ -50,7 +50,7 @@ To prevent frustration, anxiety, and burnout, each parameter exerts a direct, pe
 
 * **Key Distinction: Cognitive Workload vs. Mental Fatigue:**
   * **Cognitive Workload (Adaptive Biocybernetic Scaling):** Relates to real-time cognitive demand. When cognitive load is **high** ($\ge 0.70$, user over-taxed), the system relieves the user by lowering obstacle density to `1`, widening spawn intervals (up to ~`2.25s`), and slowing obstacle velocity (`speedScale` down to `0.75x`). Conversely, when cognitive load is **low** ($\le 0.30$, surplus capacity), the challenge gradually scales up (`density = 2–3` multi-lane clusters, tighter intervals down to ~`0.50s`, and higher velocity up to `1.65x`) to maintain optimal engagement.
-  * **Mental Fatigue (Restorative Care Without Punishment):** Relates to cumulative neural resource depletion over time. Upon 2 consecutive collisions or critical fatigue ($\ge 0.80$–`0.85`), the game does **not** terminate with a "Game Over" penalty; instead, it engages a **12-second Autopilot / Safe Dock** recovery phase where an emerald shield envelops the ship, oncoming obstacles are diverted, 1 hull unit is repaired, and a guided respiration banner (`BREATHE IN... BREATHE OUT...`) with soothing 432 Hz tones plays.
+  * **Mental Fatigue (Restorative Care Without Punishment):** Relates to cumulative neural resource depletion over time. Upon sustained fatigue (`10s` default at $\ge 0.78$) or `3` collisions within `30s` (configurable in **Game Workflow Settings**), the game does **not** terminate with a "Game Over" penalty; instead, it engages a **10-second default Autopilot / Safe Dock** recovery phase where an emerald shield envelops the ship, oncoming obstacles are diverted, 1 hull unit is repaired, and a guided respiration banner (`BREATHE IN... BREATHE OUT...`) with soothing 432 Hz tones plays.
 
 * **Impulse Control / Distraction Effect:**
   * Peripheral visual distractors and audio chimes appear in outer viewport margins outside the protected central corridor. Sustaining high focus ($\ge 0.70$ attention) while resisting distractors charges and discharges a full-field **Shield Wave**, vaporizing oncoming asteroids, dissolving peripheral noise, and granting an instant `+15%` progress milestone boost.
@@ -89,14 +89,14 @@ Each spaceship features three dedicated modular 3D upgrades:
 2. **Cumulative Progression Reward:** Bypassing obstacles fills the level progress bar (`4.0% * multiplier`), amplified by the 2x Relaxation multiplier; Shield Wave releases add an immediate `+15%` surge.
 3. **Full-Corridor Coverage & Anti-Camping Defense:** Obstacles span the entire maneuverable flight corridor ($X \in [-6.5, +6.5]$, $Y \in [-3.5, +3.5]$) and actively target outer sectors/corners (specifically top-left and corner hiding zones) if the pilot lingers there.
 4. **Mode Overlap Elimination & Safe Dock Isolation:**
-   * **Safe Dock Isolation:** During the 12s Autopilot recovery cruise, scoring (`onAvoided`), progress accumulation (`addProgress`), and level-ups (`levelUp`) are blocked. Manual keyboard steering is locked to avoid vector fighting, and all peripheral distractors are suppressed and cleared.
+   * **Safe Dock Isolation:** During the Autopilot recovery cruise (`10s` default), scoring (`onAvoided`), progress accumulation (`addProgress`), and level-ups (`levelUp`) are blocked. Manual keyboard steering is locked to avoid vector fighting, and all peripheral distractors are suppressed and cleared.
    * **Shield Wave / Safe Dock Mutual Exclusivity:** Shield Wave cannot fire during Safe Dock, and activating Safe Dock immediately halts any active Shield Wave animation and clears conflicting banners.
    * **Clean Preset Transitions:** Selecting another preset (`distractor_storm`, `flow`, etc.) or resetting signals cleanly exits Safe Dock without lingering timers or state leakage.
    * **Banner Coordinate Separation:** Upgrade toast banners render at `top: 195px` so they never visually collide with Safe Dock (`top: 120px`) or Shield Wave (`top: 130px`) banners.
 
 ### 4.4. Judge Keyboard Shortcuts (Live Evaluation Controls)
 To accelerate clinical/judge evaluation during testing:
-* **Pre-Flight Toggle (Default: OFF):** Located in Mission Setup Section 4 (`#toggle-judge-shortcuts`) with a live synced switch inside `#neuro-panel` (`#judge-shortcuts-active`). Displays `OFF` / glowing `ACTIVE` status and highlights shortcut key pills.
+* **Pre-Flight Toggle (Default: OFF):** Located in Mission Setup Section 6 (`#toggle-judge-shortcuts`) with a live synced switch inside `#neuro-panel` (`#judge-shortcuts-active`). Displays `OFF` / glowing `ACTIVE` status and highlights shortcut key pills.
 * **Parameter Stepping ($\pm 0.10$, Clamped `[0.00, 1.00]`):**
   * `Digit1` / `Numpad1` (+ `Shift` to increase, plain to decrease): **Attention**
   * `Digit2` / `Numpad2` (+ `Shift` / plain): **Relaxation**
@@ -116,7 +116,8 @@ To accelerate clinical/judge evaluation during testing:
 To align with anxiety-free ADHD rehabilitation protocols:
 * **8-Second Calibration Phase (5–10s default range):** Every fresh mission launch (`BEGIN FLIGHT` or `R`) begins in **Getting Familiar** mode.
 * **Obstacle-Free & Distractor-Free Corridor:** Obstacle and distractor spawning is inhibited so the player can freely test movement keys, lateral steering, and viewport boundaries without collision anxiety.
-* **Countdown Banner & Quick Skip:** Displays an active top banner (`ASTEROID CORRIDOR IN: 8s`) with a `SKIP [SPACE]` trigger to enter the active asteroid corridor immediately.
+* **Countdown Banner & Quick Skip:** Displays an active top banner (`LAUNCHING IN: 8s`) with a `START IMMEDIATELY [SPACE]` trigger to enter the active asteroid corridor immediately.
+* **EEG Baseline Calibration Option (60 Clean Windows):** Selecting **EEG Baseline Calibration** (auto-selected when connecting Muse 2) keeps the corridor obstacle-free and distractor-free with no time limit while pilots explore 360° VR and collect 60 clean EEG windows; the flight corridor launches automatically on lock (or manually via `Space` / Left Pinch).
 
 ### 4.6. Fair Play Mechanics: Impact Progress Freeze & Anti-Idling Defense
 To guarantee objective cognitive assessment and prevent exploit behaviors:
@@ -129,7 +130,7 @@ To guarantee objective cognitive assessment and prevent exploit behaviors:
 
 ### 4.7. Meta Quest 3 True-VR, Calm 24-Level Pacing & Hand-Tracking Architecture (`quest3-compatible-true-vr`)
 * **Immersive 360° Scene & Cabins:** True 360° spherical cosmos (all 8 octants), 360° surround distractors (including spacecraft and meteors) outside the expanded `9.2 × 5.0` VR corridor, ship-specific enclosed 360° cabins (`#vr-cabin-spec-1/2/3`, toggleable to minimal), aft persistence for passed asteroids/distractors, and a 360° low-attention mist sphere.
-* **Calm Workflow Settings (`js/game/workflow-settings.js`):** 24 gentle levels, 5 default hull hits (non-punitive Continue vs. Restart on hull depletion), configurable pacing/cooldowns/anti-overlap event gap, and **EEG Baseline Manual** calibration mode (`isEegCalibrationFinished()` hook).
+* **Calm Workflow Settings (`js/game/workflow-settings.js`):** 24 gentle levels, 5 default hull hits (non-punitive Continue vs. Restart on hull depletion), configurable pacing/cooldowns/anti-overlap event gap, and **EEG Baseline Calibration** mode (60 clean windows / manual finish, `isEegCalibrationFinished()` hook).
 * **Controllers-First + Accurate Hand Gestures (`js/vr/xr-input.js`):** Touch Plus controllers remain default (thumbsticks, haptics, raycaster menus, left-hand judge presets, right-hand session controls). When controllers are absent (ignoring gaze/profileless sources) or forced, dedicated `#left-hand-ray` / `#right-hand-ray` entities track WebXR `targetRaySpace` (with `thumb-tip`/`index-finger-tip` joint-midpoint fallback), paired with pinch beads, cursor rings, and a smoothed rig-local virtual air-joystick with `2.0–3.6 cm` pinch hysteresis and a 3D ring+knob visual.
 
 ### 4.8. Muse 2 Live EEG & Recorded Replay Workflow (`quest3-muse2`)
