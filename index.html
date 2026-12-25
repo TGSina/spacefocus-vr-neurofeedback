@@ -543,6 +543,7 @@
   <a-scene id="scene"
            embedded
            space-game
+           xr-hand-pointer-sync
            renderer="antialias: true; colorManagement: true"
            background="color: #020514"
            webxr="referenceSpaceType: local; optionalFeatures: local-floor, hand-tracking"
@@ -887,14 +888,39 @@
                 raycaster="objects: .vr-clickable; origin: -0.0065 -0.0186 -0.05; direction: -0.1239 -0.5944 -0.7946; near: 0.04; far: 12; showLine: false; lineColor: #55ecff; lineOpacity: 0.85"></a-entity>
 
       <!-- WebXR Hand Tracking (Auto-activated ONLY when controllers are absent or via Developer Setting) -->
+      <!-- Hand mesh entities NEVER carry raycaster because A-Frame 1.8.0 resets their object3D pose to (0,0,0) every frame. -->
       <a-entity id="left-hand-tracking"
                 hand-tracking-controls="hand: left; modelStyle: mesh; modelColor: #55ecff"
-                raycaster="objects: .vr-clickable; interval: 0; far: 12; showLine: false; lineColor: #4df8be; lineOpacity: 0.85"
                 visible="false"></a-entity>
       <a-entity id="right-hand-tracking"
                 hand-tracking-controls="hand: right; modelStyle: mesh; modelColor: #4df8be"
-                raycaster="objects: .vr-clickable; interval: 0; far: 12; showLine: false; lineColor: #4df8be; lineOpacity: 0.85"
                 visible="false"></a-entity>
+
+      <!-- Dedicated Hand Pointer Rays (driven by WebXR targetRaySpace with thumb/index joint fallback) -->
+      <a-entity id="left-hand-ray"
+                raycaster="objects: .vr-clickable; origin: 0 0 0; direction: 0 0 -1; near: 0.02; far: 12; showLine: false; lineColor: #55ecff; lineOpacity: 0.90"
+                visible="false"></a-entity>
+      <a-entity id="right-hand-ray"
+                raycaster="objects: .vr-clickable; origin: 0 0 0; direction: 0 0 -1; near: 0.02; far: 12; showLine: false; lineColor: #4df8be; lineOpacity: 0.90"
+                visible="false"></a-entity>
+      <a-ring id="left-hand-cursor" radius-inner="0.008" radius-outer="0.016"
+              material="color: #55ecff; shader: flat; side: double; transparent: true; opacity: 0.95"
+              visible="false"></a-ring>
+      <a-ring id="right-hand-cursor" radius-inner="0.008" radius-outer="0.016"
+              material="color: #4df8be; shader: flat; side: double; transparent: true; opacity: 0.95"
+              visible="false"></a-ring>
+      <a-sphere id="left-hand-pinch-dot" radius="0.009"
+                material="color: #55ecff; shader: flat; transparent: true; opacity: 0.72"
+                visible="false"></a-sphere>
+      <a-sphere id="right-hand-pinch-dot" radius="0.009"
+                material="color: #4df8be; shader: flat; transparent: true; opacity: 0.72"
+                visible="false"></a-sphere>
+      <a-entity id="hand-joystick-visual" visible="false">
+        <a-ring id="hand-joystick-ring" radius-inner="0.068" radius-outer="0.078"
+                material="color: #4df8be; shader: flat; side: double; transparent: true; opacity: 0.52"></a-ring>
+        <a-sphere id="hand-joystick-knob" radius="0.013"
+                  material="color: #ffffff; shader: flat; transparent: true; opacity: 0.92"></a-sphere>
+      </a-entity>
 
       <!-- Diegetic 3D HUD, In-VR Interactive Menus & Bio-Visors (Eye-relative on Camera Rig) -->
       <a-entity id="vr-cockpit-hud" visible="false">

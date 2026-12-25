@@ -1956,11 +1956,13 @@ sceneEl.dispatchEvent({ type: 'enter-vr' });
 if (handGame.xrInput.activeInputSource !== 'controllers' || rightHandTrackEl.getAttribute('visible') !== false) {
   throw new Error('FAIL: Controllers MUST override hands when any controller is connected in auto mode');
 }
-// Remove controllers, keep hand source -> Auto-switch to hand gestures
-sceneEl.xrSession = { inputSources: [{ hand: {} }, { hand: {} }] };
+// Remove controllers, keep hand source -> Auto-switch to hand gestures (even if a profileless gaze source exists!)
+sceneEl.xrSession = { inputSources: [{ hand: {} }, { hand: {} }, { targetRayMode: 'gaze', profiles: [] }] };
 handGame.xrInput.evaluateInputSources();
+const rightHandRayEl = document.getElementById('right-hand-ray');
 if (handGame.xrInput.activeInputSource !== 'hands' ||
     rightHandTrackEl.getAttribute('visible') !== true ||
+    rightHandRayEl.getAttribute('visible') !== true ||
     document.getElementById('right-hand').getAttribute('visible') !== false) {
   throw new Error('FAIL: Hand gestures must auto-activate ONLY when controllers are not found');
 }
@@ -1979,37 +1981,104 @@ if (handGame.workflowSettings.xrInputMode !== 'hands' || handGame.xrInput.active
   throw new Error('FAIL: Developer XR Input Mode setting = hands must force hand gesture mode');
 }
 
-// Test Hand Pinch UI click, Right Pinch+Drag Virtual Air-Joystick (rig-relative), & Left Pinch Pause/Skip
+// Test Hand Ray (dedicated #right-hand-ray) + Pinch UI click, Right Pinch+Drag Virtual Air-Joystick (WebXR refSpace), & Left Pinch Pause/Skip
 const vrShip3Card = document.getElementById('vr-menu-ship-3');
 vrShip3Card.setAttribute('data-vr-action', 'ship:3');
-rightHandTrackEl.dispatchEvent({ type: 'raycaster-intersection', detail: { els: [vrShip3Card] } });
+rightHandRayEl.dispatchEvent({
+  type: 'raycaster-intersection',
+  detail: { els: [vrShip3Card], intersections: [{ point: { x: 0.38, y: 0.26, z: -1.07 } }] }
+});
 rightHandTrackEl.dispatchEvent({ type: 'pinchstarted', detail: { position: { x: 0.2, y: 1.0, z: -0.4 } } });
 rightHandTrackEl.dispatchEvent({ type: 'pinchended' });
-rightHandTrackEl.dispatchEvent({ type: 'raycaster-intersection-cleared' });
+rightHandRayEl.dispatchEvent({ type: 'raycaster-intersection-cleared' });
 if (handGame.selectedShip !== '3') {
   throw new Error(`FAIL: Hand ray + pinchstarted should select Ship 3 in VR menu, got ${handGame.selectedShip}`);
 }
 
+// Verify WebXR targetRaySpace pose alignment updates #right-hand-ray directly (not stuck at 0,0,0!)
+const mockRayPose = {
+  transform: {
+    position: { x: 0.22, y: 0.08, z: -0.35 },
+    orientation: { x: 0.05, y: -0.10, z: 0.0, w: 0.9937 }
+  }
+};
+sceneEl.xrSession = {
+  inputSources: [{
+    handedness: 'right',
+    hand: {
+      get: (name) => ({ name })
+    },
+    targetRaySpace: {}
+  }]
+};
+sceneEl.renderer = {
+  xr: {
+    getFrame: () => ({
+      getPose: () => mockRayPose,
+      getJointPose: (sp) => {
+        if (sp.name === 'thumb-tip') return { transform: { position: { x: 0.21, y: 0.08, z: -0.38 } } };
+        if (sp.name === 'index-finger-tip') return { transform: { position: { x: 0.22, y: 0.09, z: -0.38 } } };
+        if (sp.name === 'wrist') return { transform: { position: { x: 0.24, y: 0.00, z: -0.25 } } };
+        return null;
+      }
+    }),
+    getReferenceSpace: () => ({})
+  }
+};
+rightHandRayEl.object3D.quaternion = { x: 0, y: 0, z: 0, w: 1, set(x, y, z, w) { this.x = x; this.y = y; this.z = z; this.w = w; } };
+handGame.xrInput.updateHandFrame();
+if (Math.abs(rightHandRayEl.object3D.position.x - 0.22) > 0.01 ||
+    Math.abs(rightHandRayEl.object3D.position.z - (-0.35)) > 0.01 ||
+    Math.abs(rightHandRayEl.object3D.quaternion.y - (-0.10)) > 0.01) {
+  throw new Error(`FAIL: #right-hand-ray must follow WebXR targetRaySpace pose, got pos=${JSON.stringify(rightHandRayEl.object3D.position)}, quat=${JSON.stringify(rightHandRayEl.object3D.quaternion)}`);
+}
+
+// Verify thumb-tip / index-finger-tip fallback ray points from pinch midpoint forward along aim vector
+const fallbackRay = handGame.xrInput.computeHandRayPoseFromJoints({
+  thumbTip: { x: 0.20, y: 0.00, z: -0.40 },
+  indexTip: { x: 0.22, y: 0.02, z: -0.40 },
+  wrist: { x: 0.22, y: -0.06, z: -0.24 }
+}, 'right', { x: 0, y: 0, z: 0 }, 0);
+if (!fallbackRay || Math.abs(fallbackRay.position.x - 0.21) > 0.001 || fallbackRay.direction.z >= -0.5) {
+  throw new Error(`FAIL: Joint fallback ray must originate at thumb/index midpoint and aim forward (-Z), got ${JSON.stringify(fallbackRay)}`);
+}
+
 // Start flight & skip warmup with Left Hand quick pinch
 handGame.startFresh();
+if (rightHandRayEl.getAttribute('visible') === true) {
+  throw new Error('FAIL: Hand ray line must hide automatically during active flight');
+}
 leftHandTrackEl.dispatchEvent({ type: 'pinchstarted', detail: { position: { x: -0.2, y: 1.0, z: -0.4 } } });
 leftHandTrackEl.dispatchEvent({ type: 'pinchended' });
 if (handGame.familiarActive) {
   throw new Error('FAIL: Left-hand pinch during Getting Familiar should skip warmup immediately');
 }
 
-// Right-hand hold pinch + move hand steers analogInput (invariant to camera rig translation)
+// Right-hand hold pinch + move uses WebXR refSpace coordinates directly (NO double-subtraction of ship/rig position!)
+handGame.xrInput.latestPinchMid.right = null;
+handGame.xrInput.latestPinchDist.right = null;
 handGame.ship.camera.position.set(1.5, 0.8, -0.15);
-rightHandTrackEl.dispatchEvent({ type: 'pinchstarted', detail: { position: { x: 1.7, y: 1.6, z: -0.4 } } });
-handGame.ship.camera.position.set(2.2, 1.1, -0.15); // simulate rig moving in world space
-rightHandTrackEl.dispatchEvent({ type: 'pinchmoved', detail: { position: { x: 2.2 + 0.2 + 0.09, y: 1.1 + 0.8 + 0.06, z: -0.4 } } });
-if (handGame.ship.analogInput.x <= 0.5 || handGame.ship.analogInput.y <= 0.3) {
-  throw new Error(`FAIL: Right-hand pinch+move air-joystick should steer analogInput rig-relatively, got (${handGame.ship.analogInput.x}, ${handGame.ship.analogInput.y})`);
+rightHandTrackEl.dispatchEvent({ type: 'pinchstarted', detail: { position: { x: 0.20, y: -0.05, z: -0.40 } } });
+// Ship moves substantially in world space while hand stays shifted +0.075m right / +0.055m up in refSpace
+handGame.ship.camera.position.set(5.2, 2.4, -0.15);
+for (let step = 0; step < 6; step++) {
+  rightHandTrackEl.dispatchEvent({ type: 'pinchmoved', detail: { position: { x: 0.275, y: 0.005, z: -0.40 } } });
 }
+if (handGame.ship.analogInput.x <= 0.70 || handGame.ship.analogInput.y <= 0.50) {
+  throw new Error(`FAIL: Right-hand pinch+move steering must NOT subtract rig position and should stay strong & smooth, got (${handGame.ship.analogInput.x}, ${handGame.ship.analogInput.y})`);
+}
+// Flicker hysteresis: transient 2.4cm drop (<= 3.6cm) must NOT cancel active steering; 4.5cm release MUST zero immediately
+handGame.xrInput.latestPinchDist.right = 0.024;
+rightHandTrackEl.dispatchEvent({ type: 'pinchended' });
+if (handGame.ship.analogInput.x <= 0.50) {
+  throw new Error(`FAIL: Transient 2.4cm pinch flicker must not cut off steering, got x=${handGame.ship.analogInput.x}`);
+}
+handGame.xrInput.latestPinchDist.right = 0.045;
 rightHandTrackEl.dispatchEvent({ type: 'pinchended' });
 if (handGame.ship.analogInput.x !== 0 || handGame.ship.analogInput.y !== 0) {
-  throw new Error('FAIL: Releasing right pinch must zero analog steering immediately');
+  throw new Error('FAIL: Releasing right pinch past hysteresis must zero analog steering immediately');
 }
+sceneEl.renderer = null;
 
 // 3. Curved Architectural Cabin & Ship-Specific Specialized Interiors (Ships 1, 2, 3)
 const spec1 = document.getElementById('vr-cabin-spec-1');
