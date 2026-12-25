@@ -410,6 +410,32 @@ body.impact #impact-flash { opacity: 1; }
   border-left: 3px solid #58d8ff;
 }
 .neuro-note strong { color: #e4f7ff; }
+.eeg-live-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.eeg-live-actions button {
+  border: 1px solid #58d8ff; border-radius: 6px; padding: 6px 8px;
+  color: #e4f7ff; background: #153c5c; font: inherit; cursor: pointer;
+}
+.eeg-live-actions button:hover { background: #245776; }
+.eeg-live-actions button:focus-visible { outline: 2px solid #9fecff; outline-offset: 2px; }
+#eeg-live-waveform {
+  display: block; width: 100%; margin-top: 6px;
+  background: #071b31; border-radius: 5px;
+}
+#eeg-live-plot small { display: block; margin-top: 3px; }
+#eeg-live-preflight { margin: 10px auto 0; color: #9ce6ff; font-size: 13px; }
+#start-button:disabled { opacity: 0.6; cursor: default; }
+#eeg-replay-picker {
+  position: relative; display: block; margin: 6px 0; padding: 8px;
+  color: #e4f7ff; border-color: #58d8ff; background: #153c5c;
+}
+#eeg-replay-picker:hover { background: #245776; }
+#eeg-replay-picker:focus-within { outline: 2px solid #9fecff; outline-offset: 2px; }
+#eeg-replay-file {
+  position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer;
+}
+#eeg-replay-clear { margin: 0 0 6px; }
+#eeg-replay-status { display: block; overflow-wrap: anywhere; }
+.nf-control input[type=range]:disabled { opacity: 0.6; cursor: default; }
 
 /* Slider Controls */
 .nf-control { margin-bottom: 14px; }

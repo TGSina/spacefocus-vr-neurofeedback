@@ -17,6 +17,44 @@ Designed for ADHD cognitive rehabilitation, it maps 5 real-time neuro-cognitive 
 3. **Mission Setup:** Select your **Spaceship** (Aegis, Vanguard, Solaris), **Cosmic Theme** (Deep Cosmos, Crimson Expanse, Amethyst Void), and **Companion** (Solo, Astro-Cat, Cyber-Drone).
 4. **Begin Flight:** Click **BEGIN FLIGHT** to launch.
 
+The local server also serves the bundled **A-Frame 1.8.0** runtime (`js/vendor/aframe-1.8.0.min.js`), so the game initializes even when the external A-Frame CDN is unavailable.
+
+### Muse 2 Live EEG Mode (Branch: `eeg-muse2`)
+
+Live EEG drives **Attention** and **Cognitive Workload** via **Muse 2 → Bluetooth / LSL → Python (`eeg/live_game.py`) → Browser**. Relaxation, Fatigue, and Distraction remain controlled by the existing game panel and gameplay logic.
+
+1. **Install Python 3.11 dependencies:**
+   ```bash
+   python -m pip install -r requirements.txt
+   ```
+   *(Optional Qt viewers in `eeg/acquisition.py` and `eeg/preprocessing*.py` also need `PyQt6==6.12.1 pyqtgraph==0.14.0`.)*
+2. **Start a Muse 2 LSL stream** (in terminal 1, typically on Windows with BLE):
+   ```bash
+   muselsl list
+   muselsl stream
+   ```
+3. **Start the live EEG server** (in terminal 2, from the repo root):
+   ```bash
+   python eeg/live_game.py
+   ```
+   Or test the full live pipeline **without a headset** using the bundled synthetic 256 Hz recording:
+   ```bash
+   python eeg/live_game.py --replay-raw examples/synthetic_eeg.csv
+   ```
+4. **Open [`http://127.0.0.1:8001/`](http://127.0.0.1:8001/)**, click **Connect Live EEG** in the right-hand panel, stay still with eyes open while the 60-window baseline completes (~52 s with clean EEG), then click **Begin Flight**. Use **Show EEG / Hide EEG** to toggle the 5-second raw waveform canvas, and **Stop Live EEG** to end capture (live CSVs are saved under `data/raw_eeg/`).
+
+### Replay a Muse 2 Recording (`.jsonl`)
+
+Export a raw Muse 2 CSV to features JSONL:
+```bash
+python eeg/extract_parameters.py examples/synthetic_eeg.csv
+```
+Then, at the top of the right-hand panel, click **Load EEG recording (.jsonl)** and open the exported `*_features.jsonl` file from `data/features/`. Replay starts at the first `ready` window and drives **Attention** and **Cognitive Workload** in sync with flight time (Pause pauses replay; Restart rewinds it). Rejected/missing windows hold the last valid scores for up to 2 seconds, then fall back to simulation defaults until valid scores resume. Click **Return to simulation** to restore manual control.
+
+> **Quest 3 Integration Note:** `eeg/live_game.py` binds to `127.0.0.1:8001` and checks `Host` in `GameHandler.local_request()`. For Meta Quest 3 WebXR, serve the static game and `/api/local-eeg` routes together behind a same-origin HTTPS reverse proxy (e.g., Caddy + `mkcert`) that forwards `Host: 127.0.0.1:8001`.
+
+See [eeg/README.md](eeg/README.md) for full signal-processing, quality-gating, and scientific notes.
+
 ---
 
 ## Core Game Concepts
@@ -94,7 +132,14 @@ The codebase cleanly separates **EEG/Signal Acquisition & Cognitive Effects (`js
 | [js/neuro/signal-acquisition.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/neuro/signal-acquisition.js) | `neuro` (EEG) | Raw cognitive signals store, simulator presets, fatigue tracking & external EEG stream API |
 | [js/neuro/neuro-effects.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/neuro/neuro-effects.js) | `neuro` (EEG) | Closed-loop EEG-to-gameplay directives (agility, fog, 2x flow, workload scaling, impulse Shield Wave) |
 | [js/neuro/neuro-panel.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/neuro/neuro-panel.js) | `neuro` (EEG) | Judge Simulation HUD controls, diagnostic readouts, presets, and keyboard shortcuts |
-| [js/neuro/neurofeedback.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/neuro/neurofeedback.js) | `neuro` (Bridge) | Coordinator facade exposing unified directives (`step()`) and stream ingestion hooks |
+| [js/neuro/live-eeg.js](js/neuro/live-eeg.js) | `neuro` (EEG) | Muse 2 local HTTP polling client, calibration gate, and 5s raw waveform canvas |
+| [js/neuro/neurofeedback.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/neuro/neurofeedback.js) | `neuro` (Bridge) | Coordinator facade exposing unified directives (`step()`), replay, live EEG lock/hold & stream hooks |
+| [js/vendor/aframe-1.8.0.min.js](js/vendor/aframe-1.8.0.min.js) | `vendor` | Bundled A-Frame 1.8.0 runtime (plus `aframe-LICENSE.txt`) for offline loading |
+| [eeg/live_game.py](eeg/live_game.py) | `eeg` (Python) | Loopback server (`127.0.0.1:8001`) serving the repo root, `/api/local-eeg`, and raw CSV recording |
+| [eeg/extract_parameters.py](eeg/extract_parameters.py) | `eeg` (Python) | Shared Welch PSD scoring pipeline & CLI exporter (raw CSV → `*_features.jsonl`) |
+| [eeg/preprocessing_v3.py](eeg/preprocessing_v3.py) | `eeg` (Python) | Causal notch + bandpass filtering, adaptive artifact screening & quality flags |
+| [examples/synthetic_eeg.csv](examples/synthetic_eeg.csv) | `examples` | Synthetic 256 Hz Muse 2 test recording for hardware-free pipeline checks |
+| [requirements.txt](requirements.txt) | `eeg` (Python) | Pinned Python 3.11 dependencies (`numpy`, `scipy`, `pylsl`, `muselsl`, `bleak`) |
 | [js/vr/ship.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/vr/ship.js) | `vr` (3D/XR) | Spaceship flight kinematics, 3 ship variants, 3D upgrades & autopilot cruise |
 | [js/vr/cockpit-fx.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/vr/cockpit-fx.js) | `vr` (3D/XR) | 3D cockpit companion animations, thruster plasma flames, Safe Dock & Shield Wave 3D FX |
 | [js/vr/asteroids.js](file:///home/sina/ARVRContent/Projects/VRNeuroFeedback/SpaceShip/js/vr/asteroids.js) | `vr` (3D/XR) | Procedural 3D obstacle field, full-corridor distribution, and anti-camping/idling targeting |

@@ -32,6 +32,7 @@ AFRAME.registerComponent('space-game', {
     };
     this.neuro.onPresetApplied = (presetName) => this.handlePresetApplied(presetName);
     this.neuro.onResetApplied = () => this.handleResetApplied();
+    this.neuro.onLiveStatus = () => this.updateFlightButton();
 
     // 3. Pre-Flight & Gameplay Configuration
     this.selectedShip = '1';
@@ -163,6 +164,14 @@ AFRAME.registerComponent('space-game', {
       familiarActive: this.familiarActive
     });
     if (state !== 'playing') this.ship.keys.clear();
+    this.updateFlightButton();
+  },
+
+  updateFlightButton: function () {
+    const live = this.neuro.live;
+    if (this.ui && this.ui.button) {
+      this.ui.button.disabled = this.state !== 'paused' && Boolean(live && live.active && !live.ready);
+    }
   },
 
   reset: function () {
@@ -210,6 +219,7 @@ AFRAME.registerComponent('space-game', {
   },
 
   startFresh: function () {
+    if (this.neuro.live && this.neuro.live.active && !this.neuro.live.ready) return;
     this.reset();
     this.setState('playing');
     this.ui.hideOverlay();
@@ -546,6 +556,7 @@ AFRAME.registerComponent('space-game', {
     if (this.state !== 'playing' || !deltaMs) return;
     const dt = Math.min(deltaMs / 1000, 0.05);
     this.elapsed += dt;
+    this.neuro.updateReplay(dt);
 
     // 1. Acquire Signals & Compute All Neurofeedback Directives
     const directives = this.neuro.step(dt, {

@@ -195,6 +195,7 @@ class NeuroPanelUI {
       const newVal = typeof this.callbacks.onAdjustRequested === 'function'
         ? this.callbacks.onAdjustRequested(param, delta)
         : this.acquisition.adjustValue(param, delta);
+      if (newVal === undefined) return null;
       const sign = delta > 0 ? '+' : '';
       return `${paramLabels[param]} ${sign}${delta.toFixed(1)} (${newVal.toFixed(2)})`;
     }

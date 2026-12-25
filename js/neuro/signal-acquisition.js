@@ -93,11 +93,12 @@ class SignalAcquisition {
     return newVal;
   }
 
-  applyPreset(name) {
+  applyPreset(name, skipKeys = []) {
     const target = this.presets[name];
     if (!target) return null;
 
     for (const [key, val] of Object.entries(target)) {
+      if (skipKeys.includes(key)) continue;
       this.values[key] = this.clamp01(val);
     }
     return target;
@@ -135,8 +136,11 @@ class SignalAcquisition {
     this.safeDockActive = false;
   }
 
-  resetValues() {
-    this.values = { ...this.defaults };
+  resetValues(skipKeys = []) {
+    for (const key of this.paramKeys) {
+      if (skipKeys.includes(key)) continue;
+      this.values[key] = this.defaults[key];
+    }
     this.resetTracking();
   }
 

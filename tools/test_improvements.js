@@ -43,6 +43,18 @@ global.document = {
         },
         attrs: {},
         listeners: {},
+        width: 296,
+        height: 152,
+        getContext() {
+          return {
+            clearRect() {},
+            beginPath() {},
+            moveTo() {},
+            lineTo() {},
+            stroke() {},
+            fillText() {}
+          };
+        },
         setAttribute(k, v) { this.attrs[k] = v; },
         getAttribute(k) { return this.attrs[k] || (k === 'visible' ? 'true' : null); },
         appendChild(child) {},
@@ -172,6 +184,7 @@ global.AFRAME = {
 require('../js/neuro/signal-acquisition.js');
 require('../js/neuro/neuro-effects.js');
 require('../js/neuro/neuro-panel.js');
+require('../js/neuro/live-eeg.js');
 require('../js/neuro/neurofeedback.js');
 require('../js/vr/audio.js');
 require('../js/vr/ship.js');
@@ -814,6 +827,194 @@ if (!waveFired) {
 console.log('PASS: Decoupled impulse control (NeuroEffectEngine -> Game -> Shield Wave) triggers cleanly');
 modGame.neuro.setSignalProvider(null);
 
-console.log('\n=======================================');
-console.log('ALL TESTS PASSED SUCCESSFULLY!');
-console.log('=======================================');
+console.log('\n--- TEST 11: MUSE 2 LIVE EEG LOCK, REPLAY TIMELINE & SHORTCUT SAFETY ---');
+(async () => {
+  const museGame = Object.create(global.__component);
+  museGame.init();
+  const neuro = museGame.neuro;
+
+  // 1. LiveEEG instance exists and starts disconnected in simulator mode
+  if (!neuro.live || neuro.live.active) {
+    throw new Error('FAIL: LiveEEG should initialize inactive');
+  }
+  if (neuro.acquisition.sourceMode !== 'simulator') {
+    throw new Error(`FAIL: Initial sourceMode should be simulator, got ${neuro.acquisition.sourceMode}`);
+  }
+
+  // 2. Live lock disables start button when calibrating, blocks startFresh, protects attention & workload
+  neuro.setShortcutsEnabled(true);
+  neuro.live.active = true;
+  neuro.live.ready = false;
+  neuro.live.manual = { attention: 0.70, cognitiveLoad: 0.40 };
+  neuro.setReplayScores({ attention: 0.62, cognitiveLoad: 0.35 }, true);
+  museGame.updateFlightButton();
+
+  if (!museGame.ui.button.disabled) {
+    throw new Error('FAIL: start-button must be disabled while live EEG is active and calibrating');
+  }
+  if (!neuro.inputs.attention.disabled || !neuro.inputs.cognitiveLoad.disabled) {
+    throw new Error('FAIL: Attention and cognitiveLoad sliders must be disabled while live EEG is active');
+  }
+  if (neuro.acquisition.sourceMode !== 'stream') {
+    throw new Error('FAIL: sourceMode must be stream while live/replay EEG locks parameters');
+  }
+
+  const stateBeforeStart = museGame.state;
+  museGame.startFresh();
+  if (museGame.state !== stateBeforeStart) {
+    throw new Error('FAIL: startFresh must return early when live EEG is active and not ready');
+  }
+
+  // Locked parameter shortcuts must safely return null instead of throwing TypeError
+  const lockedFeedback = neuro.handleKeyboardEvent({ shiftKey: false }, 'Digit1');
+  if (lockedFeedback !== null) {
+    throw new Error(`FAIL: Locked attention shortcut should return null, got ${lockedFeedback}`);
+  }
+  if (Math.abs(neuro.getAttention() - 0.62) > 0.001) {
+    throw new Error('FAIL: Locked attention value must not change on shortcut press');
+  }
+
+  // Presets & reset must preserve live attention and cognitiveLoad while updating other params
+  neuro.applyPreset('flow');
+  if (Math.abs(neuro.getAttention() - 0.62) > 0.001 || Math.abs(neuro.getCognitiveLoad() - 0.35) > 0.001) {
+    throw new Error('FAIL: applyPreset must not overwrite live attention or cognitiveLoad');
+  }
+  if (Math.abs(neuro.getRelaxation() - 0.75) > 0.001) {
+    throw new Error('FAIL: applyPreset should still update non-EEG parameter relaxation');
+  }
+
+  neuro.resetValues();
+  if (Math.abs(neuro.getAttention() - 0.62) > 0.001 || Math.abs(neuro.getCognitiveLoad() - 0.35) > 0.001) {
+    throw new Error('FAIL: resetValues must not overwrite live attention or cognitiveLoad');
+  }
+  if (Math.abs(neuro.getRelaxation() - neuro.defaults.relaxation) > 0.001) {
+    throw new Error('FAIL: resetValues should still reset non-EEG parameter relaxation');
+  }
+
+  // When live EEG becomes ready via LiveEEG.update(), start button re-enables; stop restores manual values and simulator mode
+  global.performance = global.performance || { now: () => Date.now() };
+  neuro.live.update({
+    status: 'baseline_calibration',
+    baselineWindows: 12,
+    baselineTarget: 60,
+    source: 'recording',
+    channels: ['TP9', 'AF7', 'AF8', 'TP10'],
+    quality: { TP9: 'PASS', AF7: 'PASS', AF8: 'PASS', TP10: 'PASS' },
+    parameters: { attention: null, cognitiveLoad: null }
+  });
+  if (!museGame.ui.button.disabled || neuro.live.ready) {
+    throw new Error('FAIL: start-button must stay disabled during baseline_calibration');
+  }
+  neuro.live.update({
+    status: 'ready',
+    sequence: 1,
+    baselineWindows: 60,
+    baselineTarget: 60,
+    source: 'recording',
+    channels: ['TP9', 'AF7', 'AF8', 'TP10'],
+    quality: { TP9: 'PASS', AF7: 'PASS', AF8: 'PASS', TP10: 'PASS' },
+    parameters: { attention: 0.62, cognitiveLoad: 0.35 }
+  });
+  if (museGame.ui.button.disabled || !neuro.live.ready) {
+    throw new Error('FAIL: start-button must re-enable when live EEG reports ready');
+  }
+  neuro.live.stop();
+  if (museGame.ui.button.disabled) {
+    throw new Error('FAIL: start-button must remain enabled after stopping live EEG');
+  }
+  if (Math.abs(neuro.getAttention() - 0.70) > 0.001 || Math.abs(neuro.getCognitiveLoad() - 0.40) > 0.001) {
+    throw new Error('FAIL: Stopping live EEG must restore previous manual attention & cognitiveLoad');
+  }
+  if (neuro.inputs.attention.disabled || neuro.inputs.cognitiveLoad.disabled) {
+    throw new Error('FAIL: Sliders must re-enable after stopping live EEG');
+  }
+  if (neuro.acquisition.sourceMode !== 'simulator') {
+    throw new Error('FAIL: sourceMode must return to simulator after stopping live EEG');
+  }
+  console.log('PASS: Live EEG calibration gate, slider lock, shortcut safety, and preset/reset preservation verified');
+
+  // 3. Invalid JSONL fails gracefully
+  await neuro.loadReplay({ text: async () => 'not-json' });
+  if (neuro.replay !== null || !String(neuro.replayStatus.textContent).includes('valid EEG features JSONL')) {
+    throw new Error(`FAIL: Invalid JSONL did not show expected error message (got ${neuro.replayStatus.textContent})`);
+  }
+  await neuro.loadReplay({ text: async () => JSON.stringify({ windowEndLsl: 1, status: 'warmup', parameters: { attention: null, cognitiveLoad: null } }) });
+  if (neuro.replay !== null || !String(neuro.replayStatus.textContent).includes('No ready scores')) {
+    throw new Error('FAIL: JSONL without ready frames should be rejected');
+  }
+  await neuro.loadReplay({
+    text: async () => [
+      { windowEndLsl: 10.0, status: 'ready', parameters: { attention: 0.4, cognitiveLoad: 0.6 } },
+      { windowEndLsl: 9.5, status: 'ready', parameters: { attention: 0.5, cognitiveLoad: 0.5 } }
+    ].map(x => JSON.stringify(x)).join('\n')
+  });
+  if (neuro.replay !== null || !String(neuro.replayStatus.textContent).includes('increasing EEG timestamps')) {
+    throw new Error('FAIL: Non-increasing timestamps should be rejected');
+  }
+  console.log('PASS: Invalid JSONL replay files rejected cleanly with status messages');
+
+  // 4. Valid JSONL replay timeline, 2s hold, fallback to defaults, rewind, and finish
+  const sampleJsonl = [
+    { windowEndLsl: 100.0, status: 'warmup', parameters: { attention: null, cognitiveLoad: null } },
+    { windowEndLsl: 100.5, status: 'ready', parameters: { attention: 0.88, cognitiveLoad: 0.22 } },
+    { windowEndLsl: 101.0, status: 'signal_rejected', parameters: { attention: null, cognitiveLoad: null } },
+    { windowEndLsl: 103.0, status: 'signal_rejected', parameters: { attention: null, cognitiveLoad: null } },
+    { windowEndLsl: 103.5, status: 'ready', parameters: { attention: 0.30, cognitiveLoad: 0.80 } }
+  ].map(x => JSON.stringify(x)).join('\n');
+
+  neuro.adjustParameter('attention', -0.10); // manual 0.60
+  await neuro.loadReplay({ text: async () => sampleJsonl });
+  if (!neuro.replay || neuro.replay.timeline.length !== 4) {
+    throw new Error('FAIL: Replay should start at first ready frame (4 frames remaining)');
+  }
+  if (neuro.acquisition.sourceMode !== 'stream') {
+    throw new Error('FAIL: sourceMode should be stream during active replay');
+  }
+
+  neuro.updateReplay(0.5); // t = 0.0 -> applies 0.88 / 0.22
+  if (Math.abs(neuro.getAttention() - 0.88) > 0.001 || Math.abs(neuro.getCognitiveLoad() - 0.22) > 0.001) {
+    throw new Error('FAIL: Replay did not apply first ready frame');
+  }
+  neuro.updateReplay(1.0); // t = 0.5 -> rejected, holds 0.88 / 0.22
+  if (Math.abs(neuro.getAttention() - 0.88) > 0.001) {
+    throw new Error('FAIL: Replay should hold last valid score within 2s window');
+  }
+  neuro.updateReplay(1.0); // t = 1.5 -> still holding (< 2s)
+  if (Math.abs(neuro.getAttention() - 0.88) > 0.001) {
+    throw new Error('FAIL: Replay should still hold score at 1.5s');
+  }
+  neuro.updateReplay(0.5); // t = 2.5 (>= 2.0s) -> fallback to defaults
+  if (Math.abs(neuro.getAttention() - neuro.defaults.attention) > 0.001 ||
+      Math.abs(neuro.getCognitiveLoad() - neuro.defaults.cognitiveLoad) > 0.001) {
+    throw new Error('FAIL: Replay must fall back to defaults after 2s without valid frames');
+  }
+  neuro.updateReplay(0.5); // t = 3.0 -> resumes with 0.30 / 0.80
+  if (Math.abs(neuro.getAttention() - 0.30) > 0.001 || Math.abs(neuro.getCognitiveLoad() - 0.80) > 0.001) {
+    throw new Error('FAIL: Replay did not recover on subsequent ready frame');
+  }
+  neuro.updateReplay(1.0); // t = 3.5 (>= lastTime 3.0 + 0.5) -> finishes & restores manual 0.60 / 0.40
+  if (!neuro.replay.finished || Math.abs(neuro.getAttention() - 0.60) > 0.001) {
+    throw new Error('FAIL: Replay finish must restore manual values');
+  }
+  if (neuro.acquisition.sourceMode !== 'simulator') {
+    throw new Error('FAIL: sourceMode must return to simulator after replay finishes');
+  }
+
+  // Rewind via resetTracking & clicking clearReplay during active replay
+  neuro.resetTracking();
+  if (neuro.replay.finished || neuro.replay.index !== 0) {
+    throw new Error('FAIL: resetTracking must rewind finished replay');
+  }
+  neuro.applyPreset('flow'); // non-null preset clears replay cleanly
+  if (neuro.replay !== null) {
+    throw new Error('FAIL: applyPreset must clear active replay');
+  }
+  console.log('PASS: Valid JSONL replay timeline, 2s hold, default fallback, rewind & restore verified');
+
+  console.log('\n=======================================');
+  console.log('ALL TESTS PASSED SUCCESSFULLY!');
+  console.log('=======================================');
+})().catch(err => {
+  console.error(err);
+  process.exit(1);
+});

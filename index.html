@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#030815" />
   <title>Space Focus | WebXR Neurofeedback for ADHD</title>
   <link rel="stylesheet" href="style.css" />
-  <script src="https://aframe.io/releases/1.8.0/aframe.min.js"></script>
+  <script src="js/vendor/aframe-1.8.0.min.js"></script>
 
   <!-- ===================================================================
        MODULE GROUP 1: NEUROFEEDBACK & EEG SUBSYSTEM (EEG Branch Boundary)
@@ -15,6 +15,7 @@
   <script src="js/neuro/signal-acquisition.js"></script>
   <script src="js/neuro/neuro-effects.js"></script>
   <script src="js/neuro/neuro-panel.js"></script>
+  <script src="js/neuro/live-eeg.js"></script>
   <script src="js/neuro/neurofeedback.js"></script>
 
   <!-- ===================================================================
@@ -123,9 +124,28 @@
         <span class="chevron" aria-hidden="true">⌄</span>
       </summary>
       <div class="neuro-content">
-        <p class="neuro-note">
-          <strong>Competition Simulation Panel:</strong> Manipulate cognitive inputs in real-time to evaluate neurofeedback loops without physical EEG/VR hardware.
-        </p>
+        <div class="neuro-note">
+          <strong>Live EEG</strong>
+          <div class="eeg-live-actions">
+            <button id="eeg-live-connect" type="button">Connect Live EEG</button>
+            <button id="eeg-live-toggle" type="button" aria-controls="eeg-live-plot" aria-expanded="false">Show EEG</button>
+          </div>
+          <div id="eeg-live-status" role="status">Live EEG disconnected.</div>
+          <div id="eeg-live-plot" hidden>
+            <canvas id="eeg-live-waveform" width="296" height="152" aria-label="Raw Muse EEG waveform in microvolts"></canvas>
+            <small>Raw EEG · Last 5 seconds · Auto-scaled per channel</small>
+            <small id="eeg-live-quality"></small>
+          </div>
+        </div>
+        <div class="neuro-note">
+          <strong>Recorded EEG replay</strong>
+          <label id="eeg-replay-picker" class="judge-preset-btn">
+            Load EEG recording (.jsonl)
+            <input id="eeg-replay-file" type="file" accept=".jsonl,application/x-ndjson" />
+          </label>
+          <button id="eeg-replay-clear" type="button" class="judge-preset-btn" hidden>Return to simulation</button>
+          <span id="eeg-replay-status" role="status">Simulation mode. Load an EEG features file to replay attention and workload.</span>
+        </div>
 
         <!-- Quick Shortcuts Toggle in Neuro-Panel -->
         <div class="neuro-shortcuts-toggle">
@@ -365,6 +385,7 @@
         </div>
       </div>
 
+      <p id="eeg-live-preflight" hidden></p>
       <button id="start-button" type="button">BEGIN FLIGHT <span aria-hidden="true">→</span></button>
       <p class="small-note">Amirkabir DidAfza Challenge · WebXR & A-Frame Prototype · Desktop & VR Ready</p>
     </div>
