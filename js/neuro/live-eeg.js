@@ -33,11 +33,14 @@ class LiveEEG {
     };
     this.onPageHide = () => this.stop();
     this.button?.addEventListener('click', this.onConnect);
-    this.preflightButton?.addEventListener('click', this.onConnect);
-    this.preflightSkip?.addEventListener('click', this.onSkip);
+    this.managedByConnector = typeof window !== 'undefined' && Boolean(window.UnifiedEegConnector);
+    if (!this.managedByConnector) {
+      this.preflightButton?.addEventListener('click', this.onConnect);
+      this.preflightSkip?.addEventListener('click', this.onSkip);
+      this.syncBadge('SIMULATOR', '');
+    }
     this.toggle?.addEventListener('click', this.onToggle);
     window.addEventListener('pagehide', this.onPageHide);
-    this.syncBadge('SIMULATOR', '');
   }
 
   getCalibrationProgress() {
@@ -85,10 +88,14 @@ class LiveEEG {
 
   syncButtons() {
     const label = this.active ? 'Stop Live EEG' : 'Connect Live EEG';
-    const preLabel = this.active ? 'Stop Muse 2' : 'Connect Muse 2';
+    const preLabel = this.active ? 'Stop Muse 2' : (this.managedByConnector ? 'Connect EEG' : 'Connect Muse 2');
     if (this.button) this.button.textContent = label;
-    if (this.preflightButton) this.preflightButton.textContent = preLabel;
-    if (this.preflightSkip) this.preflightSkip.hidden = !(this.active && !this.ready);
+    if (this.preflightButton && (!this.managedByConnector || !this.neuro.eegConnector || this.neuro.eegConnector.activeDevice !== 'emotiv')) {
+      this.preflightButton.textContent = preLabel;
+    }
+    if (this.preflightSkip && (!this.managedByConnector || !this.neuro.eegConnector || this.neuro.eegConnector.activeDevice !== 'emotiv')) {
+      this.preflightSkip.hidden = !(this.active && !this.ready);
+    }
   }
 
   showStatus(message) {
@@ -114,12 +121,17 @@ class LiveEEG {
     }).catch(() => {});
   }
 
-  async start() {
-    const resolved = this.resolveApiBase();
+  async start(apiBaseOverride) {
+    const resolved = apiBaseOverride !== undefined
+      ? { ok: true, base: String(apiBaseOverride || '').replace(/\/+$/, '') }
+      : this.resolveApiBase();
     if (!resolved.ok) {
       this.syncBadge('SIMULATOR', '');
       this.showStatus(resolved.error);
       return;
+    }
+    if (this.neuro.getMode && this.neuro.getMode() === 'eeg') {
+      this.neuro.setMode('sim');
     }
     this.apiBase = resolved.base;
     this.neuro.clearReplay();
@@ -137,6 +149,9 @@ class LiveEEG {
     this.contactHint = '';
     const request = {};
     this.request = request;
+    if (this.neuro.eegConnector && this.active && this.neuro.eegConnector.activeDevice === null) {
+      this.neuro.eegConnector.activeDevice = 'muse2';
+    }
     this.syncBadge('CONNECTING', 'is-calibrating');
     this.showStatus(this.apiBase ? `Connecting to EEG server (${this.apiBase})…` : 'Connecting to local EEG…');
     try {
@@ -154,7 +169,7 @@ class LiveEEG {
       }
       this.session = session;
       this.streamStatus = 'waiting';
-      this.neuro.onLiveConnected?.();
+      this.neuro.onLiveConnected?.('muse2');
       this.poll(request);
     } catch {
       if (this.request === request) {
@@ -193,6 +208,9 @@ class LiveEEG {
     if (this.quality) this.quality.textContent = '';
     this.syncBadge('SIMULATOR', '');
     this.showStatus(message);
+    if (this.neuro.eegConnector && this.neuro.eegConnector.activeDevice === 'muse2') {
+      this.neuro.eegConnector.activeDevice = null;
+    }
   }
 
   async poll(request) {
@@ -348,8 +366,10 @@ class LiveEEG {
   destroy() {
     this.stop();
     this.button?.removeEventListener('click', this.onConnect);
-    this.preflightButton?.removeEventListener('click', this.onConnect);
-    this.preflightSkip?.removeEventListener('click', this.onSkip);
+    if (!this.managedByConnector) {
+      this.preflightButton?.removeEventListener('click', this.onConnect);
+      this.preflightSkip?.removeEventListener('click', this.onSkip);
+    }
     this.toggle?.removeEventListener('click', this.onToggle);
     window.removeEventListener('pagehide', this.onPageHide);
   }

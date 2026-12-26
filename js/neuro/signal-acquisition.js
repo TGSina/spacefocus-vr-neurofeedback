@@ -58,17 +58,90 @@ class SignalAcquisition {
     this.values = { ...this.defaults };
 
     // Internal behavioral/fatigue acquisition state
+    this.mode = 'sim'; // 'sim' (manual/judge or Muse 2) | 'eeg' (EMOTIV Insight live)
+    this.latestEeg = null;
+    this.hitFatigueOffset = 0.0;
+    this.distractionBurstActive = false;
     this.consecutiveHits = 0;
     this.lastHitTime = -100;
     this.safeDockActive = false;
+    this.onModeChanged = null;
 
     // External EEG stream adapter support for parallel EEG acquisition branch
     this.sourceMode = 'simulator'; // 'simulator' | 'stream'
     this.externalProvider = null;
   }
 
+  setMode(mode) {
+    const next = mode === 'eeg' ? 'eeg' : 'sim';
+    if (this.mode === next) return false;
+    this.mode = next;
+    this.sourceMode = (next === 'eeg' || this.externalProvider) ? 'stream' : 'simulator';
+    if (next === 'sim') {
+      this.distractionBurstActive = false;
+    }
+    if (typeof this.onModeChanged === 'function') {
+      this.onModeChanged(next);
+    }
+    return true;
+  }
+
+  getMode() {
+    return this.mode;
+  }
+
+  getLatestEeg() {
+    return this.latestEeg;
+  }
+
+  applyEegSample(sample) {
+    if (!sample || typeof sample !== 'object') return false;
+    this.latestEeg = sample;
+    if (this.mode !== 'eeg') return false;
+    const p = sample.game_params;
+    if (!p) return false;
+
+    if (typeof p.attention === 'number') this.values.attention = this.clamp01(p.attention);
+    if (typeof p.relaxation === 'number') this.values.relaxation = this.clamp01(p.relaxation);
+    if (typeof p.cognitiveLoad === 'number') this.values.cognitiveLoad = this.clamp01(p.cognitiveLoad);
+    if (typeof p.fatigue_eeg === 'number') {
+      this.values.fatigue = this.clamp01(p.fatigue_eeg + this.hitFatigueOffset);
+    }
+    return true;
+  }
+
+  updateGameDistraction(elapsed, level = 1, isSafeDock = false, isFamiliar = false) {
+    if (this.mode !== 'eeg') return false;
+    let nextVal = 0.0;
+    if (!isSafeDock && !isFamiliar) {
+      const wave = 0.5 - 0.5 * Math.cos((elapsed * 2 * Math.PI) / 26.0);
+      const levelBoost = Math.min(0.22, Math.max(0, (level - 1) * 0.025));
+      nextVal = this.clamp01(0.18 + levelBoost + 0.52 * wave);
+    }
+    this.values.distractionLevel = Math.round(nextVal * 100) / 100;
+    const isBurst = this.values.distractionLevel >= 0.55;
+    const enteredBurst = isBurst && !this.distractionBurstActive;
+    this.distractionBurstActive = isBurst;
+    return enteredBurst;
+  }
+
+  decayHitFatigue(dt) {
+    if (this.mode !== 'eeg' || this.safeDockActive || this.hitFatigueOffset <= 0 || dt <= 0) {
+      return false;
+    }
+    const decayPerSec = 0.008;
+    this.hitFatigueOffset = Math.max(0.0, this.hitFatigueOffset - decayPerSec * dt);
+    const eegFat = this.latestEeg && this.latestEeg.game_params && typeof this.latestEeg.game_params.fatigue_eeg === 'number'
+      ? this.latestEeg.game_params.fatigue_eeg
+      : 0.10;
+    this.values.fatigue = this.clamp01(eegFat + this.hitFatigueOffset);
+    return true;
+  }
+
   clamp01(value) {
-    return Math.max(0, Math.min(1, Number(value) || 0));
+    const n = Number(value);
+    if (!Number.isFinite(n)) return 0;
+    return Math.max(0, Math.min(1, n));
   }
 
   resolveKey(key) {
@@ -84,6 +157,7 @@ class SignalAcquisition {
   }
 
   adjustValue(key, delta = 0.1) {
+    if (this.mode === 'eeg') this.setMode('sim');
     const resolved = this.resolveKey(key);
     if (!resolved) return undefined;
 
@@ -94,6 +168,7 @@ class SignalAcquisition {
   }
 
   applyPreset(name, skipKeys = []) {
+    if (this.mode === 'eeg') this.setMode('sim');
     const target = this.presets[name];
     if (!target) return null;
 
@@ -113,8 +188,16 @@ class SignalAcquisition {
     }
     this.lastHitTime = elapsed;
 
-    // Collisions increase fatigue
-    this.values.fatigue = Math.min(1.0, this.values.fatigue + 0.25);
+    // Collisions increase fatigue (offset-based in Emotiv LIVE mode)
+    if (this.mode === 'eeg') {
+      this.hitFatigueOffset = Math.min(0.85, this.hitFatigueOffset + 0.30);
+      const eegFat = this.latestEeg && this.latestEeg.game_params && typeof this.latestEeg.game_params.fatigue_eeg === 'number'
+        ? this.latestEeg.game_params.fatigue_eeg
+        : 0.10;
+      this.values.fatigue = this.clamp01(eegFat + this.hitFatigueOffset);
+    } else {
+      this.values.fatigue = Math.min(1.0, this.values.fatigue + 0.25);
+    }
 
     // Trigger Autopilot / Safe Dock upon 2 consecutive errors or critical fatigue (>= 0.80)
     return (this.consecutiveHits >= 2 || this.values.fatigue >= 0.80);
@@ -122,6 +205,7 @@ class SignalAcquisition {
 
   recoverFromSafeDock() {
     this.consecutiveHits = 0;
+    this.hitFatigueOffset = 0.0;
     this.values.fatigue = Math.max(0.10, this.values.fatigue - 0.50);
     this.safeDockActive = false;
   }
@@ -132,11 +216,20 @@ class SignalAcquisition {
 
   resetTracking() {
     this.consecutiveHits = 0;
+    this.hitFatigueOffset = 0.0;
+    this.distractionBurstActive = false;
     this.lastHitTime = -100;
     this.safeDockActive = false;
+    if (this.mode === 'eeg') {
+      const eegFat = this.latestEeg && this.latestEeg.game_params && typeof this.latestEeg.game_params.fatigue_eeg === 'number'
+        ? this.latestEeg.game_params.fatigue_eeg
+        : this.defaults.fatigue;
+      this.values.fatigue = this.clamp01(eegFat);
+    }
   }
 
   resetValues(skipKeys = []) {
+    if (this.mode === 'eeg') this.setMode('sim');
     for (const key of this.paramKeys) {
       if (skipKeys.includes(key)) continue;
       this.values[key] = this.defaults[key];
@@ -154,7 +247,7 @@ class SignalAcquisition {
       this.externalProvider.destroy();
     }
     this.externalProvider = provider || null;
-    this.sourceMode = this.externalProvider ? 'stream' : 'simulator';
+    this.sourceMode = (this.externalProvider || this.mode === 'eeg') ? 'stream' : 'simulator';
   }
 
   // Push preprocessed EEG biomarker scalars from WebSocket / BLE / LSL receiver

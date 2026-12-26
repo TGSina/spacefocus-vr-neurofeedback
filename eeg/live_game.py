@@ -168,7 +168,7 @@ class LiveSession:
         self.worker.join(timeout=5)
 
 
-DEFAULT_QUEST_HOSTS = ('.trycloudflare.com',)
+DEFAULT_QUEST_HOSTS = ('.trycloudflare.com', '.ts.net')
 DEFAULT_QUEST_ORIGINS = ('https://tgsina.github.io',)
 
 
@@ -239,7 +239,7 @@ class GameHandler(SimpleHTTPRequestHandler):
 
     def do_OPTIONS(self):
         request = urlsplit(self.path)
-        if not request.path.startswith('/api/local-eeg'):
+        if not (request.path.startswith('/api/local-eeg') or request.path == '/api/eeg/info'):
             self.send_response(404)
             self.end_headers()
             return
@@ -254,6 +254,19 @@ class GameHandler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         request = urlsplit(self.path)
+        if request.path == '/api/eeg/info':
+            if not self.local_request():
+                return self.send_json(403, {'error': 'Open the game on the local EEG server or allowed tunnel.'})
+            recording = self.server.capture_args[0] is not None
+            return self.send_json(200, {
+                'device': 'muse2',
+                'name': 'Muse 2',
+                'transport': 'http-poll',
+                'calibration': '60-windows',
+                'baselineTarget': BASELINE_WINDOWS,
+                'drivenParams': ['attention', 'cognitiveLoad'],
+                'mode': 'recording' if recording else 'live',
+            })
         if request.path != '/api/local-eeg':
             return super().do_GET()
         if not self.local_request():
@@ -298,7 +311,7 @@ def main():
     parser.add_argument('--output', type=Path, default=ROOT / 'data' / 'raw_eeg')
     parser.add_argument('--allow-host', action='append', default=[], help='extra allowed Host header (e.g. .trycloudflare.com)')
     parser.add_argument('--allow-origin', action='append', default=[], help='extra allowed CORS Origin (e.g. https://tgsina.github.io)')
-    parser.add_argument('--quest-tunnel', action='store_true', help='allow *.trycloudflare.com hosts and https://tgsina.github.io CORS origin')
+    parser.add_argument('--quest-tunnel', action='store_true', help='allow *.trycloudflare.com and *.ts.net hosts plus https://tgsina.github.io CORS origin')
     args = parser.parse_args()
     if not np.isfinite(args.replay_speed) or args.replay_speed <= 0:
         parser.error('--replay-speed must be positive')

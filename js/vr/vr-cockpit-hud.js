@@ -210,13 +210,16 @@ class VRCockpitHUD {
     const fatPct = Math.round((nv.fatigue ?? 0.15) * 100);
     const distPct = Math.round((nv.distractionLevel ?? 0.30) * 100);
     const isStream = eegSourceMode === 'stream';
+    const isEmotiv = Boolean(eegCalibration && eegCalibration.device === 'emotiv' && eegCalibration.active);
     const liveCalib = Boolean(familiarActive && calibrationMode === 'eeg' && eegCalibration && eegCalibration.active);
-    const calibTarget = (eegCalibration && eegCalibration.target > 0) ? eegCalibration.target : 60;
+    const calibTarget = (eegCalibration && eegCalibration.target > 0) ? eegCalibration.target : (isEmotiv ? 100 : 60);
     const calibWindows = eegCalibration ? Math.max(0, Math.min(calibTarget, eegCalibration.windows || 0)) : 0;
-    const calibPct = Math.round((calibWindows / calibTarget) * 100);
+    const calibPct = isEmotiv
+      ? Math.round(Math.max(0, Math.min(100, (eegCalibration && eegCalibration.progressPct) ?? calibWindows)))
+      : Math.round((calibWindows / calibTarget) * 100);
     const eegLabel = (liveCalib && !eegCalibration.ready)
-      ? `CALIB ${calibWindows}/${calibTarget} (${calibPct}%)`
-      : (isStream ? 'LIVE EEG STREAM' : 'SIMULATOR');
+      ? (isEmotiv ? `EMOTIV CAL ${calibPct}%` : `CALIB ${calibWindows}/${calibTarget} (${calibPct}%)`)
+      : (isEmotiv ? 'EMOTIV LIVE STREAM' : (isStream ? 'LIVE EEG STREAM' : 'SIMULATOR'));
     const eegStripSummary = `EEG: ${eegLabel} · ATT ${attPct}% · REL ${relPct}% · LOAD ${loadPct}% · FAT ${fatPct}% · DIST ${distPct}%`;
 
     // Sync DOM text fallback nodes (readable in headless tests & non-canvas fallback)
@@ -292,7 +295,24 @@ class VRCockpitHUD {
       if (calibrationMode === 'eeg') {
         if (eegCalibration && eegCalibration.active) {
           const st = eegCalibration.status;
-          if (st === 'waiting') {
+          if (isEmotiv) {
+            if (st === 'waiting') {
+              alertValue = `EMOTIV CALIBRATION · WAITING FOR HEADSET · ${finishHint}`;
+              alertColor = '#ffd166';
+            } else if (st === 'baseline_calibration') {
+              alertValue = `EMOTIV RESTING CALIBRATION · ${calibPct}% · KEEP STILL`;
+              alertColor = '#9b8aff';
+            } else if (st === 'ready' && eegCalibration.calibrated) {
+              alertValue = `EMOTIV BASELINE LOCKED · LAUNCHING FLIGHT`;
+              alertColor = '#4df8be';
+            } else if (st === 'server_lost' || st === 'error') {
+              alertValue = `EMOTIV INTERRUPTED · ${finishHint}`;
+              alertColor = '#ffb347';
+            } else {
+              alertValue = `EMOTIV LIVE · CLICK CAL 20s OR ${finishHint}`;
+              alertColor = '#4df8be';
+            }
+          } else if (st === 'waiting') {
             alertValue = `EEG CALIBRATION · WAITING FOR MUSE 2 (${calibWindows}/${calibTarget}) · ${finishHint}`;
             alertColor = '#ffd166';
           } else if (st === 'warmup' || st === 'artifact_calibration') {

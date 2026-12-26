@@ -224,6 +224,9 @@ require('../js/neuro/signal-acquisition.js');
 require('../js/neuro/neuro-effects.js');
 require('../js/neuro/neuro-panel.js');
 require('../js/neuro/live-eeg.js');
+require('../js/neuro/eeg-bridge.js');
+require('../js/neuro/telemetry.js');
+require('../js/neuro/eeg-connector.js');
 require('../js/neuro/neurofeedback.js');
 require('../js/vr/platform-detector.js');
 require('../js/vr/xr-input.js');
@@ -2445,6 +2448,235 @@ console.log('\n--- TEST 19: MUSE 2 LIVE EEG + QUEST 3 INTEGRATION (FIRST-PAGE UR
   sceneEl.dispatchEvent({ type: 'exit-vr' });
   calGame.remove();
   console.log('PASS: Muse 2 top-of-page card & 60-window obstacle-free 360° VR calibration flow verified!');
+
+  console.log('\n--- TEST 21: UNIFIED AUTO-DETECT (MUSE 2 + EMOTIV), EMOTIV VR CALIBRATION, TELEMETRY & LOAD BENCHMARK ---');
+  const origFetch = global.fetch;
+  const origAbortTimeout = global.AbortSignal && global.AbortSignal.timeout;
+  if (!global.AbortSignal) global.AbortSignal = {};
+  global.AbortSignal.timeout = () => undefined;
+
+  const uGame = Object.create(global.__component);
+  uGame.init();
+  const uConn = uGame.eegConnector;
+  const uNeuro = uGame.neuro;
+  if (!uConn || !uGame.telemetry || !uGame.eegBridge) {
+    throw new Error('FAIL: UnifiedEegConnector, GameTelemetryRecorder, and EmotivBridgeClient must be initialized on game');
+  }
+
+  // 1. Endpoint resolver & mixed-content guards (http:// and ws:// blocked on https://)
+  const savedLoc = global.window.location;
+  if (uConn.resolveEndpoint('').base !== '' || uConn.resolveEndpoint('').kind !== 'http') {
+    throw new Error('FAIL: Blank endpoint must resolve to same-origin HTTP');
+  }
+  if (uConn.resolveEndpoint('https://demo.ts.net/').base !== 'https://demo.ts.net') {
+    throw new Error('FAIL: HTTPS Tailscale URL should strip trailing slash');
+  }
+  if (uConn.resolveEndpoint('wss://demo.ts.net/ws').kind !== 'ws') {
+    throw new Error('FAIL: wss:// endpoint should resolve to kind=ws');
+  }
+  global.window.location = { protocol: 'https:' };
+  if (uConn.resolveEndpoint('http://127.0.0.1:8001').ok !== false ||
+      uConn.resolveEndpoint('ws://127.0.0.1:8765').ok !== false) {
+    throw new Error('FAIL: Plain http:// and ws:// must be blocked on https:// pages');
+  }
+  global.window.location = savedLoc;
+
+  // 2. Auto-detect Muse 2 via /api/eeg/info and 404 backward-compat fallback
+  const fetchCalls = [];
+  let mockMode = 'muse2';
+  let mockEmotivSample = null;
+  let mockPacketSeq = 1;
+  global.fetch = async (url) => {
+    fetchCalls.push(String(url));
+    if (String(url).endsWith('/api/eeg/info')) {
+      if (mockMode === '404') return { ok: false, status: 404, json: async () => ({}) };
+      if (mockMode === 'muse2') return { ok: true, status: 200, json: async () => ({ device: 'muse2', transport: 'http-poll', baselineTarget: 60 }) };
+      return { ok: true, status: 200, json: async () => ({ device: 'emotiv', transport: 'http-poll', mode: 'demo', calibration: '20s' }) };
+    }
+    if (String(url).endsWith('/api/local-eeg/start')) {
+      return { ok: true, status: 200, json: async () => ({ session: 'sess-123' }) };
+    }
+    if (String(url).includes('/api/local-eeg/calibrate')) {
+      return { ok: true, status: 200, json: async () => ({ ok: true }) };
+    }
+    if (String(url).includes('/api/local-eeg/event')) {
+      return { ok: true, status: 200, json: async () => ({ ok: true }) };
+    }
+    if (String(url).includes('/api/local-eeg/stop')) {
+      return { ok: true, status: 200, json: async () => ({ ok: true }) };
+    }
+    if (String(url).includes('/api/local-eeg?session=')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          status: 'ready',
+          source: 'demo',
+          packetSeq: mockPacketSeq,
+          packetRateHz: 4.0,
+          sample: mockEmotivSample
+        })
+      };
+    }
+    return { ok: false, status: 404, json: async () => ({}) };
+  };
+
+  mockMode = 'muse2';
+  const museRes = await uConn.connect('https://muse-demo.ts.net');
+  if (!museRes.ok || museRes.device !== 'muse2' || !uNeuro.live.active || uConn.activeDevice !== 'muse2') {
+    throw new Error(`FAIL: /api/eeg/info device=muse2 must route to LiveEEG, got ${JSON.stringify(museRes)}`);
+  }
+  uConn.stop();
+
+  mockMode = '404';
+  const fallbackRes = await uConn.connect('https://legacy-muse.ts.net');
+  if (!fallbackRes.ok || fallbackRes.device !== 'muse2' || !uNeuro.live.active) {
+    throw new Error(`FAIL: HTTP 404 on /api/eeg/info must fall back to Muse 2 LiveEEG, got ${JSON.stringify(fallbackRes)}`);
+  }
+  uConn.stop();
+
+  // 3. Auto-detect Emotiv Insight over HTTP tunnel + sample ingestion + CAL 20s in 360° VR
+  mockMode = 'emotiv';
+  mockEmotivSample = {
+    timestamp_iso: '2026-12-26T10:00:00.000',
+    is_calibrating: false,
+    calibrated: false,
+    cal_progress: 0,
+    baseline_source: 'NONE',
+    artifact_status: 'BLINK_AF',
+    pz_is_frozen: false,
+    pz_artifact_status: 'CLEAN',
+    game_params: { attention: 0.82, relaxation: 0.71, cognitiveLoad: 0.44, fatigue_eeg: 0.18 },
+    metrics: { pz_alpha: 1.25, pz_alpha_log_z: 0.4 },
+    bands: { 'Pz/alpha': 1.25, 'Pz/theta': 0.55 }
+  };
+  uGame.reset();
+  sceneEl.dispatchEvent({ type: 'enter-vr' });
+  const emRes = await uConn.connect('https://emotiv-demo.ts.net');
+  if (!emRes.ok || emRes.device !== 'emotiv' || uConn.activeDevice !== 'emotiv' ||
+      uNeuro.getMode() !== 'eeg' || uGame.calibrationMode !== 'eeg' ||
+      document.getElementById('eeg-preflight-cal').hidden !== false) {
+    throw new Error(`FAIL: Emotiv auto-detect must activate eeg mode, calibrationMode=eeg & show CAL 20s (res=${JSON.stringify(emRes)}, mode=${uNeuro.getMode()}, calMode=${uGame.calibrationMode})`);
+  }
+  if (Math.abs(uNeuro.getAttention() - 0.82) > 0.001 || Math.abs(uNeuro.getCognitiveLoad() - 0.44) > 0.001 ||
+      !String(document.getElementById('eeg-floating-badge').textContent).includes('Pz OK')) {
+    throw new Error(`FAIL: Emotiv sample ingestion must drive neuro values and Pz-OK badge (att=${uNeuro.getAttention()}, badge='${document.getElementById('eeg-floating-badge').textContent}')`);
+  }
+
+  // Trigger CAL 20s -> obstacle-free 360° VR -> progress 50% -> auto-launch on calibrated:true
+  await uConn.requestCalibration();
+  if (uGame.ui.button.disabled || !String(uGame.ui.button.textContent).includes('CALIBRATION')) {
+    throw new Error(`FAIL: Emotiv CAL 20s in eeg mode must show ENTER EEG CALIBRATION, got disabled=${uGame.ui.button.disabled}, text='${uGame.ui.button.textContent}'`);
+  }
+  uGame.startFresh();
+  uConn.handleEmotivSample({
+    ...mockEmotivSample,
+    is_calibrating: true,
+    calibrated: false,
+    cal_progress: 50
+  }, true);
+  uGame.tick(1000, 50);
+  const emTrack = document.getElementById('familiar-progress-track');
+  const emFill = document.getElementById('familiar-progress-fill');
+  const emTitle = document.getElementById('familiar-title');
+  const emVrStrip = document.getElementById('vr-hud-eeg-strip');
+  if (!uGame.familiarActive || uGame.asteroids.asteroids.length !== 0 ||
+      emTrack.hidden !== false || emFill.style.width !== '50%' ||
+      !String(emTitle.textContent).includes('EMOTIV') ||
+      !String(emVrStrip.getAttribute('value')).includes('EMOTIV CAL 50%')) {
+    throw new Error(`FAIL: Emotiv 50% VR calibration mismatch (familiar=${uGame.familiarActive}, asteroids=${uGame.asteroids.asteroids.length}, width=${emFill.style.width}, title='${emTitle.textContent}', strip='${emVrStrip.getAttribute('value')}')`);
+  }
+
+  uConn.handleEmotivSample({
+    ...mockEmotivSample,
+    is_calibrating: false,
+    calibrated: true,
+    cal_progress: 100,
+    baseline_source: 'SESSION',
+    artifact_status: 'CLEAN'
+  }, true);
+  uGame.tick(1050, 50);
+  if (uGame.familiarActive || uGame.asteroids.asteroids.length < 1 ||
+      !String(uGame.vrHud.lastAlertString).includes('EMOTIV BASELINE LOCKED')) {
+    throw new Error(`FAIL: Completing Emotiv 20s cal must auto-launch flight corridor (familiar=${uGame.familiarActive}, asteroids=${uGame.asteroids.asteroids.length}, alert='${uGame.vrHud.lastAlertString}')`);
+  }
+
+  // 4. Emotiv hitFatigueOffset + decay + game-driven distraction + manual override -> sim
+  uGame.elapsed = 10.0;
+  uGame.lastImpact = -100;
+  uGame.recoveryGraceRemaining = 0;
+  const fatBefore = uNeuro.getFatigue();
+  uGame.onHit();
+  if (Math.abs(uNeuro.acquisition.hitFatigueOffset - 0.30) > 0.001 || uNeuro.getFatigue() <= fatBefore + 0.25) {
+    throw new Error(`FAIL: Collision in Emotiv eeg mode must add +0.30 hitFatigueOffset (offset=${uNeuro.acquisition.hitFatigueOffset}, fat=${uNeuro.getFatigue()})`);
+  }
+  uNeuro.acquisition.decayHitFatigue(10.0);
+  if (uNeuro.acquisition.hitFatigueOffset >= 0.29) {
+    throw new Error(`FAIL: hitFatigueOffset should decay over time, got ${uNeuro.acquisition.hitFatigueOffset}`);
+  }
+  uNeuro.updateGameDistraction(13.0, 2, false, false); // wave peak near 13s
+  if (uNeuro.getDistractionLevel() < 0.65) {
+    throw new Error(`FAIL: Emotiv game-driven distraction wave should peak >= 0.65 at 13s, got ${uNeuro.getDistractionLevel()}`);
+  }
+
+  // 5. 80-column CSV Telemetry Recorder verification
+  uGame.telemetry.start(uGame.getTelemetrySnapshot());
+  uGame.logTelemetryEvent('KEY_PRESS', 'W');
+  uGame.telemetry.recordTick(uGame.getTelemetrySnapshot());
+  const csvResult = uGame.telemetry.stop(uGame.getTelemetrySnapshot(), false);
+  const headerCols = csvResult.csvText.split('\r\n')[0].split(',');
+  if (headerCols.length !== 80 || headerCols[78] !== 'pz_is_frozen' || headerCols[79] !== 'pz_artifact_status' ||
+      !csvResult.csvText.includes('KEY_PRESS') || !csvResult.csvText.includes('EEG_LIVE')) {
+    throw new Error(`FAIL: Telemetry CSV must have 80 cols ending with pz_is_frozen,pz_artifact_status (len=${headerCols.length}, tail=${headerCols.slice(-2)})`);
+  }
+
+  // Manual override switches Emotiv eeg mode back to sim
+  uNeuro.adjustParameter('attention', -0.10);
+  if (uNeuro.getMode() !== 'sim') {
+    throw new Error(`FAIL: Manual parameter adjustment must switch Emotiv mode back to sim, got ${uNeuro.getMode()}`);
+  }
+
+  // 6. Cognitive Load Benchmark (REST -> EASY -> RATE -> HARD -> RATE -> REST, no Safe Dock/Breach, cleanup)
+  uGame.startLoadBenchmark('E->H');
+  if (!uGame.loadBench.active || uGame.loadBench.phase !== 'LOAD_REST_1' || !uGame.telemetry.isRecording) {
+    throw new Error(`FAIL: startLoadBenchmark must enter LOAD_REST_1 and auto-record CSV (active=${uGame.loadBench.active}, phase=${uGame.loadBench.phase})`);
+  }
+  uGame.advanceLoadBenchPhase(); // LOAD_EASY
+  const easyMods = uGame.getLoadBenchModifiers();
+  if (uGame.loadBench.phase !== 'LOAD_EASY' || easyMods.density !== 1 || easyMods.steering !== 0.75 || easyMods.distraction !== 0) {
+    throw new Error(`FAIL: LOAD_EASY modifiers incorrect: ${JSON.stringify(easyMods)}`);
+  }
+  uGame.advanceLoadBenchPhase(); // LOAD_RATE_EASY
+  uGame.submitLoadRating(3);     // -> LOAD_HARD
+  const hardMods = uGame.getLoadBenchModifiers();
+  if (uGame.loadBench.phase !== 'LOAD_HARD' || hardMods.density !== 3 || hardMods.steering !== 0.75 || hardMods.distraction !== 0.80) {
+    throw new Error(`FAIL: LOAD_HARD modifiers incorrect: ${JSON.stringify(hardMods)}`);
+  }
+  uGame.hits = 4;
+  uGame.lastImpact = -100;
+  uGame.recoveryGraceRemaining = 0;
+  uGame.onHit();
+  if (uGame.state !== 'playing' || uGame.safeDockActive || uGame.loadBench.stats.hardHits !== 1) {
+    throw new Error(`FAIL: Hits during Load Benchmark must NEVER trigger Breach or Safe Dock (state=${uGame.state}, safeDock=${uGame.safeDockActive}, hardHits=${uGame.loadBench.stats.hardHits})`);
+  }
+  uGame.cancelLoadBenchmark('test done');
+  if (uGame.loadBench.active || uGame.loadBench.intervalId !== null || uGame.telemetry.isRecording) {
+    throw new Error('FAIL: cancelLoadBenchmark must clear timer, deactivate benchmark, and stop auto-recording');
+  }
+
+  // Verify sendGameEvent was called via HTTP during benchmark & hit
+  if (!fetchCalls.some(u => u.includes('/api/local-eeg/event'))) {
+    throw new Error('FAIL: Emotiv HTTP game events must POST to /api/local-eeg/event');
+  }
+
+  uConn.stop();
+  sceneEl.dispatchEvent({ type: 'exit-vr' });
+  uGame.remove();
+  global.fetch = origFetch;
+  if (origAbortTimeout) global.AbortSignal.timeout = origAbortTimeout;
+  else delete global.AbortSignal.timeout;
+
+  console.log('PASS: Unified Auto-Detect (Muse 2 + Emotiv), Emotiv 20s VR cal, 80-col CSV & Load Benchmark verified!');
 
   console.log('\n=======================================');
   console.log('ALL TESTS PASSED SUCCESSFULLY!');

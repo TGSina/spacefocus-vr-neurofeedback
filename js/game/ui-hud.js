@@ -631,27 +631,48 @@ class GameHudUI {
     }
 
     if (liveCalibActive) {
-      const target = Number.isFinite(eegCalib.target) && eegCalib.target > 0 ? eegCalib.target : 60;
+      const isEmotiv = eegCalib.device === 'emotiv';
+      const target = Number.isFinite(eegCalib.target) && eegCalib.target > 0 ? eegCalib.target : (isEmotiv ? 100 : 60);
       const windows = Number.isFinite(eegCalib.windows) ? Math.max(0, Math.min(target, eegCalib.windows)) : 0;
-      const pct = Math.round((windows / target) * 100);
+      const pct = isEmotiv
+        ? Math.round(Math.max(0, Math.min(100, eegCalib.progressPct ?? windows)))
+        : Math.round((windows / target) * 100);
       const st = eegCalib.status;
-      const needsFit = st === 'signal_rejected' || st === 'invalid_spectrum';
-      let subText = `Look around 360° freely with zero obstacles — Collecting clean windows (${windows}/${target})`;
-      if (st === 'waiting') {
-        subText = 'Waiting for Muse 2 EEG stream — No obstacles will spawn until calibration finishes';
-      } else if (st === 'warmup' || st === 'artifact_calibration') {
-        subText = 'Checking signal quality — Keep still and blink normally while exploring 360° space';
-      } else if (needsFit) {
-        subText = `${eegCalib.contactHint || 'Keep still for clean EEG'} — Waiting for clean windows (${windows}/${target})`;
-      } else if (st === 'server_lost' || st === 'error' || st === 'ended') {
-        subText = eegCalib.message || 'EEG stream interrupted — Still obstacle-free; reconnect or press Space to launch';
-      } else if (st === 'ready') {
-        subText = 'Baseline locked! Entering asteroid corridor…';
-      }
-      if (this.familiarSub) this.familiarSub.textContent = subText;
-      if (this.familiarCountdownLabel) this.familiarCountdownLabel.textContent = 'CLEAN WINDOWS:';
-      if (this.familiarCountdownSec) {
-        this.familiarCountdownSec.textContent = `${windows} / ${target} (${pct}%) · ${Math.floor(Math.max(0, elapsedSec))}s`;
+      const needsFit = st === 'signal_rejected' || st === 'invalid_spectrum' || !!eegCalib.contactHint;
+
+      if (isEmotiv) {
+        if (this.familiarTitle) {
+          this.familiarTitle.textContent = '✦ EMOTIV INSIGHT · 20s RESTING CALIBRATION ✦';
+        }
+        let subText = `Look around 360° freely with zero obstacles — Emotiv resting calibration (${pct}%)`;
+        if (st === 'waiting') subText = 'Waiting for Emotiv Insight headset stream — zero obstacles yet.';
+        else if (st === 'ready' && !eegCalib.calibrated) subText = 'Emotiv live! Click CAL 20s to calibrate baseline, or press Space to launch.';
+        else if (st === 'ready' && eegCalib.calibrated) subText = 'Emotiv baseline locked! Launching asteroid corridor…';
+        else if (needsFit) subText = `${eegCalib.contactHint} — keep still, jaw loose (${pct}%).`;
+        else if (st === 'server_lost' || st === 'error') subText = eegCalib.message || 'Emotiv stream interrupted — press Space to launch.';
+        if (this.familiarSub) this.familiarSub.textContent = subText;
+        if (this.familiarCountdownLabel) this.familiarCountdownLabel.textContent = 'EMOTIV CALIBRATION:';
+        if (this.familiarCountdownSec) {
+          this.familiarCountdownSec.textContent = `${pct}% · ${Math.floor(Math.max(0, elapsedSec))}s`;
+        }
+      } else {
+        let subText = `Look around 360° freely with zero obstacles — Collecting clean windows (${windows}/${target})`;
+        if (st === 'waiting') {
+          subText = 'Waiting for Muse 2 EEG stream — No obstacles will spawn until calibration finishes';
+        } else if (st === 'warmup' || st === 'artifact_calibration') {
+          subText = 'Checking signal quality — Keep still and blink normally while exploring 360° space';
+        } else if (needsFit) {
+          subText = `${eegCalib.contactHint || 'Keep still for clean EEG'} — Waiting for clean windows (${windows}/${target})`;
+        } else if (st === 'server_lost' || st === 'error' || st === 'ended') {
+          subText = eegCalib.message || 'EEG stream interrupted — Still obstacle-free; reconnect or press Space to launch';
+        } else if (st === 'ready') {
+          subText = 'Baseline locked! Entering asteroid corridor…';
+        }
+        if (this.familiarSub) this.familiarSub.textContent = subText;
+        if (this.familiarCountdownLabel) this.familiarCountdownLabel.textContent = 'CLEAN WINDOWS:';
+        if (this.familiarCountdownSec) {
+          this.familiarCountdownSec.textContent = `${windows} / ${target} (${pct}%) · ${Math.floor(Math.max(0, elapsedSec))}s`;
+        }
       }
       if (this.familiarProgressTrack) this.familiarProgressTrack.hidden = false;
       if (this.familiarProgressFill) {

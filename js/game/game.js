@@ -113,6 +113,7 @@ AFRAME.registerComponent('space-game', {
     this.neuro.onResetApplied = () => this.handleResetApplied();
     this.neuro.onLiveStatus = () => {
       this.updateFlightButton();
+      this.updateEegUi();
       if (this.state && this.passed !== undefined) {
         this.updateHud();
       }
@@ -121,7 +122,56 @@ AFRAME.registerComponent('space-game', {
       if (this.state === 'ready' && this.calibrationMode !== 'eeg') {
         this.applyCalibrationModeSelection('eeg');
       }
+      this.updateEegUi();
     };
+    this.neuro.onModeChanged = (mode) => this.handleNeuroModeChanged(mode);
+
+    // 2.5. Unified Auto-Detect EEG Connector (Muse 2 + Emotiv), Emotiv WS Bridge, 80-col CSV Telemetry & Load Benchmark
+    this.csvRecToggleBtn = document.getElementById('csv-rec-toggle');
+    this.telemetry = window.GameTelemetryRecorder
+      ? new window.GameTelemetryRecorder(this.csvRecToggleBtn, 0.125)
+      : null;
+
+    this.eegFloatingBadge = document.getElementById('eeg-floating-badge');
+    this.eegLiveToggle = document.getElementById('eeg-live-panel-toggle');
+    this.eegWsUrlInput = document.getElementById('eeg-ws-url');
+    this.eegConnectBtn = document.getElementById('eeg-connect-btn');
+    this.eegCalBtn = document.getElementById('eeg-cal-btn');
+    this.eegConnState = document.getElementById('eeg-conn-state');
+    this.eegMetaLine = document.getElementById('eeg-meta-line');
+    this._wasEegCalibrating = false;
+    this.eegBridge = window.EmotivBridgeClient
+      ? new window.EmotivBridgeClient({
+          url: (this.eegWsUrlInput && this.eegWsUrlInput.value) ? this.eegWsUrlInput.value : 'ws://127.0.0.1:8765',
+          onSample: (sample) => this.handleEegSample(sample),
+          onStatusChange: (status, detail) => this.handleEegStatus(status, detail)
+        })
+      : null;
+    this.eegConnector = window.UnifiedEegConnector
+      ? new window.UnifiedEegConnector(this.neuro, this.eegBridge)
+      : null;
+    this.neuro.eegConnector = this.eegConnector;
+
+    this.loadBench = {
+      active: false,
+      order: 'E->H',
+      queue: [],
+      phase: '',
+      timeRemaining: 0,
+      intervalId: null,
+      lastTickMs: 0,
+      stats: { easyHits: 0, hardHits: 0, easyPassed: 0, hardPassed: 0, rateEasy: '', rateHard: '' },
+      startedAutoRec: false
+    };
+    this.loadBenchBanner = document.getElementById('load-bench-banner');
+    this.loadBenchPhaseEl = document.getElementById('load-bench-phase');
+    this.loadBenchTimerEl = document.getElementById('load-bench-timer');
+    this.loadBenchSubEl = document.getElementById('load-bench-sub');
+    this.loadBenchCrosshair = document.getElementById('load-bench-crosshair');
+    this.loadBenchRating = document.getElementById('load-bench-rating');
+    this.loadBenchCancelBtn = document.getElementById('load-bench-cancel');
+    this.loadBenchOrderPanel = document.getElementById('load-bench-order-panel');
+    this.loadBenchStartPanel = document.getElementById('load-bench-start-panel');
 
     // 3. Pre-Flight & Gameplay Configuration
     this.selectedShip = '1';
@@ -278,7 +328,27 @@ AFRAME.registerComponent('space-game', {
         ArrowUp: 'UP', ArrowDown: 'DOWN', ArrowLeft: 'LEFT', ArrowRight: 'RIGHT',
         KeyP: 'P', KeyR: 'R', KeyK: 'K'
       };
-      if (labels[code]) this.ui.setLastKey(labels[code]);
+      if (labels[code]) {
+        this.ui.setLastKey(labels[code]);
+        if (this.telemetry && this.state === 'playing') {
+          this.telemetry.recordEvent(this.getTelemetrySnapshot(), 'KEY_PRESS', labels[code]);
+        }
+      }
+
+      if (code === 'Escape' && this.loadBench && this.loadBench.active) {
+        if (event.preventDefault) event.preventDefault();
+        this.cancelLoadBenchmark('Cancelled by Escape');
+        return;
+      }
+      if (this.loadBench && this.loadBench.active &&
+          (this.loadBench.phase === 'LOAD_RATE_EASY' || this.loadBench.phase === 'LOAD_RATE_HARD')) {
+        const digitMatch = /^Digit([1-9])$/.exec(code || '');
+        if (digitMatch) {
+          if (event.preventDefault) event.preventDefault();
+          this.submitLoadRating(Number(digitMatch[1]));
+          return;
+        }
+      }
 
       if (code === 'KeyR') {
         if (event.preventDefault) event.preventDefault();
@@ -334,6 +404,537 @@ AFRAME.registerComponent('space-game', {
     this.applyVrViewSelection(this.selectedVrView);
     this.reset();
     this.applyWorkflowSettings();
+
+    this.onCsvRecClick = () => {
+      this.sound.init();
+      this.sound.resume();
+      if (this.telemetry) {
+        this.telemetry.toggle(this.getTelemetrySnapshot());
+      }
+      if (this.csvRecToggleBtn && this.csvRecToggleBtn.blur) {
+        this.csvRecToggleBtn.blur();
+      }
+    };
+    if (this.csvRecToggleBtn) {
+      this.csvRecToggleBtn.addEventListener('click', this.onCsvRecClick);
+    }
+    this.setupEmotivPanelControls();
+    this.setupLoadBenchControls();
+  },
+
+  setupEmotivPanelControls: function () {
+    if (this.eegLiveToggle) {
+      this.eegLiveToggle.addEventListener('change', (e) => {
+        const enable = !!(e && e.target ? e.target.checked : this.eegLiveToggle.checked);
+        if (enable) {
+          this.neuro.setMode('eeg');
+          if (this.eegBridge && !this.eegBridge.isConnected()) {
+            const url = this.eegWsUrlInput && this.eegWsUrlInput.value ? this.eegWsUrlInput.value.trim() : 'ws://127.0.0.1:8765';
+            if (this.eegConnector) {
+              this.eegConnector.connect(url);
+            } else {
+              this.eegBridge.connect(url);
+            }
+          }
+        } else {
+          this.neuro.setMode('sim');
+        }
+        this.updateEegUi();
+      });
+    }
+    if (this.eegConnectBtn) {
+      this.eegConnectBtn.addEventListener('click', () => {
+        if (!this.eegBridge) return;
+        const wsActive = this.eegBridge.isConnected() || this.eegBridge.status === 'connecting';
+        if (wsActive) {
+          if (this.eegConnector && this.eegConnector.activeDevice === 'emotiv-ws') {
+            this.eegConnector.stop('Emotiv WebSocket disconnected.');
+          } else {
+            this.eegBridge.disconnect();
+          }
+        } else {
+          const url = this.eegWsUrlInput && this.eegWsUrlInput.value ? this.eegWsUrlInput.value.trim() : 'ws://127.0.0.1:8765';
+          if (this.eegConnector) {
+            this.eegConnector.connect(url);
+          } else {
+            this.eegBridge.connect(url);
+          }
+        }
+        if (this.eegConnectBtn.blur) this.eegConnectBtn.blur();
+      });
+    }
+    if (this.eegCalBtn) {
+      this.eegCalBtn.addEventListener('click', () => {
+        let started = false;
+        if (this.eegConnector && (this.eegConnector.activeDevice === 'emotiv' || this.eegConnector.activeDevice === 'emotiv-ws')) {
+          this.eegConnector.requestCalibration();
+          started = true;
+        } else if (this.eegBridge && this.eegBridge.requestCalibration()) {
+          started = true;
+        }
+        if (started) {
+          this.logTelemetryEvent('EEG_CAL_START', '20s resting calibration');
+          this.sendActiveEegEvent('EEG_CAL_START', '20s');
+        }
+        if (this.eegCalBtn.blur) this.eegCalBtn.blur();
+      });
+    }
+    this.updateEegUi();
+  },
+
+  sendActiveEegEvent: function (eventType, detail = '') {
+    if (this.eegConnector && (this.eegConnector.activeDevice === 'emotiv' || this.eegConnector.activeDevice === 'emotiv-ws')) {
+      return this.eegConnector.sendGameEvent(eventType, detail);
+    }
+    if (this.eegBridge) {
+      return this.eegBridge.sendGameEvent(eventType, detail);
+    }
+    return false;
+  },
+
+  handleNeuroModeChanged: function (mode) {
+    const isLive = mode === 'eeg';
+    if (this.eegLiveToggle) this.eegLiveToggle.checked = isLive;
+    this.logTelemetryEvent('EEG_MODE', isLive ? 'EEG_LIVE' : 'SIM');
+    this.updateEegUi();
+  },
+
+  handleEegStatus: function (status, detail) {
+    if (this.eegConnector && this.eegConnector.activeDevice === 'emotiv-ws') {
+      if (status === 'connected') this.eegConnector.emotivStatus = 'waiting';
+      else if (status === 'connecting') this.eegConnector.emotivStatus = 'connecting';
+      else if (status === 'stale') this.eegConnector.emotivStatus = 'server_lost';
+      else if (status === 'error') this.eegConnector.emotivStatus = 'error';
+      else if (status === 'disconnected') this.eegConnector.emotivStatus = 'disconnected';
+    }
+    if (status === 'connected') this.logTelemetryEvent('EEG_CONNECTED', detail || '');
+    else if (status === 'disconnected') this.logTelemetryEvent('EEG_DISCONNECTED', detail || '');
+    else if (status === 'stale') this.logTelemetryEvent('EEG_STALE', detail || '');
+    else if (status === 'error') this.logTelemetryEvent('EEG_ERROR', detail || '');
+    this.updateEegUi();
+  },
+
+  handleEegSample: function (sample) {
+    if (this.eegConnector && this.eegConnector.activeDevice === 'emotiv-ws') {
+      this.eegConnector.handleEmotivSample(sample, false);
+    } else {
+      this.neuro.applyEegSample(sample);
+    }
+    if (this._wasEegCalibrating && !sample.is_calibrating && sample.calibrated) {
+      this.logTelemetryEvent('EEG_CAL_DONE', `base=${sample.baseline_source || ''}`);
+    }
+    this._wasEegCalibrating = !!sample.is_calibrating;
+    this.updateEegUi(sample);
+    if (this.telemetry && this.telemetry.isRecording && this.state !== 'playing') {
+      this.telemetry.recordTick(this.getTelemetrySnapshot());
+    }
+  },
+
+  updateEegUi: function (sample = null) {
+    const conn = this.eegConnector;
+    const isEmotivHttp = !!(conn && conn.activeDevice === 'emotiv');
+    const isMuse = !!(this.neuro && this.neuro.live && this.neuro.live.active);
+    const s = sample || (this.neuro ? this.neuro.getLatestEeg() : null);
+    const mode = this.neuro ? this.neuro.getMode() : 'sim';
+    const wsStatus = this.eegBridge ? this.eegBridge.status : 'disconnected';
+    const wsConnected = this.eegBridge ? this.eegBridge.isConnected() : false;
+    const anyEmotivConnected = isEmotivHttp || wsConnected;
+
+    if (this.eegConnectBtn) {
+      this.eegConnectBtn.textContent = wsConnected || wsStatus === 'connecting' ? 'DISCONNECT' : 'CONNECT';
+    }
+    if (this.eegCalBtn) {
+      this.eegCalBtn.disabled = !anyEmotivConnected;
+    }
+
+    if (this.eegConnState && this.eegConnState.classList) {
+      this.eegConnState.classList.remove('connected', 'warn', 'error');
+      if (isEmotivHttp) {
+        this.eegConnState.textContent = conn.emotivStatus === 'ready' ? 'EMOTIV HTTP' : (conn.emotivStatus || 'WAITING').toUpperCase();
+        this.eegConnState.classList.add(conn.emotivStatus === 'ready' ? 'connected' : 'warn');
+      } else if (wsStatus === 'connected') {
+        this.eegConnState.textContent = mode === 'eeg' ? 'EEG LIVE' : 'EEG READY (SIM)';
+        this.eegConnState.classList.add('connected');
+      } else if (wsStatus === 'stale') {
+        this.eegConnState.textContent = 'STALE >2s';
+        this.eegConnState.classList.add('warn');
+      } else if (wsStatus === 'connecting') {
+        this.eegConnState.textContent = 'CONNECTING…';
+        this.eegConnState.classList.add('warn');
+      } else if (wsStatus === 'error') {
+        this.eegConnState.textContent = 'WS ERROR';
+        this.eegConnState.classList.add('error');
+      } else {
+        this.eegConnState.textContent = mode === 'eeg' ? 'WAIT BRIDGE' : 'SIMULATOR';
+        if (mode === 'eeg') this.eegConnState.classList.add('warn');
+      }
+    }
+
+    if (this.eegMetaLine) {
+      if (s && anyEmotivConnected) {
+        const hz = isEmotivHttp
+          ? (conn.packetRateHz || 0).toFixed(1)
+          : (this.eegBridge ? this.eegBridge.packetRateHz.toFixed(1) : '0.0');
+        const art = s.is_calibrating ? `CAL ${Math.round(s.cal_progress || 0)}%` : (s.artifact_status || 'CLEAN');
+        const base = s.baseline_source || 'NONE';
+        const pzA = s.metrics && typeof s.metrics.pz_alpha === 'number' ? s.metrics.pz_alpha.toFixed(2) : '—';
+        this.eegMetaLine.textContent = `${art} | Base: ${base} | ${hz} Hz | Pz α:${pzA}`;
+      } else if (wsStatus === 'error' && this.eegBridge && this.eegBridge.lastError) {
+        this.eegMetaLine.textContent = `Error: ${this.eegBridge.lastError}`;
+      } else {
+        this.eegMetaLine.textContent = 'Signal: — | Base: NONE | 0.0 Hz';
+      }
+    }
+
+    if (this.eegFloatingBadge && this.eegFloatingBadge.classList) {
+      this.eegFloatingBadge.classList.remove('live-clean', 'live-warn', 'live-err');
+      if (isMuse) {
+        const live = this.neuro.live;
+        if (live.ready) {
+          this.eegFloatingBadge.textContent = 'MUSE 2: LIVE';
+          this.eegFloatingBadge.classList.add('live-clean');
+        } else {
+          this.eegFloatingBadge.textContent = `MUSE 2: ${live.baselineWindows || 0}/${live.baselineTarget || 60}`;
+          this.eegFloatingBadge.classList.add('live-warn');
+        }
+      } else if (mode === 'eeg' && anyEmotivConnected && s) {
+        if (s.is_calibrating) {
+          this.eegFloatingBadge.textContent = `EEG: CAL ${Math.round(s.cal_progress || 0)}%`;
+          this.eegFloatingBadge.classList.add('live-warn');
+        } else if (s.pz_is_frozen) {
+          this.eegFloatingBadge.textContent = `EEG: ${s.pz_artifact_status || 'PZ FROZEN'}`;
+          this.eegFloatingBadge.classList.add('live-warn');
+        } else if (s.artifact_status && s.artifact_status !== 'CLEAN') {
+          const shortAf = s.artifact_status.includes('BLINK') ? 'AF BLINK' : s.artifact_status;
+          this.eegFloatingBadge.textContent = `EEG: Pz OK (${shortAf})`;
+          this.eegFloatingBadge.classList.add('live-clean');
+        } else {
+          this.eegFloatingBadge.textContent = `EEG: CLEAN (${s.baseline_source === 'NONE' ? 'UNCAL' : 'CAL'})`;
+          this.eegFloatingBadge.classList.add('live-clean');
+        }
+      } else if (isEmotivHttp) {
+        this.eegFloatingBadge.textContent = conn.emotivStatus === 'error' ? 'EEG: ERROR' : 'EEG: WAIT EMOTIV';
+        this.eegFloatingBadge.classList.add(conn.emotivStatus === 'error' ? 'live-err' : 'live-warn');
+      } else if (wsStatus === 'stale' || (mode === 'eeg' && !anyEmotivConnected)) {
+        this.eegFloatingBadge.textContent = wsStatus === 'stale' ? 'EEG: STALE' : 'EEG: WAIT WS';
+        this.eegFloatingBadge.classList.add('live-warn');
+      } else if (wsStatus === 'error') {
+        this.eegFloatingBadge.textContent = 'EEG: ERROR';
+        this.eegFloatingBadge.classList.add('live-err');
+      } else if (wsConnected) {
+        this.eegFloatingBadge.textContent = 'EEG: READY (SIM)';
+        this.eegFloatingBadge.classList.add('live-clean');
+      } else {
+        this.eegFloatingBadge.textContent = 'EEG: SIM';
+      }
+    }
+  },
+
+  setupLoadBenchControls: function () {
+    if (this.loadBenchOrderPanel) {
+      this.loadBenchOrderPanel.addEventListener('change', (e) => {
+        const val = e && e.target ? e.target.value : this.loadBenchOrderPanel.value;
+        this.loadBench.order = val === 'H->E' ? 'H->E' : 'E->H';
+      });
+    }
+    if (this.loadBenchStartPanel) {
+      this.loadBenchStartPanel.addEventListener('click', () => {
+        this.sound.init();
+        this.sound.resume();
+        this.startLoadBenchmark(this.loadBench.order);
+      });
+    }
+    if (this.loadBenchCancelBtn) {
+      this.loadBenchCancelBtn.addEventListener('click', () => this.cancelLoadBenchmark('Cancelled by button'));
+    }
+    const rateBtns = document.querySelectorAll ? document.querySelectorAll('.load-rate-btn') : [];
+    rateBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const sc = Number(btn.dataset ? btn.dataset.score : 0);
+        if (sc >= 1 && sc <= 9) this.submitLoadRating(sc);
+      });
+    });
+  },
+
+  startLoadBenchmark: function (order = 'E->H') {
+    this.stopLoadBenchTimer();
+    const ord = order === 'H->E' ? 'H->E' : 'E->H';
+    const first = ord === 'E->H'
+      ? { phase: 'LOAD_EASY', dur: 45, kind: 'play' }
+      : { phase: 'LOAD_HARD', dur: 45, kind: 'play' };
+    const firstRate = ord === 'E->H'
+      ? { phase: 'LOAD_RATE_EASY', dur: 10, kind: 'rate' }
+      : { phase: 'LOAD_RATE_HARD', dur: 10, kind: 'rate' };
+    const second = ord === 'E->H'
+      ? { phase: 'LOAD_HARD', dur: 45, kind: 'play' }
+      : { phase: 'LOAD_EASY', dur: 45, kind: 'play' };
+    const secondRate = ord === 'E->H'
+      ? { phase: 'LOAD_RATE_HARD', dur: 10, kind: 'rate' }
+      : { phase: 'LOAD_RATE_EASY', dur: 10, kind: 'rate' };
+
+    this.reset();
+    this.familiarActive = false;
+    this.ui.hideFamiliarBanner();
+    this.ui.hideOverlay();
+    this.asteroids.resetEmpty();
+    if (this.distractors) {
+      this.distractors.clearAll();
+      if (this.distractors.overlayEl) this.distractors.overlayEl.style.opacity = '0';
+    }
+
+    this.loadBench.active = true;
+    this.loadBench.order = ord;
+    this.loadBench.queue = [
+      { phase: 'LOAD_REST_1', dur: 20, kind: 'rest' },
+      first,
+      firstRate,
+      second,
+      secondRate,
+      { phase: 'LOAD_REST_2', dur: 20, kind: 'rest' }
+    ];
+    this.loadBench.stats = { easyHits: 0, hardHits: 0, easyPassed: 0, hardPassed: 0, rateEasy: '', rateHard: '' };
+    this.loadBench.startedAutoRec = false;
+
+    if (this.telemetry && !this.telemetry.isRecording) {
+      this.telemetry.start(this.getTelemetrySnapshot());
+      this.loadBench.startedAutoRec = true;
+    }
+
+    const startDetail = `order=${ord}|mode=${this.neuro.getMode() === 'eeg' ? 'EEG_LIVE' : 'SIM'}`;
+    this.logTelemetryEvent('LOAD_BENCH_START', startDetail);
+    this.sendActiveEegEvent('LOAD_BENCH_START', startDetail);
+
+    this.loadBench.lastTickMs = typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
+    this.loadBench.intervalId = setInterval(() => this.tickLoadBenchTimer(), 100);
+    this.advanceLoadBenchPhase();
+  },
+
+  stopLoadBenchTimer: function () {
+    if (this.loadBench && this.loadBench.intervalId) {
+      clearInterval(this.loadBench.intervalId);
+      this.loadBench.intervalId = null;
+    }
+  },
+
+  advanceLoadBenchPhase: function () {
+    if (!this.loadBench.active) return;
+    if (this.loadBench.queue.length === 0) {
+      this.finishLoadBenchmark(false);
+      return;
+    }
+    const step = this.loadBench.queue.shift();
+    this.loadBench.phase = step.phase;
+    this.loadBench.timeRemaining = step.dur;
+    this.loadBench.lastTickMs = typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
+
+    this.asteroids.resetEmpty();
+    if (this.distractors) {
+      this.distractors.clearAll();
+      if (this.distractors.overlayEl) this.distractors.overlayEl.style.opacity = '0';
+    }
+    this.safeDockActive = false;
+    this.familiarActive = false;
+    this.isStationary = false;
+    this.stationaryDuration = 0;
+
+    if (step.kind === 'play') {
+      this.setState('playing');
+      if (this.sound) this.sound.playLevelUp();
+      this.asteroids.spawnClock = 0.6;
+    } else {
+      this.setState('paused');
+      if (this.sound) this.sound.playAvoid(1.0);
+      if (step.phase === 'LOAD_REST_1') {
+        if (this.eegConnector && (this.eegConnector.activeDevice === 'emotiv' || this.eegConnector.activeDevice === 'emotiv-ws')) {
+          this.eegConnector.requestCalibration();
+          this.logTelemetryEvent('EEG_CAL_START', 'load_bench LOAD_REST_1');
+        } else if (this.eegBridge && this.eegBridge.isConnected()) {
+          this.eegBridge.requestCalibration();
+          this.logTelemetryEvent('EEG_CAL_START', 'load_bench LOAD_REST_1');
+        }
+      }
+    }
+
+    this.logTelemetryEvent('LOAD_PHASE', `${step.phase}|dur=${step.dur}s`);
+    this.sendActiveEegEvent('LOAD_PHASE', step.phase);
+    this.renderLoadBenchBanner();
+    this.updateHud();
+  },
+
+  tickLoadBenchTimer: function () {
+    if (!this.loadBench || !this.loadBench.active) return;
+    const nowMs = typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
+    const dt = Math.min(0.25, Math.max(0, (nowMs - this.loadBench.lastTickMs) / 1000));
+    this.loadBench.lastTickMs = nowMs;
+    this.loadBench.timeRemaining -= dt;
+
+    if (this.loadBenchTimerEl) {
+      this.loadBenchTimerEl.textContent = `${Math.ceil(Math.max(0, this.loadBench.timeRemaining))}s`;
+    }
+    if (this.telemetry && this.telemetry.isRecording && this.state !== 'playing') {
+      this.telemetry.recordTick(this.getTelemetrySnapshot());
+    }
+    if (this.loadBench.timeRemaining <= 0) {
+      this.advanceLoadBenchPhase();
+    }
+  },
+
+  submitLoadRating: function (score) {
+    if (!this.loadBench.active) return;
+    const ph = this.loadBench.phase;
+    if (ph !== 'LOAD_RATE_EASY' && ph !== 'LOAD_RATE_HARD') return;
+    const which = ph === 'LOAD_RATE_EASY' ? 'EASY' : 'HARD';
+    if (which === 'EASY') this.loadBench.stats.rateEasy = String(score);
+    else this.loadBench.stats.rateHard = String(score);
+    this.logTelemetryEvent('LOAD_RATING', `phase=${which}|score=${score}`);
+    this.sendActiveEegEvent('LOAD_RATING', `${which}=${score}`);
+    this.advanceLoadBenchPhase();
+  },
+
+  getLoadBenchModifiers: function () {
+    if (!this.loadBench || !this.loadBench.active) return null;
+    if (this.loadBench.phase === 'LOAD_EASY') {
+      return { density: 1, speedScale: 0.75, intervalScale: 1.65, distraction: 0.0, steering: 0.75 };
+    }
+    if (this.loadBench.phase === 'LOAD_HARD') {
+      return { density: 3, speedScale: 1.55, intervalScale: 0.48, distraction: 0.80, steering: 0.75 };
+    }
+    return null;
+  },
+
+  renderLoadBenchBanner: function () {
+    if (!this.loadBenchBanner) return;
+    if (!this.loadBench.active) {
+      this.loadBenchBanner.hidden = true;
+      return;
+    }
+    this.loadBenchBanner.hidden = false;
+    const ph = this.loadBench.phase;
+    if (this.loadBenchPhaseEl) this.loadBenchPhaseEl.textContent = ph.replace(/_/g, ' ');
+    if (this.loadBenchTimerEl) this.loadBenchTimerEl.textContent = `${Math.ceil(Math.max(0, this.loadBench.timeRemaining))}s`;
+    const isRest = ph === 'LOAD_REST_1' || ph === 'LOAD_REST_2';
+    const isRate = ph === 'LOAD_RATE_EASY' || ph === 'LOAD_RATE_HARD';
+    if (this.loadBenchCrosshair) this.loadBenchCrosshair.hidden = !isRest;
+    if (this.loadBenchRating) this.loadBenchRating.hidden = !isRate;
+    if (this.loadBenchSubEl) {
+      if (ph === 'LOAD_REST_1') this.loadBenchSubEl.textContent = 'Relax, jaw loose, eyes on "+". Auto-calibrating baseline…';
+      else if (ph === 'LOAD_REST_2') this.loadBenchSubEl.textContent = 'Recovery rest. Relax and look at "+" until download.';
+      else if (ph === 'LOAD_EASY') this.loadBenchSubEl.textContent = 'EASY block (fixed low load: 1 sparse slow asteroid, zero distractors).';
+      else if (ph === 'LOAD_HARD') this.loadBenchSubEl.textContent = 'HARD block (fixed high load: dense fast clusters + distractors). No Game Over!';
+      else if (ph === 'LOAD_RATE_EASY') this.loadBenchSubEl.textContent = 'Rate the EASY block (click or press keys 1–9).';
+      else if (ph === 'LOAD_RATE_HARD') this.loadBenchSubEl.textContent = 'Rate the HARD block (click or press keys 1–9).';
+    }
+  },
+
+  cancelLoadBenchmark: function (reason = 'Cancelled') {
+    if (!this.loadBench.active) return;
+    this.logTelemetryEvent('LOAD_BENCH_CANCEL', reason);
+    this.finishLoadBenchmark(true);
+  },
+
+  finishLoadBenchmark: function (cancelled = false) {
+    this.stopLoadBenchTimer();
+    const st = this.loadBench.stats;
+    const summary = `order=${this.loadBench.order}|easy_hits=${st.easyHits}|hard_hits=${st.hardHits}|easy_pass=${st.easyPassed}|hard_pass=${st.hardPassed}|rate_easy=${st.rateEasy}|rate_hard=${st.rateHard}|cancelled=${cancelled ? 1 : 0}`;
+    this.loadBench.active = false;
+    this.loadBench.phase = '';
+    if (this.loadBenchBanner) this.loadBenchBanner.hidden = true;
+    this.asteroids.resetEmpty();
+    if (this.distractors) {
+      this.distractors.clearAll();
+      if (this.distractors.overlayEl) this.distractors.overlayEl.style.opacity = '0';
+    }
+    this.logTelemetryEvent('LOAD_BENCH_END', summary);
+    this.sendActiveEegEvent('LOAD_BENCH_END', summary);
+    if (this.telemetry && this.telemetry.isRecording && this.loadBench.startedAutoRec) {
+      this.telemetry.stop(this.getTelemetrySnapshot(), true, 'spacefocus_loadbench');
+    }
+    this.setState('ready');
+    this.ui.showOverlay({
+      icon: '★',
+      title: cancelled ? 'Load Benchmark Cancelled' : 'Load Benchmark Complete!',
+      description: `EASY: ${st.easyHits} hits, ${st.easyPassed} dodged (effort ${st.rateEasy || '—'}/9) · HARD: ${st.hardHits} hits, ${st.hardPassed} dodged (effort ${st.rateHard || '—'}/9). Self-contained 80-col CSV downloaded.`,
+      buttonText: 'BEGIN FLIGHT →'
+    });
+  },
+
+  logTelemetryEvent: function (eventType, detail = '') {
+    if (this.telemetry) {
+      this.telemetry.recordEvent(this.getTelemetrySnapshot(), eventType, detail);
+    }
+  },
+
+  getTelemetrySnapshot: function () {
+    const pos = this.ship && this.ship.ship ? this.ship.ship.position : { x: 0, y: 0 };
+    const keysHeld = this.ship && this.ship.keys ? Array.from(this.ship.keys).sort().join('|') : '';
+    const benchMods = this.getLoadBenchModifiers ? this.getLoadBenchModifiers() : null;
+    const mods = benchMods
+      ? { density: benchMods.density, speedScale: benchMods.speedScale, intervalScale: benchMods.intervalScale }
+      : (this.neuro ? this.neuro.getObstacleModifiers() : { density: '', speedScale: 1, intervalScale: 1 });
+    const isMoving = !this.isStationary && (
+      keysHeld.length > 0 ||
+      Math.hypot(this.ship ? (this.ship.vx || 0) : 0, this.ship ? (this.ship.vy || 0) : 0) > 0.20
+    );
+    const latestEeg = this.neuro ? this.neuro.getLatestEeg() : null;
+    const isEmotivHttp = !!(this.eegConnector && this.eegConnector.activeDevice === 'emotiv');
+    const isMuseLive = !!(this.neuro && this.neuro.live && this.neuro.live.active);
+    const eegConnected = isEmotivHttp
+      ? (this.eegConnector.emotivStatus !== 'disconnected' && this.eegConnector.emotivStatus !== 'error')
+      : ((this.eegBridge && this.eegBridge.isConnected()) || isMuseLive);
+    let phaseLabel = 'STANDBY';
+    if (this.loadBench && this.loadBench.active && this.loadBench.phase) {
+      phaseLabel = this.loadBench.phase;
+    } else if (this.state === 'playing') {
+      phaseLabel = this.safeDockActive ? 'SAFE_DOCK' : (this.familiarActive ? 'GETTING_FAMILIAR' : 'CORRIDOR_ACTIVE');
+    } else if (latestEeg && latestEeg.is_calibrating) {
+      phaseLabel = 'CALIBRATING';
+    } else if (this.state === 'paused') {
+      phaseLabel = 'PAUSED';
+    } else if (this.state === 'breach') {
+      phaseLabel = 'HULL_BREACH';
+    } else if (this.state === 'completed' || this.state === 'gameover') {
+      phaseLabel = 'GAME_OVER';
+    }
+    const inputMode = (this.neuro && this.neuro.getMode() === 'eeg')
+      ? 'EEG_LIVE'
+      : (isMuseLive ? 'MUSE2_LIVE' : 'SIM');
+    return {
+      flightTimeSec: this.elapsed || 0,
+      gameState: this.state,
+      phaseLabel,
+      keysHeld,
+      isMoving,
+      isStationary: !!this.isStationary,
+      shipX: pos.x || 0,
+      shipY: pos.y || 0,
+      shipVx: this.ship ? (this.ship.vx || 0) : 0,
+      shipVy: this.ship ? (this.ship.vy || 0) : 0,
+      hits: this.hits || 0,
+      passed: this.passed || 0,
+      points: this.points || 0,
+      level: this.level || 1,
+      progressPct: this.progress || 0,
+      asteroidsActive: this.asteroids && this.asteroids.asteroids ? this.asteroids.asteroids.length : 0,
+      distractorsActive: this.distractors && this.distractors.distractors ? this.distractors.distractors.length : 0,
+      density: mods.density,
+      speedScale: mods.speedScale,
+      intervalScale: mods.intervalScale,
+      attention: this.neuro ? this.neuro.getAttention() : 0,
+      relaxation: this.neuro ? this.neuro.getRelaxation() : 0,
+      cognitiveLoad: this.neuro ? this.neuro.getCognitiveLoad() : 0,
+      fatigue: this.neuro ? this.neuro.getFatigue() : 0,
+      distractionLevel: benchMods ? benchMods.distraction : (this.neuro ? this.neuro.getDistractionLevel() : 0),
+      rewardMultiplier: this.neuro ? this.neuro.getRewardMultiplier() : 1.0,
+      safeDockActive: !!this.safeDockActive,
+      familiarActive: !!this.familiarActive,
+      shieldWaveActive: !!this.shieldWaveActive,
+      inputMode,
+      eegConnected,
+      eegAgeMs: this.eegBridge && this.eegBridge.isConnected() ? this.eegBridge.getAgeMs() : null,
+      eeg: latestEeg,
+      hitFreezeActive: this.isHitFrozen ? this.isHitFrozen() : false,
+      consecutiveHits: this.neuro ? (this.neuro.consecutiveHits || 0) : 0
+    };
   },
 
   applyWorkflowSettings: function () {
@@ -485,9 +1086,9 @@ AFRAME.registerComponent('space-game', {
   },
 
   updateFlightButton: function () {
-    const live = this.neuro && this.neuro.live;
+    const calState = this.getEegCalibrationState();
     if (this.ui && this.ui.button) {
-      const calibratingLive = Boolean(live && live.active && !live.ready);
+      const calibratingLive = Boolean(calState && calState.active && !calState.ready);
       const allowCalibrationInVr = this.calibrationMode === 'eeg';
       this.ui.button.disabled = this.state !== 'paused' && calibratingLive && !allowCalibrationInVr;
       if (this.state === 'ready') {
@@ -569,7 +1170,8 @@ AFRAME.registerComponent('space-game', {
   },
 
   startFresh: function () {
-    if (this.neuro.live && this.neuro.live.active && !this.neuro.live.ready && this.calibrationMode !== 'eeg') return;
+    const calState = this.getEegCalibrationState();
+    if (calState && calState.active && !calState.ready && this.calibrationMode !== 'eeg') return;
     this.reset();
     this.setState('playing');
     this.ui.hideOverlay();
@@ -616,8 +1218,12 @@ AFRAME.registerComponent('space-game', {
       });
     }
     if (this.vrHud && this.vrHud.visible && this.state === 'ready') {
+      const calState = this.getEegCalibrationState();
+      const isEmotiv = Boolean(calState && calState.device === 'emotiv' && calState.active);
       const msg = this.calibrationMode === 'eeg'
-        ? 'CALIBRATION: EEG BASELINE (60 CLEAN WINDOWS · NO OBSTACLES)'
+        ? (isEmotiv
+          ? 'CALIBRATION: EMOTIV BASELINE (20s · NO OBSTACLES)'
+          : 'CALIBRATION: EEG BASELINE (60 CLEAN WINDOWS · NO OBSTACLES)')
         : `CALIBRATION: STANDARD WARMUP (${Math.round(this.familiarDuration)}s)`;
       this.vrHud.showTransientAlert(msg, this.calibrationMode === 'eeg' ? '#9b8aff' : '#55ecff', 2200);
     }
@@ -627,9 +1233,10 @@ AFRAME.registerComponent('space-game', {
 
   // EEG hardware acquisition hook: true when external live stream reports baseline ready
   isEegCalibrationFinished: function () {
+    const calState = this.getEegCalibrationState();
     return !!(
       this.eegCalibrationComplete ||
-      (this.neuro && this.neuro.live && this.neuro.live.active && this.neuro.live.ready) ||
+      (calState && calState.active && calState.ready) ||
       (this.neuro && typeof this.neuro.isEegCalibrationFinished === 'function' && this.neuro.isEegCalibrationFinished())
     );
   },
@@ -643,8 +1250,10 @@ AFRAME.registerComponent('space-game', {
 
   endGettingFamiliar: function () {
     if (!this.familiarActive) return;
+    const calState = this.getEegCalibrationState();
     const lockedByLiveEeg = this.calibrationMode === 'eeg' &&
-      Boolean(this.neuro && this.neuro.live && this.neuro.live.active && this.neuro.live.ready);
+      Boolean(calState && calState.active && calState.ready);
+    const lockedByEmotiv = lockedByLiveEeg && calState.device === 'emotiv';
     this.familiarActive = false;
     this.familiarTimeRemaining = 0;
     this.calibrationElapsed = 0;
@@ -658,9 +1267,11 @@ AFRAME.registerComponent('space-game', {
     this.lastMajorEventTime = this.elapsed;
 
     if (this.vrHud && this.vrHud.visible) {
-      const msg = lockedByLiveEeg
-        ? 'EEG BASELINE LOCKED (60/60) · FLIGHT CORRIDOR ENGAGED'
-        : 'FLIGHT CORRIDOR ENGAGED · STEER CALMLY';
+      const msg = lockedByEmotiv
+        ? 'EMOTIV BASELINE LOCKED · FLIGHT CORRIDOR ENGAGED'
+        : (lockedByLiveEeg
+          ? 'EEG BASELINE LOCKED (60/60) · FLIGHT CORRIDOR ENGAGED'
+          : 'FLIGHT CORRIDOR ENGAGED · STEER CALMLY');
       this.vrHud.showTransientAlert(msg, lockedByLiveEeg ? '#4df8be' : '#7fe4ff', 2200);
     }
 
@@ -1226,6 +1837,19 @@ AFRAME.registerComponent('space-game', {
 
     // Track collision fatigue & longer impact history window
     this.neuro.registerCollision(this.elapsed);
+
+    if (this.loadBench && this.loadBench.active) {
+      if (this.loadBench.phase === 'LOAD_EASY') this.loadBench.stats.easyHits++;
+      else if (this.loadBench.phase === 'LOAD_HARD') this.loadBench.stats.hardHits++;
+      this.logTelemetryEvent('HIT', `bench=${this.loadBench.phase}|hits=${this.hits}`);
+      this.sendActiveEegEvent('HIT', `bench=${this.loadBench.phase}`);
+      this.updateHud();
+      return;
+    }
+
+    this.logTelemetryEvent('HIT', `hits=${this.hits}`);
+    this.sendActiveEegEvent('HIT', `hits=${this.hits}`);
+
     const windowSec = (this.workflowSettings && this.workflowSettings.safeDockHitWindowSec) || 30;
     this.recentHitTimes = this.recentHitTimes.filter((t) => (this.elapsed - t) <= windowSec);
     this.recentHitTimes.push(this.elapsed);
@@ -1254,6 +1878,11 @@ AFRAME.registerComponent('space-game', {
   onAvoided: function () {
     if (this.state !== 'playing' || this.safeDockActive || this.isHitFrozen() || this.isStationary) return;
     this.passed++;
+    if (this.loadBench && this.loadBench.active) {
+      if (this.loadBench.phase === 'LOAD_EASY') this.loadBench.stats.easyPassed++;
+      else if (this.loadBench.phase === 'LOAD_HARD') this.loadBench.stats.hardPassed++;
+      this.logTelemetryEvent('AVOIDED', `bench=${this.loadBench.phase}|passed=${this.passed}`);
+    }
 
     const reward = this.neuro.evaluateAvoidanceReward();
     this.points += reward.points;
@@ -1305,6 +1934,7 @@ AFRAME.registerComponent('space-game', {
       this.recoveryGraceRemaining = Math.max(0, this.recoveryGraceRemaining - dt);
     }
     const wf = this.workflowSettings;
+    const benchMods = this.getLoadBenchModifiers ? this.getLoadBenchModifiers() : null;
     this.neuro.updateReplay(dt);
 
     // 1. Acquire Signals & Compute All Neurofeedback Directives
@@ -1313,14 +1943,23 @@ AFRAME.registerComponent('space-game', {
       gettingFamiliar: this.familiarActive
     });
 
+    // Game-driven distraction burst cycle for Emotiv LIVE mode (suppressed during Load Benchmark)
+    if (!benchMods && !this.safeDockActive && !this.familiarActive && this.neuro.getMode && this.neuro.getMode() === 'eeg') {
+      const enteredBurst = this.neuro.updateGameDistraction(this.elapsed, this.level, this.safeDockActive, this.familiarActive);
+      if (enteredBurst) {
+        this.logTelemetryEvent('DISTRACTOR_BURST', `lvl=${this.level}|dist=${this.neuro.getDistractionLevel().toFixed(2)}`);
+        this.sendActiveEegEvent('DISTRACTOR_BURST', `lvl=${this.level}`);
+      }
+    }
+
     // Continuous progress trickling (inactive in warmup, safe dock, 0.4s hit freeze, or stationary idle)
-    if (!this.safeDockActive && !this.familiarActive && !this.isHitFrozen() && !this.isStationary) {
+    if (!this.safeDockActive && !this.familiarActive && !this.isHitFrozen() && !this.isStationary && !benchMods) {
       this.addProgress(dt * directives.progression.continuousProgressRate * this.levelProgressScale);
     }
 
     // Track sustained fatigue/low-attention over time (no instant ambush on brief dips)
     const sig = directives.signals || this.neuro.values || {};
-    const fatigueStrain = !this.safeDockActive && !this.familiarActive &&
+    const fatigueStrain = !benchMods && !this.safeDockActive && !this.familiarActive &&
       (sig.fatigue >= 0.78 || (sig.attention < 0.35 && sig.fatigue >= 0.65));
     if (fatigueStrain) {
       this.sustainedFatigueTimer += dt;
@@ -1328,7 +1967,8 @@ AFRAME.registerComponent('space-game', {
       this.sustainedFatigueTimer = Math.max(0, this.sustainedFatigueTimer - dt * 0.6);
     }
     const safeDockCooldownOk = (this.elapsed - this.lastSafeDockTime) >= (wf.safeDockCooldownSec || 35);
-    if (!this.safeDockActive &&
+    if (!benchMods &&
+        !this.safeDockActive &&
         !this.familiarActive &&
         safeDockCooldownOk &&
         this.sustainedFatigueTimer >= (wf.safeDockSustainedSec || 10) &&
@@ -1337,7 +1977,10 @@ AFRAME.registerComponent('space-game', {
     }
 
     // 2. Apply Flight Kinematics Directives to 3D Ship
-    this.ship.update(dt, directives.flight);
+    const flightDirectives = benchMods
+      ? { ...directives.flight, steeringFactor: benchMods.steering }
+      : directives.flight;
+    this.ship.update(dt, flightDirectives);
 
     // 3. Anti-Idling & Stationary Detection
     const shipPos = this.ship.ship.position;
@@ -1409,7 +2052,22 @@ AFRAME.registerComponent('space-game', {
     }
 
     // 7. Environmental Distractors & Impulse Control Evaluation (Cooldown + Anti-Overlap Gated)
-    if (!this.safeDockActive && !this.familiarActive) {
+    if (benchMods) {
+      const benchDistractors = {
+        ...directives.distractors,
+        level: benchMods.distraction,
+        noiseOpacity: benchMods.distraction > 0.5 ? 0.55 : 0,
+        spawnInterval: benchMods.distraction > 0.5 ? 1.8 : 999
+      };
+      if (benchMods.distraction <= 0) {
+        if (this.distractors) {
+          this.distractors.clearAll();
+          if (this.distractors.overlayEl) this.distractors.overlayEl.style.opacity = '0';
+        }
+      } else {
+        this.distractors.updateWithDirectives(dt, benchDistractors);
+      }
+    } else if (!this.safeDockActive && !this.familiarActive) {
       const distRate = Math.max(0.2, Number(wf.distractorRateScale) || 0.55);
       const scaledDistractors = {
         ...directives.distractors,
@@ -1443,10 +2101,15 @@ AFRAME.registerComponent('space-game', {
 
     // 9. Asteroid Field with Workload-Mapped Modifiers, Workflow Pace Scaling & Active Bounds
     const activeBounds = this.ship.getPlayableBounds();
-    const obsSpeedScale = ((directives.obstacles && directives.obstacles.speedScale) || 1.0) * (wf.obstacleSpeedScale || 0.82);
-    const obsIntervalScale = ((directives.obstacles && directives.obstacles.intervalScale) || 1.0) * (wf.obstacleIntervalScale || 1.30);
+    const obsSpeedScale = benchMods
+      ? benchMods.speedScale
+      : (((directives.obstacles && directives.obstacles.speedScale) || 1.0) * (wf.obstacleSpeedScale || 0.82));
+    const obsIntervalScale = benchMods
+      ? benchMods.intervalScale
+      : (((directives.obstacles && directives.obstacles.intervalScale) || 1.0) * (wf.obstacleIntervalScale || 1.30));
     const obstacleMods = {
       ...directives.obstacles,
+      ...(benchMods ? { density: benchMods.density } : {}),
       speedScale: obsSpeedScale,
       intervalScale: obsIntervalScale,
       level: this.level,
@@ -1454,8 +2117,8 @@ AFRAME.registerComponent('space-game', {
       safeDock: this.safeDockActive,
       gettingFamiliar: this.familiarActive,
       vr360: !!(this.ship.inVRMode || this.androidSensor360),
-      isStationary: this.isStationary,
-      stationaryDuration: this.stationaryDuration
+      isStationary: benchMods ? false : this.isStationary,
+      stationaryDuration: benchMods ? 0 : this.stationaryDuration
     };
     if (!this.familiarActive) {
       this.asteroids.update(
@@ -1484,10 +2147,18 @@ AFRAME.registerComponent('space-game', {
     }
 
     this.updateHud();
+    if (this.telemetry && this.telemetry.isRecording) {
+      this.telemetry.recordTick(this.getTelemetrySnapshot());
+    }
   },
 
   remove: function () {
+    this.stopLoadBenchTimer();
     window.removeEventListener('keydown', this.onKeys, true);
+    if (this.csvRecToggleBtn && this.onCsvRecClick) {
+      this.csvRecToggleBtn.removeEventListener('click', this.onCsvRecClick);
+    }
+    if (this.eegBridge) this.eegBridge.disconnect();
     if (this.vrHud) this.vrHud.destroy();
     if (this.xrInput) this.xrInput.destroy();
     if (this.platform) this.platform.destroy();

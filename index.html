@@ -16,6 +16,9 @@
   <script src="js/neuro/neuro-effects.js"></script>
   <script src="js/neuro/neuro-panel.js"></script>
   <script src="js/neuro/live-eeg.js"></script>
+  <script src="js/neuro/eeg-bridge.js"></script>
+  <script src="js/neuro/telemetry.js"></script>
+  <script src="js/neuro/eeg-connector.js"></script>
   <script src="js/neuro/neurofeedback.js"></script>
 
   <!-- ===================================================================
@@ -122,6 +125,10 @@
     </div>
   </header>
 
+  <!-- Always-accessible EEG Status Pill & CSV Telemetry Recorder (hidden on phones) -->
+  <div id="eeg-floating-badge" class="eeg-floating-badge" title="Live EEG connection status">EEG: SIM</div>
+  <button id="csv-rec-toggle" type="button" class="audio-btn rec-btn rec-btn-floating" title="Record self-contained gameplay + Emotiv EEG CSV (80 cols)">⏺ REC CSV</button>
+
   <!-- 2D Overlay: Judge Simulation HUD (5-Variable Real-time Neuro-panel, minimized by default) -->
   <aside id="neuro-panel" aria-label="Judge Neurofeedback Simulator">
     <details>
@@ -131,7 +138,7 @@
       </summary>
       <div class="neuro-content">
         <div class="neuro-note">
-          <strong>Live EEG</strong>
+          <strong>Muse 2 Live EEG / LSL (HTTP)</strong>
           <div class="eeg-live-actions">
             <button id="eeg-live-connect" type="button">Connect Live EEG</button>
             <button id="eeg-live-toggle" type="button" aria-controls="eeg-live-plot" aria-expanded="false">Show EEG</button>
@@ -142,6 +149,22 @@
             <small>Raw EEG · Last 5 seconds · Auto-scaled per channel</small>
             <small id="eeg-live-quality"></small>
           </div>
+        </div>
+        <div class="neuro-note eeg-control-box">
+          <div class="eeg-mode-row">
+            <label class="switch-control switch-control-compact" for="eeg-live-panel-toggle">
+              <input type="checkbox" id="eeg-live-panel-toggle" />
+              <span class="switch-slider"></span>
+              <span class="switch-label">EMOTIV LIVE (WS)</span>
+            </label>
+            <span class="eeg-state-pill" id="eeg-conn-state">SIMULATOR</span>
+          </div>
+          <div class="eeg-actions-row">
+            <input type="text" id="eeg-ws-url" class="eeg-url-input" value="ws://127.0.0.1:8765" aria-label="Local Emotiv WebSocket bridge URL" />
+            <button type="button" id="eeg-connect-btn" class="eeg-mini-btn">CONNECT</button>
+            <button type="button" id="eeg-cal-btn" class="eeg-mini-btn" disabled>CAL 20s</button>
+          </div>
+          <div class="eeg-meta-line" id="eeg-meta-line">Signal: — | Base: NONE | 0.0 Hz</div>
         </div>
         <div class="neuro-note">
           <strong>Recorded EEG replay</strong>
@@ -234,9 +257,45 @@
         </div>
 
         <button id="reset-signals" type="button">RESET ALL SIGNALS <span class="preset-pill">[B]</span></button>
+        <div class="load-bench-panel-box">
+          <div class="judge-presets-title">COGNITIVE LOAD BENCHMARK (2.5m)</div>
+          <div class="load-bench-panel-row">
+            <select id="load-bench-order-panel" class="load-bench-select" aria-label="Benchmark order">
+              <option value="E->H">Order: EASY → HARD</option>
+              <option value="H->E">Order: HARD → EASY</option>
+            </select>
+            <button id="load-bench-start-panel" type="button" class="eeg-mini-btn">START</button>
+          </div>
+          <small>Open-loop REST→EASY↔HARD→REST + 1–9 effort rating + auto CSV.</small>
+        </div>
       </div>
     </details>
   </aside>
+
+  <!-- Cognitive Load Benchmark Banner (REST / EASY / HARD / 1-9 Effort Rating) -->
+  <div id="load-bench-banner" class="load-bench-banner" hidden>
+    <div class="load-bench-top">
+      <span class="load-bench-phase" id="load-bench-phase">LOAD BENCHMARK</span>
+      <strong class="load-bench-timer" id="load-bench-timer">20s</strong>
+      <button id="load-bench-cancel" type="button" class="eeg-mini-btn load-bench-cancel">CANCEL</button>
+    </div>
+    <div class="load-bench-sub" id="load-bench-sub">Relax and keep your eyes on the crosshair.</div>
+    <div class="load-bench-crosshair" id="load-bench-crosshair" hidden>+</div>
+    <div class="load-bench-rating" id="load-bench-rating" hidden>
+      <div class="load-bench-rate-label">Mental Effort (1 = Very Easy · 9 = Extreme):</div>
+      <div class="load-bench-rate-grid" id="load-bench-rate-grid">
+        <button type="button" class="load-rate-btn" data-score="1">1</button>
+        <button type="button" class="load-rate-btn" data-score="2">2</button>
+        <button type="button" class="load-rate-btn" data-score="3">3</button>
+        <button type="button" class="load-rate-btn" data-score="4">4</button>
+        <button type="button" class="load-rate-btn" data-score="5">5</button>
+        <button type="button" class="load-rate-btn" data-score="6">6</button>
+        <button type="button" class="load-rate-btn" data-score="7">7</button>
+        <button type="button" class="load-rate-btn" data-score="8">8</button>
+        <button type="button" class="load-rate-btn" data-score="9">9</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Getting Familiar Warmup / EEG Calibration Notification Banner -->
   <div id="familiar-banner" class="familiar-banner" hidden>
@@ -305,18 +364,19 @@
         Configure your spaceship model, cosmic atmosphere, and cockpit companion before launch. Real-time cognitive parameters alter agility and rewards dynamically.
       </p>
 
-      <!-- Muse 2 Live EEG Connection (Top priority on setup page; optional Simulator fallback) -->
-      <div id="eeg-preflight-card" class="eeg-preflight-card" aria-label="Muse 2 Live EEG Connection">
+      <!-- Unified Live EEG Auto-Detect Connection (Muse 2 OR Emotiv Insight; optional Simulator fallback) -->
+      <div id="eeg-preflight-card" class="eeg-preflight-card" aria-label="Live EEG Auto-Detect Connection">
         <div class="eeg-preflight-head">
-          <span class="eeg-preflight-title">MUSE 2 LIVE EEG <small>(OPTIONAL)</small></span>
+          <span class="eeg-preflight-title">LIVE EEG <small>(AUTO-DETECT · MUSE 2 / EMOTIV)</small></span>
           <span id="eeg-preflight-badge" class="eeg-preflight-badge">SIMULATOR</span>
         </div>
         <div class="eeg-preflight-row">
-          <input id="eeg-server-url" type="url" placeholder="EEG Server URL (blank = same origin, or https://...ts.net / .trycloudflare.com)" aria-label="Optional Muse 2 EEG Server HTTPS URL" />
-          <button id="eeg-preflight-connect" type="button" class="eeg-preflight-btn">Connect Muse 2</button>
+          <input id="eeg-server-url" type="url" placeholder="EEG Tunnel URL (blank = localhost:8001, or https://...ts.net / .trycloudflare.com)" aria-label="Optional EEG Server HTTPS URL" />
+          <button id="eeg-preflight-connect" type="button" class="eeg-preflight-btn">Connect EEG</button>
+          <button id="eeg-preflight-cal" type="button" class="eeg-preflight-btn eeg-preflight-cal" hidden disabled>CAL 20s</button>
           <button id="eeg-preflight-skip" type="button" class="eeg-preflight-btn eeg-preflight-skip" hidden>Continue without EEG</button>
         </div>
-        <p id="eeg-live-preflight">Connect Muse 2 to enter obstacle-free 360° VR while collecting 60 clean baseline windows, or launch directly in Simulator mode.</p>
+        <p id="eeg-live-preflight">Start Muse 2 (eeg/live_game.py) or Emotiv Insight (Monitor/run_eeg_bridge.py) on port 8001, paste your HTTPS tunnel URL, and tap Connect EEG — auto-detects headset.</p>
       </div>
 
       <!-- Pre-Flight Selection Container -->

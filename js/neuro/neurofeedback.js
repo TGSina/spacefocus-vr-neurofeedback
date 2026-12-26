@@ -45,14 +45,55 @@ class NeurofeedbackSimulator {
     this.onShortcutsToggled = null;
     this.onLiveStatus = null;
     this.onLiveConnected = null;
+    this.onModeChanged = null;
+    this.acquisition.onModeChanged = (mode) => {
+      this.panel.render();
+      if (typeof this.onModeChanged === 'function') {
+        this.onModeChanged(mode);
+      }
+    };
 
     this.live = window.LiveEEG ? new window.LiveEEG(this) : null;
+    this.eegConnector = null;
   }
 
   getLiveCalibrationProgress() {
+    if (this.eegConnector && (this.eegConnector.activeDevice === 'emotiv' || this.eegConnector.activeDevice === 'emotiv-ws')) {
+      return this.eegConnector.getCalibrationProgress();
+    }
     return this.live && typeof this.live.getCalibrationProgress === 'function'
-      ? this.live.getCalibrationProgress()
+      ? { device: 'muse2', ...this.live.getCalibrationProgress() }
       : null;
+  }
+
+  setMode(mode) {
+    return this.acquisition.setMode(mode);
+  }
+
+  getMode() {
+    return this.acquisition.getMode();
+  }
+
+  getLatestEeg() {
+    return this.acquisition.getLatestEeg();
+  }
+
+  applyEegSample(sample) {
+    const applied = this.acquisition.applyEegSample(sample);
+    if (applied) {
+      this.panel.syncAllSliders();
+      this.panel.render();
+    }
+    return applied;
+  }
+
+  updateGameDistraction(elapsed, level = 1, isSafeDock = false, isFamiliar = false) {
+    const enteredBurst = this.acquisition.updateGameDistraction(elapsed, level, isSafeDock, isFamiliar);
+    if (this.acquisition.getMode() === 'eeg') {
+      this.panel.updateSliderUI('distractionLevel', false);
+      this.panel.render();
+    }
+    return enteredBurst;
   }
 
   /* -------------------------------------------------------------
@@ -196,8 +237,9 @@ class NeurofeedbackSimulator {
 
   // Samples acquisition sources (live EEG or simulator) and computes all gameplay directives
   step(dt, context = {}) {
+    const decayed = this.acquisition.decayHitFatigue(dt);
     const streamUpdated = this.acquisition.sample(dt);
-    if (streamUpdated) {
+    if (decayed || streamUpdated) {
       this.panel.syncAllSliders();
       this.panel.render();
     }
@@ -362,6 +404,10 @@ class NeurofeedbackSimulator {
   }
 
   update(dt) {
+    if (this.acquisition.decayHitFatigue(dt)) {
+      this.panel.updateSliderUI('fatigue', false);
+      this.panel.render();
+    }
     return this.effects.checkFatigueSignal(
       this.acquisition.values,
       this.acquisition.safeDockActive
@@ -372,6 +418,7 @@ class NeurofeedbackSimulator {
     this.acquisition.resetTracking();
     this.effects.resetImpulseState();
     this.rewindReplay();
+    this.panel.updateSliderUI('fatigue', false);
     this.panel.render();
   }
 
@@ -393,6 +440,7 @@ class NeurofeedbackSimulator {
   }
 
   destroy() {
+    this.eegConnector?.destroy();
     this.live?.destroy();
     this.replayRequest = null;
     this.replayInput?.removeEventListener('change', this.onReplaySelected);
