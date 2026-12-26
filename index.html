@@ -377,6 +377,14 @@
           <button id="eeg-preflight-skip" type="button" class="eeg-preflight-btn eeg-preflight-skip" hidden>Continue without EEG</button>
         </div>
         <p id="eeg-live-preflight">Start Muse 2 (eeg/live_game.py) or Emotiv Insight (Monitor/run_eeg_bridge.py) on port 8001, paste your HTTPS tunnel URL, and tap Connect EEG — auto-detects headset.</p>
+        <div class="eeg-preflight-vr-toggle">
+          <label class="switch-control switch-control-compact" for="toggle-vr-neuro-panel">
+            <input type="checkbox" id="toggle-vr-neuro-panel" checked />
+            <span class="switch-slider"></span>
+            <span class="switch-label">Show Live Neuro &amp; EEG Panel in VR Mode</span>
+          </label>
+          <span class="eeg-preflight-vr-hint">Starts collapsed as a side tab — click in VR to view live signals &amp; params</span>
+        </div>
       </div>
 
       <!-- Pre-Flight Selection Container -->
@@ -1090,32 +1098,37 @@
                   align="center" anchor="center" position="0 -0.35 0.006" width="1.18" wrap-count="66" color="#7fa9c3"></a-text>
         </a-entity>
 
-        <!-- Side-Mounted Compressed Judge Neuro-Simulation Panel (Angled out of center FOV; visible ONLY when Paused) -->
-        <a-entity id="vr-neuro-panel" position="0.98 -0.02 -0.88" rotation="0 -38 0" visible="false">
-          <a-plane id="vr-neuro-backdrop" width="0.72" height="0.74" position="0 0 0"
-                   material="color: #06182c; opacity: 0.92; shader: flat; transparent: true"></a-plane>
+        <!-- Collapsed Side Tab for Live Neuro Judge & EEG Stream Panel (visible in VR when enabled; click to expand/collapse) -->
+        <a-plane id="vr-neuro-tab" class="vr-clickable vr-neuro-clickable" data-vr-action="neuro:panel:toggle"
+                 position="0.98 0.435 -0.88" rotation="0 -38 0" width="0.46" height="0.11"
+                 material="color: #072038; opacity: 0.92; shader: flat; transparent: true" visible="false"></a-plane>
+
+        <!-- Side-Mounted Expandable Judge Neuro-Simulation & Live EEG Panel (collapsed by default during flight; auto-open on Pause) -->
+        <a-entity id="vr-neuro-panel" position="0.98 -0.11 -0.88" rotation="0 -38 0" visible="false">
+          <a-plane id="vr-neuro-backdrop" width="0.72" height="0.94" position="0 0 0"
+                   material="color: #06182c; opacity: 0.94; shader: flat; transparent: true"></a-plane>
 
           <!-- Parameter Stepper Buttons (-0.10 / +0.10) aligned right of parameter labels -->
-          <a-plane id="vr-neuro-dec-attention" class="vr-clickable" data-vr-action="neuro:dec:attention" position="0.15 0.20 0.01" width="0.085" height="0.065" material="color: #13395e; shader: flat"></a-plane>
-          <a-plane id="vr-neuro-inc-attention" class="vr-clickable" data-vr-action="neuro:inc:attention" position="0.265 0.20 0.01" width="0.085" height="0.065" material="color: #145b78; shader: flat"></a-plane>
+          <a-plane id="vr-neuro-dec-attention" class="vr-clickable vr-neuro-clickable" data-vr-action="neuro:dec:attention" position="0.15 0.25 0.01" width="0.085" height="0.062" material="color: #13395e; shader: flat"></a-plane>
+          <a-plane id="vr-neuro-inc-attention" class="vr-clickable vr-neuro-clickable" data-vr-action="neuro:inc:attention" position="0.265 0.25 0.01" width="0.085" height="0.062" material="color: #145b78; shader: flat"></a-plane>
 
-          <a-plane id="vr-neuro-dec-relaxation" class="vr-clickable" data-vr-action="neuro:dec:relaxation" position="0.15 0.10 0.01" width="0.085" height="0.065" material="color: #13395e; shader: flat"></a-plane>
-          <a-plane id="vr-neuro-inc-relaxation" class="vr-clickable" data-vr-action="neuro:inc:relaxation" position="0.265 0.10 0.01" width="0.085" height="0.065" material="color: #145b78; shader: flat"></a-plane>
+          <a-plane id="vr-neuro-dec-relaxation" class="vr-clickable vr-neuro-clickable" data-vr-action="neuro:dec:relaxation" position="0.15 0.16 0.01" width="0.085" height="0.062" material="color: #13395e; shader: flat"></a-plane>
+          <a-plane id="vr-neuro-inc-relaxation" class="vr-clickable vr-neuro-clickable" data-vr-action="neuro:inc:relaxation" position="0.265 0.16 0.01" width="0.085" height="0.062" material="color: #145b78; shader: flat"></a-plane>
 
-          <a-plane id="vr-neuro-dec-cognitiveLoad" class="vr-clickable" data-vr-action="neuro:dec:cognitiveLoad" position="0.15 0.00 0.01" width="0.085" height="0.065" material="color: #13395e; shader: flat"></a-plane>
-          <a-plane id="vr-neuro-inc-cognitiveLoad" class="vr-clickable" data-vr-action="neuro:inc:cognitiveLoad" position="0.265 0.00 0.01" width="0.085" height="0.065" material="color: #145b78; shader: flat"></a-plane>
+          <a-plane id="vr-neuro-dec-cognitiveLoad" class="vr-clickable vr-neuro-clickable" data-vr-action="neuro:dec:cognitiveLoad" position="0.15 0.07 0.01" width="0.085" height="0.062" material="color: #13395e; shader: flat"></a-plane>
+          <a-plane id="vr-neuro-inc-cognitiveLoad" class="vr-clickable vr-neuro-clickable" data-vr-action="neuro:inc:cognitiveLoad" position="0.265 0.07 0.01" width="0.085" height="0.062" material="color: #145b78; shader: flat"></a-plane>
 
-          <a-plane id="vr-neuro-dec-fatigue" class="vr-clickable" data-vr-action="neuro:dec:fatigue" position="0.15 -0.10 0.01" width="0.085" height="0.065" material="color: #13395e; shader: flat"></a-plane>
-          <a-plane id="vr-neuro-inc-fatigue" class="vr-clickable" data-vr-action="neuro:inc:fatigue" position="0.265 -0.10 0.01" width="0.085" height="0.065" material="color: #145b78; shader: flat"></a-plane>
+          <a-plane id="vr-neuro-dec-fatigue" class="vr-clickable vr-neuro-clickable" data-vr-action="neuro:dec:fatigue" position="0.15 -0.02 0.01" width="0.085" height="0.062" material="color: #13395e; shader: flat"></a-plane>
+          <a-plane id="vr-neuro-inc-fatigue" class="vr-clickable vr-neuro-clickable" data-vr-action="neuro:inc:fatigue" position="0.265 -0.02 0.01" width="0.085" height="0.062" material="color: #145b78; shader: flat"></a-plane>
 
-          <a-plane id="vr-neuro-dec-distractionLevel" class="vr-clickable" data-vr-action="neuro:dec:distractionLevel" position="0.15 -0.20 0.01" width="0.085" height="0.065" material="color: #13395e; shader: flat"></a-plane>
-          <a-plane id="vr-neuro-inc-distractionLevel" class="vr-clickable" data-vr-action="neuro:inc:distractionLevel" position="0.265 -0.20 0.01" width="0.085" height="0.065" material="color: #145b78; shader: flat"></a-plane>
+          <a-plane id="vr-neuro-dec-distractionLevel" class="vr-clickable vr-neuro-clickable" data-vr-action="neuro:dec:distractionLevel" position="0.15 -0.11 0.01" width="0.085" height="0.062" material="color: #13395e; shader: flat"></a-plane>
+          <a-plane id="vr-neuro-inc-distractionLevel" class="vr-clickable vr-neuro-clickable" data-vr-action="neuro:inc:distractionLevel" position="0.265 -0.11 0.01" width="0.085" height="0.062" material="color: #145b78; shader: flat"></a-plane>
 
-          <!-- Compact Preset Chips along bottom of Side Judge Neuro Panel -->
-          <a-plane id="vr-neuro-preset-flow" class="vr-clickable" data-vr-action="neuro:preset:flow" position="-0.24 -0.305 0.01" width="0.14" height="0.065" material="color: #0e4c3f; shader: flat"></a-plane>
-          <a-plane id="vr-neuro-preset-adhd" class="vr-clickable" data-vr-action="neuro:preset:adhd_inattention" position="-0.08 -0.305 0.01" width="0.14" height="0.065" material="color: #3a3014; shader: flat"></a-plane>
-          <a-plane id="vr-neuro-preset-storm" class="vr-clickable" data-vr-action="neuro:preset:distractor_storm" position="0.08 -0.305 0.01" width="0.14" height="0.065" material="color: #3c183c; shader: flat"></a-plane>
-          <a-plane id="vr-neuro-preset-reset" class="vr-clickable" data-vr-action="neuro:reset" position="0.24 -0.305 0.01" width="0.14" height="0.065" material="color: #17344f; shader: flat"></a-plane>
+          <!-- Compact Preset Chips (Live EEG Waveform / Parameter Trace renders below in backdrop canvas) -->
+          <a-plane id="vr-neuro-preset-flow" class="vr-clickable vr-neuro-clickable" data-vr-action="neuro:preset:flow" position="-0.24 -0.205 0.01" width="0.14" height="0.060" material="color: #0e4c3f; shader: flat"></a-plane>
+          <a-plane id="vr-neuro-preset-adhd" class="vr-clickable vr-neuro-clickable" data-vr-action="neuro:preset:adhd_inattention" position="-0.08 -0.205 0.01" width="0.14" height="0.060" material="color: #3a3014; shader: flat"></a-plane>
+          <a-plane id="vr-neuro-preset-storm" class="vr-clickable vr-neuro-clickable" data-vr-action="neuro:preset:distractor_storm" position="0.08 -0.205 0.01" width="0.14" height="0.060" material="color: #3c183c; shader: flat"></a-plane>
+          <a-plane id="vr-neuro-preset-reset" class="vr-clickable vr-neuro-clickable" data-vr-action="neuro:reset" position="0.24 -0.205 0.01" width="0.14" height="0.060" material="color: #17344f; shader: flat"></a-plane>
         </a-entity>
 
         <!-- True 360° Low-Attention Mist Sphere (surrounds pilot across all 360° directions when Attention drops in 1st-person VR) -->

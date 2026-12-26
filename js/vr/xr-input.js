@@ -38,6 +38,7 @@ class XRInputController {
     this.rightStick = { x: 0, y: 0 };
     this.handStick = { x: 0, y: 0 };
     this.menuPointerActive = false;
+    this.hudPanelPointerActive = false;
     this.hoveredByHand = { left: null, right: null };
     this.hoveredByHandTracking = { left: null, right: null };
     this.hoveredIntersectionPoint = { left: null, right: null };
@@ -217,14 +218,39 @@ class XRInputController {
     this._setEntityVisible(this.handJoystickVisualEl, false);
   }
 
+  _isElementVisible(el) {
+    let cur = el;
+    let guard = 0;
+    while (cur && guard < 12) {
+      if (cur.object3D && cur.object3D.visible === false) return false;
+      if (typeof cur.getAttribute === 'function') {
+        const v = cur.getAttribute('visible');
+        if (v === false || v === 'false') return false;
+      }
+      cur = cur.parentNode || null;
+      guard++;
+    }
+    return true;
+  }
+
+  _isNeuroHudElement(el) {
+    if (!el) return false;
+    const action = (el.dataset && el.dataset.vrAction) ||
+                   (typeof el.getAttribute === 'function' && el.getAttribute('data-vr-action'));
+    return typeof action === 'string' && action.startsWith('neuro:');
+  }
+
   _updateRayHoverStyle(rayEl, side) {
     if (!rayEl || typeof rayEl.setAttribute !== 'function') return;
     const baseColor = side === 'left' ? '#55ecff' : '#4df8be';
-    const isHovered = !!(this.hoveredByHandTracking[side]);
-    const color = (this.menuPointerActive && isHovered) ? '#ffffff' : baseColor;
-    if (this.menuPointerActive && this.activeInputSource === 'hands') {
-      rayEl.setAttribute('line', `color: ${color}; opacity: ${isHovered ? '0.98' : '0.88'}; visible: true`);
-    }
+    const hovered = this.hoveredByHandTracking[side];
+    const isHovered = !!(hovered && this._isElementVisible(hovered) &&
+      (this.menuPointerActive || (this.hudPanelPointerActive && this._isNeuroHudElement(hovered))));
+    const showLine = this.activeInputSource === 'hands' &&
+      (this.menuPointerActive || (this.hudPanelPointerActive && isHovered));
+    const color = isHovered ? '#ffffff' : baseColor;
+    rayEl.setAttribute('line', `color: ${color}; opacity: ${isHovered ? '0.98' : '0.88'}; visible: ${showLine}`);
+    this._setEntityVisible(rayEl, showLine);
   }
 
   applyRaycasterConfig(handEl, side, isHandEntity = false) {
@@ -232,21 +258,25 @@ class XRInputController {
     const entityEnabled = isHandEntity
       ? (this.activeInputSource === 'hands')
       : (this.activeInputSource === 'controllers');
-    const showRay = this.menuPointerActive && entityEnabled;
+    const hoveredTarget = isHandEntity ? this.hoveredByHandTracking[side] : this.hoveredByHand[side];
+    const hoveringVisibleNeuro = !!(hoveredTarget && this._isElementVisible(hoveredTarget) && this._isNeuroHudElement(hoveredTarget));
+    const raycastEnabled = entityEnabled && (this.menuPointerActive || (this.hudPanelPointerActive && (isHandEntity || side === 'right')));
+    const showRay = raycastEnabled && (this.menuPointerActive || hoveringVisibleNeuro);
 
     if (!isHandEntity) {
       const cfg = this.rayOrigins[side] || this.rayOrigins.right;
       const orig = cfg.origin;
       const dir = cfg.direction;
-      const rcStr = `objects: .vr-clickable; origin: ${orig.x} ${orig.y} ${orig.z}; direction: ${dir.x} ${dir.y} ${dir.z}; near: 0.04; far: 12; showLine: ${showRay}; lineColor: #55ecff; lineOpacity: 0.85`;
+      const targetSel = this.menuPointerActive ? '.vr-clickable' : '.vr-neuro-clickable';
+      const rcStr = `objects: ${targetSel}; origin: ${orig.x} ${orig.y} ${orig.z}; direction: ${dir.x} ${dir.y} ${dir.z}; near: 0.04; far: 12; showLine: ${showRay}; lineColor: #55ecff; lineOpacity: 0.85`;
       handEl.setAttribute('raycaster', rcStr);
       this._setEntityVisible(handEl, entityEnabled);
       handEl.setAttribute('line', `visible: ${showRay}`);
     } else {
       const baseColor = side === 'left' ? '#55ecff' : '#4df8be';
-      const isHovered = !!(this.hoveredByHandTracking[side]);
-      const lineColor = (showRay && isHovered) ? '#ffffff' : baseColor;
-      const rcStr = `objects: .vr-clickable; origin: 0 0 0; direction: 0 0 -1; interval: 0; near: 0.02; far: 12; showLine: ${showRay}; lineColor: ${lineColor}; lineOpacity: ${isHovered ? '0.98' : '0.88'}`;
+      const targetSel = this.menuPointerActive ? '.vr-clickable' : '.vr-neuro-clickable';
+      const lineColor = (showRay && hoveringVisibleNeuro) ? '#ffffff' : baseColor;
+      const rcStr = `objects: ${targetSel}; origin: 0 0 0; direction: 0 0 -1; interval: 0; near: 0.02; far: 12; showLine: ${showRay}; lineColor: ${lineColor}; lineOpacity: ${hoveringVisibleNeuro ? '0.98' : '0.88'}`;
       handEl.setAttribute('raycaster', rcStr);
       this._setEntityVisible(handEl, showRay);
       if (!showRay) {
@@ -268,6 +298,11 @@ class XRInputController {
     } else if (this.menuPointerActive) {
       this._setEntityVisible(this.handJoystickVisualEl, false);
     }
+  }
+
+  setHudPanelPointerActive(active) {
+    this.hudPanelPointerActive = !!active;
+    this.applyAllPointerConfigs();
   }
 
   setMenuPointerActive(active) {
@@ -314,10 +349,11 @@ class XRInputController {
   }
 
   dispatchRayClick(targetEl) {
-    if (!targetEl) return false;
+    if (!targetEl || !this._isElementVisible(targetEl)) return false;
     const action = (targetEl.dataset && targetEl.dataset.vrAction) ||
                    (typeof targetEl.getAttribute === 'function' && targetEl.getAttribute('data-vr-action'));
     if (!action) return false;
+    if (!this.menuPointerActive && !this._isNeuroHudElement(targetEl)) return false;
     if (typeof this.callbacks.onMenuAction === 'function') {
       this.callbacks.onMenuAction(action);
       this.pulseHaptics(0.20, 35);
@@ -619,7 +655,10 @@ class XRInputController {
     const cursorEl = this.handCursorEls[side];
     if (!cursorEl || !cursorEl.object3D) return;
     const hitWorld = this.hoveredIntersectionPoint[side];
-    if (!this.menuPointerActive || !this.hoveredByHandTracking[side] || !hitWorld) {
+    const hovered = this.hoveredByHandTracking[side];
+    const allowCursor = this.menuPointerActive ||
+      (this.hudPanelPointerActive && this._isNeuroHudElement(hovered));
+    if (!allowCursor || !hovered || !this._isElementVisible(hovered) || !hitWorld) {
       this._setEntityVisible(cursorEl, false);
       return;
     }
@@ -758,7 +797,9 @@ class XRInputController {
             nextPose.quaternion.w
           );
         }
-        this._setEntityVisible(rayEl, this.menuPointerActive);
+        const hoveredHud = this.hoveredByHandTracking[side];
+        const showHoverRay = !!(hoveredHud && this._isElementVisible(hoveredHud) && this._isNeuroHudElement(hoveredHud));
+        this._setEntityVisible(rayEl, this.menuPointerActive || (this.hudPanelPointerActive && showHoverRay));
       } else if (rayEl) {
         this._setEntityVisible(rayEl, false);
       }
@@ -837,6 +878,18 @@ class XRInputController {
           this.dispatchRayClick(hovered);
         }
         return;
+      }
+
+      // During active flight, allow pinching the visible Neuro/EEG tab or expanded panel
+      if (this.hudPanelPointerActive) {
+        const hoveredHud = this.getActiveHoveredTarget(handEl, side, true);
+        if (hoveredHud && this._isNeuroHudElement(hoveredHud) && this._isElementVisible(hoveredHud)) {
+          const now = Date.now();
+          if (now - this.lastMenuClickAt[side] < 300) return;
+          this.lastMenuClickAt[side] = now;
+          this.dispatchRayClick(hoveredHud);
+          return;
+        }
       }
 
       if (side === 'right') {
@@ -941,9 +994,18 @@ class XRInputController {
     this.addListener(handEl, 'raycaster-intersection', (evt) => {
       const els = evt && evt.detail && evt.detail.els;
       this.hoveredByHand[side] = (els && els.length > 0) ? els[0] : null;
+      if (!this.menuPointerActive && this.hudPanelPointerActive && side === 'right') {
+        const showHover = !!(this.hoveredByHand[side] &&
+          this._isElementVisible(this.hoveredByHand[side]) &&
+          this._isNeuroHudElement(this.hoveredByHand[side]));
+        handEl.setAttribute('line', `visible: ${showHover}`);
+      }
     });
     this.addListener(handEl, 'raycaster-intersection-cleared', () => {
       this.hoveredByHand[side] = null;
+      if (!this.menuPointerActive && this.hudPanelPointerActive && side === 'right') {
+        handEl.setAttribute('line', 'visible: false');
+      }
     });
 
     if (side === 'left') {
@@ -959,11 +1021,12 @@ class XRInputController {
       this.addListener(handEl, 'gripdown', () => onPreset('distractor_storm'));
       this.addListener(handEl, 'thumbstickdown', () => onPreset('reset'));
     } else {
-      // Right Touch Controller: Ray menu click when hovering in VR menu; otherwise Flight & Lifecycle buttons
+      // Right Touch Controller: Ray menu or visible Neuro/EEG tab click; otherwise Flight & Lifecycle buttons
       this.addListener(handEl, 'abuttondown', onPrimary);
       this.addListener(handEl, 'triggerdown', () => {
-        if (this.menuPointerActive && this.dispatchRayClick(this.getActiveHoveredTarget(handEl, side, false))) {
-          return;
+        const target = this.getActiveHoveredTarget(handEl, side, false);
+        if (target && (this.menuPointerActive || (this.hudPanelPointerActive && this._isNeuroHudElement(target)))) {
+          if (this.dispatchRayClick(target)) return;
         }
         onPrimary();
       });

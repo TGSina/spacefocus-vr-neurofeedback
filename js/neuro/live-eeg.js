@@ -24,6 +24,9 @@ class LiveEEG {
     this.qualityFlags = null;
     this.contactHint = '';
     this.statusMessage = '';
+    this.vrWaveformWanted = false;
+    this.lastWaveform = [];
+    this.lastChannels = [];
     this.onConnect = () => this.active ? this.stop() : this.start();
     this.onSkip = () => this.stop('Continuing in Simulator mode without Live EEG.');
     this.onToggle = () => {
@@ -41,6 +44,27 @@ class LiveEEG {
     }
     this.toggle?.addEventListener('click', this.onToggle);
     window.addEventListener('pagehide', this.onPageHide);
+  }
+
+  setVrWaveformEnabled(enabled) {
+    this.vrWaveformWanted = !!enabled;
+  }
+
+  getTelemetrySnapshot() {
+    return {
+      device: 'muse2',
+      active: this.active,
+      ready: this.ready,
+      status: this.streamStatus,
+      source: this.source,
+      baselineWindows: this.baselineWindows,
+      baselineTarget: this.baselineTarget,
+      channels: this.lastChannels,
+      waveform: this.lastWaveform,
+      quality: this.qualityFlags,
+      contactHint: this.contactHint,
+      message: this.statusMessage
+    };
   }
 
   getCalibrationProgress() {
@@ -191,6 +215,8 @@ class LiveEEG {
     this.source = null;
     this.qualityFlags = null;
     this.contactHint = '';
+    this.lastWaveform = [];
+    this.lastChannels = [];
     this.statusMessage = message;
     this.request = null;
     clearTimeout(this.timer);
@@ -215,7 +241,7 @@ class LiveEEG {
 
   async poll(request) {
     try {
-      const waveform = (this.plot && !this.plot.hidden) ? 1 : 0;
+      const waveform = ((this.plot && !this.plot.hidden) || this.vrWaveformWanted) ? 1 : 0;
       const response = await fetch(this.apiUrl(`/api/local-eeg?session=${this.session}&waveform=${waveform}`), {
         cache: 'no-store',
         mode: this.apiBase ? 'cors' : 'same-origin',
@@ -248,6 +274,11 @@ class LiveEEG {
       this.neuro.setReplayScores(this.neuro.defaults, true);
     }
     this.ready = valid && holding;
+
+    if (Array.isArray(frame.waveform)) {
+      this.lastWaveform = frame.waveform;
+      this.lastChannels = Array.isArray(frame.channels) ? frame.channels : this.lastChannels;
+    }
 
     if (this.plot && !this.plot.hidden) {
       this.draw(frame.waveform ?? [], frame.channels ?? []);

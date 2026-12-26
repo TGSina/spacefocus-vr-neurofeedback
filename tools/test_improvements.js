@@ -2678,6 +2678,123 @@ console.log('\n--- TEST 19: MUSE 2 LIVE EEG + QUEST 3 INTEGRATION (FIRST-PAGE UR
 
   console.log('PASS: Unified Auto-Detect (Muse 2 + Emotiv), Emotiv 20s VR cal, 80-col CSV & Load Benchmark verified!');
 
+  console.log('\n--- TEST 22: EXPANDABLE VR NEURO JUDGE & LIVE EEG PANEL (TOGGLE, TAB, WAVEFORM & TRACE) ---');
+  const vpHtml = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
+  if (!vpHtml.includes('id="toggle-vr-neuro-panel"') ||
+      !vpHtml.includes('id="vr-neuro-tab"') ||
+      !vpHtml.includes('data-vr-action="neuro:panel:toggle"')) {
+    throw new Error('FAIL: index.html must include #toggle-vr-neuro-panel and #vr-neuro-tab');
+  }
+
+  const vpGame = Object.create(global.__component);
+  vpGame.init();
+  const vpToggle = document.getElementById('toggle-vr-neuro-panel');
+  const vpTab = document.getElementById('vr-neuro-tab');
+  const vpPanel = document.getElementById('vr-neuro-panel');
+
+  // 1. Default ON on first page; compressed tab visible in VR while panel stays collapsed in ready & playing
+  if (vpGame.showVrNeuroPanel !== true || vpToggle.checked !== true) {
+    throw new Error(`FAIL: VR Neuro Panel toggle must default ON (show=${vpGame.showVrNeuroPanel}, checked=${vpToggle.checked})`);
+  }
+  sceneEl.dispatchEvent({ type: 'enter-vr' });
+  if (vpTab.getAttribute('visible') !== true || vpPanel.getAttribute('visible') === true) {
+    throw new Error(`FAIL: In ready VR state, #vr-neuro-tab must be visible & #vr-neuro-panel collapsed (tab=${vpTab.getAttribute('visible')}, panel=${vpPanel.getAttribute('visible')})`);
+  }
+  vpGame.startFresh();
+  vpGame.skipGettingFamiliar();
+  if (vpTab.getAttribute('visible') !== true || vpPanel.getAttribute('visible') === true || vpGame.xrInput.hudPanelPointerActive !== true) {
+    throw new Error('FAIL: During active VR flight, collapsed #vr-neuro-tab must stay visible & clickable while #vr-neuro-panel stays collapsed');
+  }
+
+  // 2. Hidden menu button must NOT fire during active flight even if intersected
+  const hiddenShip2 = document.getElementById('vr-menu-ship-2');
+  hiddenShip2.setAttribute('data-vr-action', 'ship:2');
+  rightHand.dispatchEvent({ type: 'raycaster-intersection', detail: { els: [hiddenShip2] } });
+  rightHand.dispatchEvent({ type: 'triggerdown' });
+  if (vpGame.selectedShip === '2') {
+    throw new Error('FAIL: Hidden #vr-menu-panel card must not trigger during active flight');
+  }
+
+  // 3. Clicking #vr-neuro-tab with controller ray + Right Trigger opens panel & enables live Muse 2 waveform requests
+  vpTab.setAttribute('data-vr-action', 'neuro:panel:toggle');
+  vpGame.neuro.live.active = true;
+  vpGame.neuro.live.ready = true;
+  vpGame.neuro.live.update({
+    status: 'ready',
+    sequence: 9,
+    baselineWindows: 60,
+    baselineTarget: 60,
+    source: 'muse',
+    channels: ['TP9', 'AF7', 'AF8', 'TP10'],
+    quality: { TP9: 'PASS', AF7: 'PASS', AF8: 'PASS', TP10: 'PASS' },
+    parameters: { attention: 0.74, cognitiveLoad: 0.38 },
+    waveform: [
+      [1.00, 10, -5, 8, -2],
+      [1.04, 15, -2, 6, 4],
+      [1.08, 8, 6, -4, 1]
+    ]
+  });
+  rightHand.dispatchEvent({ type: 'raycaster-intersection', detail: { els: [vpTab] } });
+  rightHand.dispatchEvent({ type: 'triggerdown' });
+  rightHand.dispatchEvent({ type: 'raycaster-intersection-cleared' });
+  if (vpGame.vrNeuroPanelExpanded !== true || vpPanel.getAttribute('visible') !== true || vpGame.neuro.live.vrWaveformWanted !== true) {
+    throw new Error(`FAIL: Clicking #vr-neuro-tab must expand panel & enable vrWaveformWanted (exp=${vpGame.vrNeuroPanelExpanded}, panel=${vpPanel.getAttribute('visible')}, wave=${vpGame.neuro.live.vrWaveformWanted})`);
+  }
+  const vpTel = vpGame.getEegTelemetrySnapshot();
+  if (vpTel.device !== 'muse2' || vpTel.waveform.length !== 3) {
+    throw new Error(`FAIL: getEegTelemetrySnapshot must surface Muse 2 waveform rows, got ${JSON.stringify(vpTel)}`);
+  }
+
+  // Verify Canvas drawing math runs cleanly for Muse 2 raw waveform AND Emotiv/Sim trend trace
+  const drawCalls = [];
+  const fakeCtx = {
+    clearRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, arcTo() {}, closePath() {},
+    fill() {}, stroke() { drawCalls.push('stroke'); }, fillText(t) { drawCalls.push(String(t)); },
+    fillStyle: '', strokeStyle: '', lineWidth: 1, font: '', textAlign: '', textBaseline: ''
+  };
+  vpGame.vrHud.renderLiveEegStreamBox(fakeCtx, 720, 940, vpTel, vpGame.neuro.values);
+  if (!drawCalls.some((c) => c.includes('LIVE MUSE 2 WAVEFORM')) || !drawCalls.some((c) => c.includes('TP9'))) {
+    throw new Error(`FAIL: Muse 2 VR waveform renderer did not draw waveform/channel labels, got ${drawCalls.slice(0, 8)}`);
+  }
+  drawCalls.length = 0;
+  vpGame.vrHud.renderLiveEegStreamBox(
+    fakeCtx, 720, 940,
+    { device: 'emotiv', active: true, artifact: 'CLEAN', pzFrozen: false, baselineSource: 'SESSION', packetRateHz: 4.0, pzAlpha: 1.25 },
+    vpGame.neuro.values
+  );
+  if (!drawCalls.some((c) => c.includes('EMOTIV LIVE TRACE')) || !drawCalls.some((c) => c.includes('α:1.25'))) {
+    throw new Error(`FAIL: Emotiv VR live trace renderer did not draw diagnostics, got ${drawCalls.slice(0, 8)}`);
+  }
+
+  // 4. Clicking #vr-neuro-tab again collapses panel & disables extra waveform fetching
+  rightHand.dispatchEvent({ type: 'raycaster-intersection', detail: { els: [vpTab] } });
+  rightHand.dispatchEvent({ type: 'triggerdown' });
+  rightHand.dispatchEvent({ type: 'raycaster-intersection-cleared' });
+  if (vpGame.vrNeuroPanelExpanded !== false || vpPanel.getAttribute('visible') === true || vpGame.neuro.live.vrWaveformWanted !== false) {
+    throw new Error('FAIL: Second click on #vr-neuro-tab must collapse panel & stop waveform polling');
+  }
+
+  // 5. Turning first-page toggle OFF hides BOTH tab and panel even on Pause, and disables HUD raycast
+  vpToggle.checked = false;
+  vpToggle.dispatchEvent({ type: 'change' });
+  vpGame.togglePause();
+  if (vpGame.showVrNeuroPanel !== false || vpTab.getAttribute('visible') === true || vpPanel.getAttribute('visible') === true ||
+      vpGame.xrInput.hudPanelPointerActive !== false) {
+    throw new Error('FAIL: First-page toggle OFF must hide both #vr-neuro-tab and #vr-neuro-panel even on Pause');
+  }
+  // Turning toggle back ON while paused immediately restores both tab and auto-expanded panel
+  vpToggle.checked = true;
+  vpToggle.dispatchEvent({ type: 'change' });
+  if (vpTab.getAttribute('visible') !== true || vpPanel.getAttribute('visible') !== true ||
+      vpGame.xrInput.hudPanelPointerActive !== true) {
+    throw new Error('FAIL: Turning first-page toggle ON while paused must restore #vr-neuro-tab and #vr-neuro-panel');
+  }
+
+  vpGame.neuro.live.stop();
+  sceneEl.dispatchEvent({ type: 'exit-vr' });
+  vpGame.remove();
+  console.log('PASS: Expandable VR Neuro Judge & Live EEG Panel (default-ON toggle, side tab, Muse 2 waveform & Emotiv trace) verified!');
+
   console.log('\n=======================================');
   console.log('ALL TESTS PASSED SUCCESSFULLY!');
   console.log('=======================================');

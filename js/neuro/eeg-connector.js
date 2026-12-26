@@ -412,6 +412,35 @@ class UnifiedEegConnector {
     }
   }
 
+  getTelemetrySnapshot() {
+    if (this.activeDevice === 'emotiv' || this.activeDevice === 'emotiv-ws') {
+      const sample = this.latestFrame?.sample || this.neuro?.getLatestEeg?.() || null;
+      return {
+        device: 'emotiv',
+        active: this.isActive(),
+        status: this.emotivStatus,
+        baselineSource: this.emotivBaselineSource,
+        calProgress: Math.round(this.emotivCalProgress),
+        artifact: this.emotivArtifact,
+        pzFrozen: this.emotivPzFrozen,
+        pzArtifact: this.emotivPzArtifact,
+        packetRateHz: this.packetRateHz,
+        pzAlpha: sample?.metrics && typeof sample.metrics.pz_alpha === 'number' ? sample.metrics.pz_alpha : null,
+        message: this.emotivMessage
+      };
+    }
+    if (this.neuro && this.neuro.live && this.neuro.live.active &&
+        typeof this.neuro.live.getTelemetrySnapshot === 'function') {
+      return this.neuro.live.getTelemetrySnapshot();
+    }
+    return {
+      device: 'simulator',
+      active: false,
+      status: 'simulator',
+      message: 'Simulator mode active'
+    };
+  }
+
   getCalibrationProgress() {
     if (this.activeDevice === 'emotiv' || this.activeDevice === 'emotiv-ws') {
       const isCal = this.emotivStatus === 'calibrating';

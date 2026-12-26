@@ -70,6 +70,7 @@ class GameHudUI {
     this.audioToggleBtn = document.getElementById('audio-toggle');
     this.vrEnterBtn = document.getElementById('vr-enter-btn');
     this.preflightVrBtn = document.getElementById('preflight-vr-btn');
+    this.vrNeuroPanelToggle = document.getElementById('toggle-vr-neuro-panel');
     this.familiarBanner = document.getElementById('familiar-banner');
     this.familiarTitle = document.getElementById('familiar-title');
     this.familiarSub = document.getElementById('familiar-sub');
@@ -160,6 +161,20 @@ class GameHudUI {
     };
     this.addDomListener(this.vrEnterBtn, 'click', (e) => handleVrToggle(e, false));
     this.addDomListener(this.preflightVrBtn, 'click', (e) => handleVrToggle(e, true));
+
+    if (this.vrNeuroPanelToggle) {
+      if (this.vrNeuroPanelToggle.checked === undefined) {
+        this.vrNeuroPanelToggle.checked = true;
+      }
+      this.addDomListener(this.vrNeuroPanelToggle, 'change', (e) => {
+        const checked = !!(e && e.target && e.target.checked !== undefined
+          ? e.target.checked
+          : this.vrNeuroPanelToggle.checked);
+        if (typeof this.callbacks.onToggleVrNeuroPanel === 'function') {
+          this.callbacks.onToggleVrNeuroPanel(checked);
+        }
+      });
+    }
 
     this.addDomListener(this.skipFamiliarBtn, 'click', (e) => {
       if (e && e.stopPropagation) e.stopPropagation();
@@ -299,6 +314,12 @@ class GameHudUI {
         const match = btn.dataset && btn.dataset.wfPreset === activePreset;
         if (btn.classList) btn.classList.toggle('active', !!match);
       });
+    }
+  }
+
+  syncVrNeuroPanelToggle(enabled) {
+    if (this.vrNeuroPanelToggle) {
+      this.vrNeuroPanelToggle.checked = !!enabled;
     }
   }
 

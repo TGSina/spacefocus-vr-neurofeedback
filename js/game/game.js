@@ -181,6 +181,8 @@ AFRAME.registerComponent('space-game', {
     this.calibrationMode = 'standard';
     this.calibrationElapsed = 0;
     this.eegCalibrationComplete = false;
+    this.showVrNeuroPanel = true;
+    this.vrNeuroPanelExpanded = false;
     this.shipUpgrades = { wings: false, engine: false, shield: false, pet: false };
 
     // 4. 2D HUD & UI Overlay Controller
@@ -246,6 +248,9 @@ AFRAME.registerComponent('space-game', {
       },
       onSelectCalibration: (mode) => {
         this.applyCalibrationModeSelection(mode);
+      },
+      onToggleVrNeuroPanel: (enabled) => {
+        this.setShowVrNeuroPanel(enabled);
       },
       onTouchJoystick: (ax, ay) => {
         if (Math.hypot(ax, ay) > 0.05) {
@@ -404,6 +409,9 @@ AFRAME.registerComponent('space-game', {
     this.applyVrViewSelection(this.selectedVrView);
     this.reset();
     this.applyWorkflowSettings();
+    if (this.ui && typeof this.ui.syncVrNeuroPanelToggle === 'function') {
+      this.ui.syncVrNeuroPanelToggle(this.showVrNeuroPanel);
+    }
 
     this.onCsvRecClick = () => {
       this.sound.init();
@@ -1061,8 +1069,59 @@ AFRAME.registerComponent('space-game', {
     this.ui.updatePetBadge(this.selectedPet, !!this.shipUpgrades.pet);
   },
 
+  setShowVrNeuroPanel: function (enabled) {
+    this.showVrNeuroPanel = !!enabled;
+    if (!this.showVrNeuroPanel) {
+      this.vrNeuroPanelExpanded = false;
+    } else if (this.state === 'paused') {
+      this.vrNeuroPanelExpanded = true;
+    }
+    if (this.ui && typeof this.ui.syncVrNeuroPanelToggle === 'function') {
+      this.ui.syncVrNeuroPanelToggle(this.showVrNeuroPanel);
+    }
+    this.syncVrNeuroRuntimeState();
+    this.updateHud();
+  },
+
+  toggleVrNeuroPanelExpanded: function () {
+    if (!this.showVrNeuroPanel) return false;
+    this.vrNeuroPanelExpanded = !this.vrNeuroPanelExpanded;
+    this.syncVrNeuroRuntimeState();
+    this.updateHud();
+    return this.vrNeuroPanelExpanded;
+  },
+
+  syncVrNeuroRuntimeState: function () {
+    const xrOn = !!(this.platform && this.platform.isXRActive);
+    const isAndroidPhone = !!(this.ui && this.ui.isAndroid);
+    if (this.xrInput && typeof this.xrInput.setHudPanelPointerActive === 'function') {
+      this.xrInput.setHudPanelPointerActive(xrOn && this.showVrNeuroPanel && !isAndroidPhone);
+    }
+    const wantWave = !!(this.vrHud && this.vrHud.visible && this.showVrNeuroPanel && this.vrNeuroPanelExpanded);
+    if (this.neuro && this.neuro.live && typeof this.neuro.live.setVrWaveformEnabled === 'function') {
+      this.neuro.live.setVrWaveformEnabled(wantWave);
+    }
+  },
+
+  getEegTelemetrySnapshot: function () {
+    if (this.eegConnector && typeof this.eegConnector.getTelemetrySnapshot === 'function') {
+      return this.eegConnector.getTelemetrySnapshot();
+    }
+    if (this.neuro && this.neuro.live && this.neuro.live.active &&
+        typeof this.neuro.live.getTelemetrySnapshot === 'function') {
+      return this.neuro.live.getTelemetrySnapshot();
+    }
+    return { device: 'simulator', active: false, status: 'simulator' };
+  },
+
   setState: function (state) {
+    const prevState = this.state;
     this.state = state;
+    if (state === 'paused' && this.showVrNeuroPanel) {
+      this.vrNeuroPanelExpanded = true;
+    } else if (state !== prevState && (state === 'playing' || state === 'ready')) {
+      this.vrNeuroPanelExpanded = false;
+    }
     this.ui.setStatePresentation(state, {
       safeDockActive: this.safeDockActive,
       familiarActive: this.familiarActive
@@ -1076,6 +1135,7 @@ AFRAME.registerComponent('space-game', {
       const xrOn = !!(this.platform && this.platform.isXRActive);
       this.xrInput.setMenuPointerActive(xrOn && state !== 'playing');
     }
+    this.syncVrNeuroRuntimeState();
     this.updateFlightButton();
   },
 
@@ -1443,6 +1503,9 @@ AFRAME.registerComponent('space-game', {
       const nextCalib = (this.calibrationMode === 'eeg') ? 'standard' : 'eeg';
       this.applyCalibrationModeSelection(nextCalib);
       return;
+    } else if (actionStr === 'neuro:panel:toggle') {
+      this.toggleVrNeuroPanelExpanded();
+      return;
     } else if (actionStr.startsWith('neuro:inc:') || actionStr.startsWith('neuro:dec:')) {
       const parts = actionStr.split(':');
       const dir = parts[1] === 'inc' ? 0.1 : -0.1;
@@ -1667,6 +1730,7 @@ AFRAME.registerComponent('space-game', {
         this.vrHud.setWindshieldFogAllowed(effectiveView === 'first-person');
       }
       this.vrHud.setVisible(true);
+      this.syncVrNeuroRuntimeState();
       this.updateHud();
     }
   },
@@ -1689,6 +1753,7 @@ AFRAME.registerComponent('space-game', {
     if (this.vrHud) {
       this.vrHud.setVisible(false);
     }
+    this.syncVrNeuroRuntimeState();
     if (this.xrInput) {
       if (typeof this.xrInput.setMenuPointerActive === 'function') {
         this.xrInput.setMenuPointerActive(false);
@@ -1918,6 +1983,9 @@ AFRAME.registerComponent('space-game', {
       headTiltAssist: !!(this.ship && this.ship.headTiltAssist),
       eegSourceMode: this.neuro && this.neuro.acquisition ? this.neuro.acquisition.sourceMode : 'simulator',
       eegCalibration: this.getEegCalibrationState(),
+      eegTelemetry: this.getEegTelemetrySnapshot(),
+      showVrNeuroPanel: this.showVrNeuroPanel,
+      vrNeuroPanelExpanded: this.vrNeuroPanelExpanded,
       neuroValues: this.neuro ? this.neuro.values : null
     };
     this.ui.syncHudState(hudData);

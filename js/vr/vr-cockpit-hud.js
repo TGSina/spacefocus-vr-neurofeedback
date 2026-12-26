@@ -37,6 +37,7 @@ class VRCockpitHUD {
       'amethyst-void': document.getElementById('vr-menu-space-amethyst')
     };
 
+    this.neuroTabEl = document.getElementById('vr-neuro-tab');
     this.neuroPanelEl = document.getElementById('vr-neuro-panel');
     this.neuroBackdropEl = document.getElementById('vr-neuro-backdrop');
     this.neuroStepButtons = [
@@ -71,10 +72,14 @@ class VRCockpitHUD {
     this.lastAlertKey = '';
     this.lastMenuKey = '';
     this.lastNeuroKey = '';
+    this.lastNeuroTabKey = '';
     this.neuroChipsDrawn = false;
+    this.paramHistory = [];
+    this.lastHistorySampleMs = 0;
     this.consoleCanvasSurf = this.createCanvasSurface(1024, 224, this.consolePanelEl);
     this.alertCanvasSurf = this.createCanvasSurface(1024, 112, this.alertPanelEl);
-    this.neuroBackdropSurf = this.createCanvasSurface(720, 740, this.neuroBackdropEl);
+    this.neuroTabSurf = this.createCanvasSurface(512, 122, this.neuroTabEl);
+    this.neuroBackdropSurf = this.createCanvasSurface(720, 940, this.neuroBackdropEl);
     this.menuCardSurfaces = new Map();
 
     // Hide raw MSDF text children when Hi-DPI CanvasTexture renders cleanly on the parent plane
@@ -166,7 +171,14 @@ class VRCockpitHUD {
       this.setPeripheralGlow(0);
       this.clearTransientAlert();
       if (this.menuPanelEl) this.menuPanelEl.setAttribute('visible', false);
-      if (this.neuroPanelEl) this.neuroPanelEl.setAttribute('visible', false);
+      if (this.neuroTabEl) {
+        this.neuroTabEl.setAttribute('visible', false);
+        if (this.neuroTabEl.object3D) this.neuroTabEl.object3D.visible = false;
+      }
+      if (this.neuroPanelEl) {
+        this.neuroPanelEl.setAttribute('visible', false);
+        if (this.neuroPanelEl.object3D) this.neuroPanelEl.object3D.visible = false;
+      }
     }
   }
 
@@ -348,8 +360,31 @@ class VRCockpitHUD {
     }
 
     this.applyAlertDisplay(alertValue, alertColor);
+    this.recordParamHistory(hudData.neuroValues);
     this.syncInteractiveMenu(hudData);
     this.syncPauseNeuroPanel(hudData);
+  }
+
+  recordParamHistory(neuroValues) {
+    if (!neuroValues) return;
+    const now = typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
+    const last = this.paramHistory[this.paramHistory.length - 1];
+    const att = Number(neuroValues.attention ?? 0.70);
+    const rel = Number(neuroValues.relaxation ?? 0.60);
+    const load = Number(neuroValues.cognitiveLoad ?? 0.40);
+    const fat = Number(neuroValues.fatigue ?? 0.15);
+    const changed = !last ||
+      Math.abs(last.attention - att) > 0.005 ||
+      Math.abs(last.cognitiveLoad - load) > 0.005 ||
+      Math.abs(last.relaxation - rel) > 0.005 ||
+      Math.abs(last.fatigue - fat) > 0.005;
+    if (changed || (now - this.lastHistorySampleMs) >= 250) {
+      this.lastHistorySampleMs = now;
+      this.paramHistory.push({ t: now, attention: att, relaxation: rel, cognitiveLoad: load, fatigue: fat });
+      if (this.paramHistory.length > 60) {
+        this.paramHistory.shift();
+      }
+    }
   }
 
   renderConsoleCanvas(data) {
@@ -644,10 +679,212 @@ class VRCockpitHUD {
     texture.needsUpdate = true;
   }
 
-  // Side-mounted compressed Judge Neuro-Simulation panel, visible strictly on Pause
+  renderNeuroTab(showTab, isExpanded, hudData) {
+    if (!this.neuroTabEl) return;
+    this.neuroTabEl.setAttribute('visible', showTab);
+    if (this.neuroTabEl.object3D) {
+      this.neuroTabEl.object3D.visible = showTab;
+    }
+    if (!showTab) return;
+
+    const tel = hudData.eegTelemetry || {};
+    const nv = hudData.neuroValues || {};
+    const attPct = Math.round((nv.attention ?? 0.70) * 100);
+    const loadPct = Math.round((nv.cognitiveLoad ?? 0.40) * 100);
+    const isMuse = tel.device === 'muse2' && tel.active;
+    const isEmotiv = tel.device === 'emotiv' && tel.active;
+    const dotColor = isMuse || isEmotiv ? '#4df8be' : '#7fe4ff';
+    const srcLabel = isMuse
+      ? (tel.ready ? 'MUSE 2 LIVE' : `MUSE ${tel.baselineWindows || 0}/${tel.baselineTarget || 60}`)
+      : (isEmotiv
+        ? (tel.status === 'calibrating' ? `EMOTIV CAL ${tel.calProgress || 0}%` : 'EMOTIV LIVE')
+        : 'SIMULATOR');
+    const title = isExpanded ? '▾ HIDE NEURO & EEG' : '▸ NEURO & LIVE EEG';
+    const sub = isExpanded
+      ? `${srcLabel} · OPEN`
+      : `${srcLabel} · A:${attPct}% L:${loadPct}%`;
+    this.neuroTabEl.setAttribute('data-label', `${title} (${sub})`);
+
+    if (!this.neuroTabSurf) return;
+    const key = `${isExpanded}|${srcLabel}|${attPct}|${loadPct}`;
+    if (key === this.lastNeuroTabKey) return;
+    this.lastNeuroTabKey = key;
+
+    const { ctx, texture, width, height, attachTexture } = this.neuroTabSurf;
+    attachTexture();
+    ctx.clearRect(0, 0, width, height);
+    this.drawRoundRect(ctx, 6, 6, width - 12, height - 12, 20);
+    ctx.fillStyle = isExpanded ? 'rgba(11, 48, 76, 0.95)' : 'rgba(6, 24, 44, 0.90)';
+    ctx.fill();
+    ctx.lineWidth = isExpanded ? 4 : 3;
+    ctx.strokeStyle = isExpanded ? '#4df8be' : 'rgba(85, 228, 255, 0.72)';
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#eaf6ff';
+    ctx.font = '800 28px Inter, "Segoe UI", Arial, sans-serif';
+    ctx.fillText(title, width / 2, 42);
+
+    ctx.fillStyle = dotColor;
+    ctx.font = '700 20px Inter, "Segoe UI", Arial, sans-serif';
+    ctx.fillText(`● ${sub}`, width / 2, 84);
+    texture.needsUpdate = true;
+  }
+
+  renderLiveEegStreamBox(ctx, width, height, tel, nv) {
+    const bx = 28;
+    const by = 720;
+    const bw = width - 56;
+    const bh = 196;
+    this.drawRoundRect(ctx, bx, by, bw, bh, 14);
+    ctx.fillStyle = 'rgba(3, 12, 26, 0.90)';
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = 'rgba(85, 228, 255, 0.34)';
+    ctx.stroke();
+
+    const isMuse = tel.device === 'muse2' && tel.active;
+    const isEmotiv = tel.device === 'emotiv' && tel.active;
+    const hasMuseWave = isMuse && Array.isArray(tel.waveform) && tel.waveform.length >= 2;
+
+    ctx.textBaseline = 'middle';
+    ctx.font = '700 16px Inter, "Segoe UI", Arial, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = (isMuse || isEmotiv) ? '#4df8be' : '#7fe4ff';
+    const leftTitle = hasMuseWave
+      ? 'LIVE MUSE 2 WAVEFORM (5s · µV)'
+      : (isEmotiv ? 'EMOTIV LIVE TRACE & DIAGNOSTICS' : (isMuse ? 'MUSE 2 STREAM (AWAITING WAVE)' : 'REAL-TIME PARAMETER TRACE (SIM)'));
+    ctx.fillText(leftTitle, bx + 14, by + 20);
+
+    ctx.textAlign = 'right';
+    ctx.font = '600 14px Inter, "Segoe UI", Arial, sans-serif';
+    if (isMuse && tel.quality) {
+      const qTxt = Object.entries(tel.quality)
+        .map(([ch, fl]) => `${ch}:${fl === 'PASS' ? 'OK' : fl === 'CALIBRATING' ? 'CAL' : 'CHK'}`)
+        .join(' ');
+      ctx.fillStyle = tel.contactHint ? '#ffd166' : '#8bebfc';
+      ctx.fillText(qTxt, bx + bw - 14, by + 20);
+    } else if (isEmotiv) {
+      const hz = Number(tel.packetRateHz || 0).toFixed(1);
+      const pz = typeof tel.pzAlpha === 'number' ? tel.pzAlpha.toFixed(2) : '—';
+      const art = tel.pzFrozen ? (tel.pzArtifact || 'PZ FRZ') : (tel.artifact || 'CLEAN');
+      ctx.fillStyle = tel.pzFrozen ? '#ffd166' : '#8bebfc';
+      ctx.fillText(`${art} · ${tel.baselineSource || 'NONE'} · ${hz}Hz · α:${pz}`, bx + bw - 14, by + 20);
+    } else {
+      ctx.fillStyle = '#7fa9c3';
+      ctx.fillText('ATT · REL · LOAD · FAT', bx + bw - 14, by + 20);
+    }
+
+    const px = bx + 12;
+    const py = by + 38;
+    const pw = bw - 24;
+    const ph = bh - 48;
+
+    if (hasMuseWave) {
+      const rows = tel.waveform;
+      const channels = Array.isArray(tel.channels) && tel.channels.length ? tel.channels : ['TP9', 'AF7', 'AF8', 'TP10'];
+      const colors = ['#7bd8ff', '#64ecc4', '#ffcf70', '#e3a9ff'];
+      const latest = rows[rows.length - 1][0];
+      const bandH = ph / channels.length;
+
+      channels.forEach((ch, idx) => {
+        const vals = rows.map((r) => r[idx + 1]).filter(Number.isFinite);
+        const top = py + bandH * idx;
+        if (!vals.length) return;
+        const low = Math.min(...vals);
+        const high = Math.max(...vals);
+        ctx.strokeStyle = 'rgba(110, 178, 220, 0.18)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(px, top + bandH / 2);
+        ctx.lineTo(px + pw, top + bandH / 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = colors[idx % colors.length];
+        ctx.fillStyle = colors[idx % colors.length];
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        let connected = false;
+        let prevStamp = null;
+        for (const r of rows) {
+          const stamp = r[0];
+          const v = r[idx + 1];
+          const x = px + pw * (1 - (latest - stamp) / 5);
+          if (!Number.isFinite(v) || x < px) {
+            connected = false;
+            continue;
+          }
+          const y = top + bandH - 3 - ((v - low) / Math.max(high - low, 1)) * (bandH - 12);
+          if (connected && stamp > prevStamp && (stamp - prevStamp) < 0.12) ctx.lineTo(x, y);
+          else ctx.moveTo(x, y);
+          prevStamp = stamp;
+          connected = true;
+        }
+        ctx.stroke();
+        ctx.textAlign = 'left';
+        ctx.font = '700 12px Inter, "Segoe UI", Arial, sans-serif';
+        ctx.fillText(`${ch} ${Math.round(low)}..${Math.round(high)}µV`, px + 4, top + 9);
+      });
+      return;
+    }
+
+    // Fallback / Emotiv / Sim: live scrolling 4-parameter trend chart
+    for (const frac of [0, 0.5, 1]) {
+      const gy = py + 8 + (1 - frac) * (ph - 16);
+      ctx.strokeStyle = 'rgba(110, 178, 220, 0.16)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(px, gy);
+      ctx.lineTo(px + pw, gy);
+      ctx.stroke();
+    }
+
+    const hist = this.paramHistory.length ? this.paramHistory : [{
+      attention: nv.attention ?? 0.70,
+      relaxation: nv.relaxation ?? 0.60,
+      cognitiveLoad: nv.cognitiveLoad ?? 0.40,
+      fatigue: nv.fatigue ?? 0.15
+    }];
+    const series = [
+      { key: 'attention', color: '#55ecff', label: 'ATT' },
+      { key: 'relaxation', color: '#4df8be', label: 'REL' },
+      { key: 'cognitiveLoad', color: '#ffd166', label: 'LOAD' },
+      { key: 'fatigue', color: '#ff6b6b', label: 'FAT' }
+    ];
+    for (const s of series) {
+      ctx.strokeStyle = s.color;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      hist.forEach((pt, idx) => {
+        const x = hist.length === 1 ? px + pw / 2 : px + (idx / (hist.length - 1)) * pw;
+        const y = py + 8 + (1 - Math.max(0, Math.min(1, pt[s.key] ?? 0))) * (ph - 16);
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+    ctx.textAlign = 'left';
+    ctx.font = '700 13px Inter, "Segoe UI", Arial, sans-serif';
+    series.forEach((s, idx) => {
+      ctx.fillStyle = s.color;
+      ctx.fillText(s.label, px + 8 + idx * 62, py + ph - 6);
+    });
+  }
+
+  // Side-mounted expandable Judge Neuro-Simulation & Live EEG Stream Panel
+  // Controlled by first-page #toggle-vr-neuro-panel (default ON), collapsed to #vr-neuro-tab during flight, auto-open on Pause.
   syncPauseNeuroPanel(hudData) {
+    const enabled = hudData.showVrNeuroPanel !== false;
+    const showTab = this.visible && enabled;
+    const isExpanded = hudData.vrNeuroPanelExpanded !== undefined
+      ? !!hudData.vrNeuroPanelExpanded
+      : (hudData.state === 'paused');
+    const showPanel = showTab && isExpanded;
+
+    this.renderNeuroTab(showTab, isExpanded, hudData);
+
     if (!this.neuroPanelEl) return;
-    const showPanel = this.visible && hudData.state === 'paused';
     this.neuroPanelEl.setAttribute('visible', showPanel);
     if (this.neuroPanelEl.object3D) {
       this.neuroPanelEl.object3D.visible = showPanel;
@@ -655,15 +892,34 @@ class VRCockpitHUD {
     if (!showPanel) return;
 
     const nv = hudData.neuroValues || {};
+    const tel = hudData.eegTelemetry || {};
+    const isMuseLive = tel.device === 'muse2' && tel.active;
+    const isEmotivLive = tel.device === 'emotiv' && tel.active;
     const params = [
-      { id: 'attention', label: 'ATTENTION', val: nv.attention ?? 0.70, color: '#55ecff', y: 0.20 },
-      { id: 'relaxation', label: 'RELAXATION', val: nv.relaxation ?? 0.60, color: '#4df8be', y: 0.10 },
-      { id: 'cognitiveLoad', label: 'COG. LOAD', val: nv.cognitiveLoad ?? 0.40, color: '#ffd166', y: 0.00 },
-      { id: 'fatigue', label: 'FATIGUE', val: nv.fatigue ?? 0.15, color: '#ff6b6b', y: -0.10 },
-      { id: 'distractionLevel', label: 'DISTRACTION', val: nv.distractionLevel ?? 0.30, color: '#c084fc', y: -0.20 }
+      { id: 'attention', label: isMuseLive ? 'ATTENTION [EEG]' : 'ATTENTION', val: nv.attention ?? 0.70, color: '#55ecff', y: 0.25 },
+      { id: 'relaxation', label: 'RELAXATION', val: nv.relaxation ?? 0.60, color: '#4df8be', y: 0.16 },
+      { id: 'cognitiveLoad', label: isMuseLive ? 'COG. LOAD [EEG]' : 'COG. LOAD', val: nv.cognitiveLoad ?? 0.40, color: '#ffd166', y: 0.07 },
+      { id: 'fatigue', label: 'FATIGUE', val: nv.fatigue ?? 0.15, color: '#ff6b6b', y: -0.02 },
+      { id: 'distractionLevel', label: 'DISTRACTION', val: nv.distractionLevel ?? 0.30, color: '#c084fc', y: -0.11 }
     ];
 
-    const key = params.map((p) => p.val.toFixed(2)).join('|');
+    const lastWaveStamp = (Array.isArray(tel.waveform) && tel.waveform.length)
+      ? tel.waveform[tel.waveform.length - 1][0]
+      : 0;
+    const key = [
+      ...params.map((p) => p.val.toFixed(2)),
+      tel.device || 'sim',
+      tel.status || '',
+      tel.baselineWindows || 0,
+      tel.calProgress || 0,
+      tel.artifact || '',
+      tel.pzFrozen ? 1 : 0,
+      Number(tel.packetRateHz || 0).toFixed(1),
+      String(lastWaveStamp),
+      this.paramHistory.length,
+      Math.floor(this.lastHistorySampleMs / 250)
+    ].join('|');
+
     if (key !== this.lastNeuroKey) {
       this.lastNeuroKey = key;
 
@@ -676,27 +932,32 @@ class VRCockpitHUD {
         ctx.fillStyle = 'rgba(5, 20, 38, 0.94)';
         ctx.fill();
         ctx.lineWidth = 3;
-        ctx.strokeStyle = 'rgba(85, 228, 255, 0.50)';
+        ctx.strokeStyle = 'rgba(85, 228, 255, 0.52)';
         ctx.stroke();
 
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillStyle = '#8bebfc';
         ctx.font = '800 28px Inter, "Segoe UI", Arial, sans-serif';
-        ctx.fillText('JUDGE NEURO-SIMULATION', width / 2, 48);
+        ctx.fillText('NEURO JUDGE & LIVE EEG', width / 2, 46);
 
-        ctx.fillStyle = '#7fa9c3';
-        ctx.font = '600 18px Inter, "Segoe UI", Arial, sans-serif';
-        ctx.fillText('PAUSED OVERRIDE · ADJUST & RESUME', width / 2, 80);
+        const modeSub = isMuseLive
+          ? (tel.ready ? '● MUSE 2 LIVE · ATTENTION & LOAD LOCKED' : `● MUSE 2 CALIBRATING ${tel.baselineWindows || 0}/${tel.baselineTarget || 60}`)
+          : (isEmotivLive
+            ? `● EMOTIV ${String(tel.status || 'LIVE').toUpperCase()} · ${tel.baselineSource || 'NONE'}`
+            : (hudData.state === 'paused' ? '● SIMULATOR · PAUSED OVERRIDE' : '● SIMULATOR · REAL-TIME VIEW'));
+        ctx.fillStyle = (isMuseLive || isEmotivLive) ? '#4df8be' : '#7fa9c3';
+        ctx.font = '700 17px Inter, "Segoe UI", Arial, sans-serif';
+        ctx.fillText(modeSub, width / 2, 82);
 
         for (const p of params) {
-          const rowY = ((0.37 - p.y) / 0.74) * height;
+          const rowY = ((0.47 - p.y) / 0.94) * height;
           const barX = 36;
           const barW = 396;
 
           ctx.textAlign = 'left';
           ctx.fillStyle = '#eaf6ff';
-          ctx.font = '700 22px Inter, "Segoe UI", Arial, sans-serif';
+          ctx.font = '700 21px Inter, "Segoe UI", Arial, sans-serif';
           ctx.fillText(p.label, barX, rowY - 18);
 
           ctx.textAlign = 'right';
@@ -713,6 +974,8 @@ class VRCockpitHUD {
           ctx.fillStyle = p.color;
           ctx.fill();
         }
+
+        this.renderLiveEegStreamBox(ctx, width, height, tel, nv);
         texture.needsUpdate = true;
       }
     }
@@ -720,13 +983,13 @@ class VRCockpitHUD {
     if (!this.neuroChipsDrawn) {
       this.neuroChipsDrawn = true;
       for (const btn of this.neuroStepButtons) {
-        this.drawMiniChipCard(btn.decEl, '-0.1', '#13395e', '#55ecff', '#eaf6ff', 140, 104);
-        this.drawMiniChipCard(btn.incEl, '+0.1', '#145b78', '#4df8be', '#eaf6ff', 140, 104);
+        this.drawMiniChipCard(btn.decEl, '-0.1', '#13395e', '#55ecff', '#eaf6ff', 140, 96);
+        this.drawMiniChipCard(btn.incEl, '+0.1', '#145b78', '#4df8be', '#eaf6ff', 140, 96);
       }
-      this.drawMiniChipCard(this.neuroPresetEls.flow, 'FLOW 2X', '#0e4c3f', '#4df8be', '#eafff7', 216, 104);
-      this.drawMiniChipCard(this.neuroPresetEls.adhd_inattention, 'LOW ATT', '#3a3014', '#ffd166', '#fff6dc', 216, 104);
-      this.drawMiniChipCard(this.neuroPresetEls.distractor_storm, 'STORM', '#3c183c', '#c084fc', '#faebff', 216, 104);
-      this.drawMiniChipCard(this.neuroPresetEls.reset, 'RESET', '#17344f', '#8bebfc', '#eaf6ff', 216, 104);
+      this.drawMiniChipCard(this.neuroPresetEls.flow, 'FLOW 2X', '#0e4c3f', '#4df8be', '#eafff7', 216, 96);
+      this.drawMiniChipCard(this.neuroPresetEls.adhd_inattention, 'LOW ATT', '#3a3014', '#ffd166', '#fff6dc', 216, 96);
+      this.drawMiniChipCard(this.neuroPresetEls.distractor_storm, 'STORM', '#3c183c', '#c084fc', '#faebff', 216, 96);
+      this.drawMiniChipCard(this.neuroPresetEls.reset, 'RESET', '#17344f', '#8bebfc', '#eaf6ff', 216, 96);
     }
   }
 
@@ -778,6 +1041,7 @@ class VRCockpitHUD {
     clearTimeout(this.alertTimeout);
     if (this.consoleCanvasSurf && this.consoleCanvasSurf.texture) this.consoleCanvasSurf.texture.dispose();
     if (this.alertCanvasSurf && this.alertCanvasSurf.texture) this.alertCanvasSurf.texture.dispose();
+    if (this.neuroTabSurf && this.neuroTabSurf.texture) this.neuroTabSurf.texture.dispose();
     if (this.neuroBackdropSurf && this.neuroBackdropSurf.texture) this.neuroBackdropSurf.texture.dispose();
     for (const surf of this.menuCardSurfaces.values()) {
       if (surf && surf.texture) surf.texture.dispose();
