@@ -19,73 +19,14 @@ Designed for ADHD cognitive rehabilitation, it maps 5 real-time neuro-cognitive 
 
 The local server also serves the bundled **A-Frame 1.8.0** runtime (`js/vendor/aframe-1.8.0.min.js`), so the game initializes even when the external A-Frame CDN is unavailable.
 
-### Muse 2 Live EEG Mode (Branch: `quest3-muse2`)
+### Live EEG Mode — Muse 2 OR Emotiv Insight (`quest3-all-eeg`)
 
-Live EEG drives **Attention** and **Cognitive Workload** via **Muse 2 → Bluetooth / LSL → Python (`eeg/live_game.py`) → Browser / Meta Quest 3**. Relaxation, Fatigue, and Distraction remain controlled by the existing game panel and gameplay logic. If Muse 2 is not connected, **BEGIN FLIGHT** and **ENTER VR** work immediately in **Simulator mode**.
+One GitHub Pages link (`https://tgsina.github.io/spacefocus-vr-neurofeedback/`) and **one** local port (`8001`) auto-detect either headset via `GET /api/eeg/info`:
+* **Muse 2 (`eeg/live_game.py --quest-tunnel`):** Drives **Attention** and **Cognitive Workload** (`60` clean-window VR calibration, or `--replay-raw examples/synthetic_eeg.csv` for hardware-free testing).
+* **Emotiv Insight (`Monitor/run_eeg_bridge.py --quest-tunnel`):** Drives **Attention**, **Relaxation**, **Cognitive Workload**, and **Fatigue** (`CAL 20s` VR calibration, 80-col CSV telemetry, Cognitive Load Benchmark, or `--demo` for hardware-free testing).
+* **No headset?** Click **BEGIN FLIGHT →** (or **ENTER VR**) immediately in **Simulator mode**.
 
-1. **Install Python 3.11 dependencies** (Windows or Conda env):
-   ```bash
-   python -m pip install -r requirements.txt
-   ```
-   *(Optional Qt viewers in `eeg/acquisition.py` and `eeg/preprocessing*.py` also need `PyQt6==6.12.1 pyqtgraph==0.14.0`.)*
-2. **Muse 2 Bluetooth → LSL stream** (Terminal 1, on the **Windows laptop** with Bluetooth — WSL2 cannot access native BLE reliably):
-   * Power on **Muse 2** (keep it near your laptop; do **not** leave it connected to the Muse phone app, because Muse only accepts one Bluetooth connection at a time).
-   * In Windows PowerShell with your Python 3.11 environment active (for example `.venv-win`):
-     ```powershell
-     .\.venv-win\Scripts\python.exe -m muselsl list
-     .\.venv-win\Scripts\python.exe -m muselsl stream
-     ```
-   * Leave Terminal 1 running once it prints `Streaming EEG...` (4 channels: `TP9`, `AF7`, `AF8`, `TP10` at **256 Hz**). *(Windows GUI alternative: [BlueMuse](https://github.com/kowalej/BlueMuse/releases).)*
-3. **Start the live EEG server** (Terminal 2, from the repo root):
-   ```powershell
-   .\.venv-win\Scripts\python.exe eeg/live_game.py
-   ```
-   Or test the full live pipeline **without a headset** using the bundled synthetic 256 Hz recording:
-   ```powershell
-   .\.venv-win\Scripts\python.exe eeg/live_game.py --replay-raw examples/synthetic_eeg.csv
-   ```
-4. **Desktop play:** Open [`http://127.0.0.1:8001/`](http://127.0.0.1:8001/), click **Connect Muse 2** in the **MUSE 2 LIVE EEG** card at the **top** of the first page (this auto-selects **EEG Baseline Calibration**), click **ENTER EEG CALIBRATION →** (or **ENTER VR**) to look around obstacle-free 360° space while the **60 clean windows** (~52 s with clean EEG) complete, and asteroids begin automatically when baseline locks. Click **Continue without EEG** at any time to return immediately to Simulator mode. Live CSVs are saved under `data/raw_eeg/`.
-
-### Meta Quest 3 + Muse 2 over HTTPS (Why Not `localhost`?)
-
-Previously, playing on the same laptop used `http://127.0.0.1:8001/` (`localhost`). That does **not** work wirelessly on Meta Quest 3 for three reasons:
-1. **`localhost` points to the headset itself:** Inside Quest 3 Browser, `127.0.0.1` means "the Quest 3", not your laptop running Muse 2 and `eeg/live_game.py`.
-2. **WebXR requires `https://`:** Quest 3 disables immersive VR over plain `http://` LAN addresses (like `http://192.168.1.25:8001`).
-3. **GitHub Pages blocks `http://` (Mixed Content):** Because `https://tgsina.github.io/...` is loaded over HTTPS, the browser refuses any request to a plain `http://` EEG server.
-
-To bridge your **Windows laptop** (`127.0.0.1:8001`) to **Quest 3** over trusted `https://`, pick **either** free tunnel method below:
-
-#### Method 1 — Tailscale Funnel *(Recommended: permanent URL, uses port `443`)*
-Works cleanly on networks or ISPs that block Cloudflare's port `7844`, gives a **fixed permanent URL** (`https://<your-pc>.<tailnet>.ts.net`), and has no browser warning page.
-
-1. Install & sign in: `winget install Tailscale.Tailscale` (enable **HTTPS Certificates** and **Funnel** in the Tailscale admin dashboard).
-2. **Terminal 2 (EEG server allowing `.ts.net` + GitHub Pages CORS):**
-   ```powershell
-   .\.venv-win\Scripts\python.exe eeg/live_game.py --allow-host .ts.net --allow-origin https://tgsina.github.io
-   ```
-   *(Add `--replay-raw examples/synthetic_eeg.csv` to test without Muse 2 hardware.)*
-3. **Terminal 3 (expose port `8001` via HTTPS Funnel):**
-   ```powershell
-   tailscale funnel 8001
-   ```
-   Copy the printed `https://<machine>.<tailnet>.ts.net` URL.
-
-#### Method 2 — Cloudflare Quick Tunnel (`cloudflared`)
-Zero account required, creates a temporary `https://<random>.trycloudflare.com` URL. *(Requires outbound TCP port `7844` and normal SRV DNS; some VPNs or Wi-Fi ISPs block port `7844` — use `--protocol http2` or switch to Method 1 Tailscale Funnel if it times out.)*
-
-```powershell
-# Terminal 2: live EEG server allowing *.trycloudflare.com + https://tgsina.github.io CORS
-.\.venv-win\Scripts\python.exe eeg/live_game.py --quest-tunnel
-
-# Terminal 3: free trusted HTTPS URL pointing to loopback port 8001
-cloudflared tunnel --protocol http2 --url http://127.0.0.1:8001
-```
-Wait until Terminal 3 logs **`INF Registered tunnel connection ... protocol=http2`**, then copy the printed `https://<random>.trycloudflare.com` URL.
-
-#### Connect Inside Meta Quest 3 (Same for Both Methods)
-* **Option A (GitHub Pages + Tunnel URL):** Open `https://tgsina.github.io/spacefocus-vr-neurofeedback/` in Quest 3 Browser, paste the tunnel `https://...` URL into the **EEG Server URL** box in the top **MUSE 2 LIVE EEG** card, tap **Connect Muse 2**, and tap **ENTER VR** (you can look around obstacle-free 360° space while the **60 clean windows** calibrate, then flight begins automatically). *(If your fork uses a different Pages domain, pass `--allow-origin https://<your-origin>` to `eeg/live_game.py`.)*
-* **Option B (Same-Origin Tunnel — simplest):** Open the printed `https://...` tunnel URL **directly** in Quest 3 Browser, leave **EEG Server URL** blank, and tap **Connect Muse 2**. Zero CORS needed.
-* **Wired Alternative (no internet/tunnel):** Connect Quest 3 over USB-C, run `adb reverse tcp:8001 tcp:8001`, and open `http://localhost:8001/` on Quest 3.
+For complete **from-zero** setup (Windows/WSL2 installs, Bluetooth/Launcher pairing, checking port `8001`, **Tailscale Funnel**, **Cloudflare Tunnel**, and **USB-C / `adb reverse`**), see **[How_to_Run.md](How_to_Run.md)**.
 
 ### Replay a Muse 2 Recording (`.jsonl`)
 
@@ -95,7 +36,7 @@ python eeg/extract_parameters.py examples/synthetic_eeg.csv
 ```
 Then expand the right-hand **Judge Neuro-Simulation** drawer, click **Load EEG recording (.jsonl)**, and open the exported `*_features.jsonl` file from `data/features/`. Replay starts at the first `ready` window and drives **Attention** and **Cognitive Workload** in sync with flight time (Pause pauses replay; Restart rewinds it). Rejected/missing windows hold the last valid scores for up to 2 seconds, then fall back to simulation defaults until valid scores resume. Click **Return to simulation** to restore manual control.
 
-See [eeg/README.md](eeg/README.md) for full signal-processing, quality-gating, and scientific notes.
+See [eeg/README.md](eeg/README.md) for Muse 2 signal-processing notes and [Monitor/EMOTIV_FORMULAS_AND_MAPPING.md](Monitor/EMOTIV_FORMULAS_AND_MAPPING.md) for Emotiv Insight formulas.
 
 ---
 
@@ -197,10 +138,14 @@ The codebase cleanly separates **EEG/Signal Acquisition & Cognitive Effects (`js
 | [js/neuro/signal-acquisition.js](js/neuro/signal-acquisition.js) | `neuro` (EEG) | Raw cognitive signals store, simulator presets, `skipKeys`, fatigue tracking & external EEG stream API |
 | [js/neuro/neuro-effects.js](js/neuro/neuro-effects.js) | `neuro` (EEG) | Closed-loop EEG-to-gameplay directives (agility, fog, 2x flow, workload scaling, impulse Shield Wave) |
 | [js/neuro/neuro-panel.js](js/neuro/neuro-panel.js) | `neuro` (EEG) | Judge Simulation HUD controls, diagnostic readouts, presets, and locked-parameter-safe keyboard shortcuts |
-| [js/neuro/live-eeg.js](js/neuro/live-eeg.js) | `neuro` (EEG) | Muse 2 HTTP polling client (same-origin or HTTPS tunnel URL), calibration gate, Continue-without-EEG fallback & 5s raw waveform canvas |
-| [js/neuro/neurofeedback.js](js/neuro/neurofeedback.js) | `neuro` (Bridge) | Coordinator facade exposing unified directives (`step()`), `.jsonl` replay, live EEG lock/hold, `sourceMode` sync & stream hooks |
+| [js/neuro/live-eeg.js](js/neuro/live-eeg.js) | `neuro` (EEG) | Muse 2 HTTP polling client (same-origin or HTTPS tunnel URL), 60-window calibration gate & 5s raw waveform canvas |
+| [js/neuro/eeg-bridge.js](js/neuro/eeg-bridge.js) | `neuro` (EEG) | Emotiv Insight WebSocket client (`ws://127.0.0.1:8765`) for local desktop use |
+| [js/neuro/telemetry.js](js/neuro/telemetry.js) | `neuro` (EEG) | Self-contained 80-column CSV recorder (gameplay + Emotiv band powers + `Pz` artifact gate) |
+| [js/neuro/eeg-connector.js](js/neuro/eeg-connector.js) | `neuro` (EEG) | Unified auto-detect connector (`GET /api/eeg/info`) routing to Muse 2 or Emotiv Insight with HTTPS guards |
+| [js/neuro/neurofeedback.js](js/neuro/neurofeedback.js) | `neuro` (Bridge) | Coordinator facade exposing unified directives (`step()`), `.jsonl` replay, live EEG lock/hold & stream hooks |
 | [js/vendor/aframe-1.8.0.min.js](js/vendor/aframe-1.8.0.min.js) | `vendor` | Bundled A-Frame 1.8.0 runtime (plus `aframe-LICENSE.txt`) for offline loading |
-| [eeg/live_game.py](eeg/live_game.py) | `eeg` (Python) | Loopback server (`127.0.0.1:8001`) serving the repo root, `/api/local-eeg`, raw CSV recording, and optional `--quest-tunnel` / `--allow-host` / `--allow-origin` CORS support |
+| [eeg/live_game.py](eeg/live_game.py) | `eeg` (Python) | Muse 2 server (`127.0.0.1:8001`) with `/api/eeg/info`, `/api/local-eeg`, CSV recording & `--quest-tunnel` CORS |
+| [Monitor/run_eeg_bridge.py](Monitor/run_eeg_bridge.py) | `Monitor` (Python) | Unified Emotiv Insight server (`127.0.0.1:8001` HTTP + `:8765` WS) with `/api/eeg/info`, `--demo` & `--quest-tunnel` |
 | [eeg/extract_parameters.py](eeg/extract_parameters.py) | `eeg` (Python) | Shared Welch PSD scoring pipeline & CLI exporter (raw CSV → `*_features.jsonl`) |
 | [eeg/preprocessing_v3.py](eeg/preprocessing_v3.py) | `eeg` (Python) | Causal notch + bandpass filtering, adaptive artifact screening & quality flags |
 | [examples/synthetic_eeg.csv](examples/synthetic_eeg.csv) | `examples` | Synthetic 256 Hz Muse 2 test recording for hardware-free pipeline checks |
@@ -218,7 +163,7 @@ The codebase cleanly separates **EEG/Signal Acquisition & Cognitive Effects (`js
 | [js/game/workflow-settings.js](js/game/workflow-settings.js) | `game` (Config) | Calm default pacing, hull integrity, cooldowns, cabin style, and Quest 3 XR input mode settings |
 | [js/game/ui-hud.js](js/game/ui-hud.js) | `game` (UI) | 2D HUD metrics, Android compact layout/joystick, pre-flight cards, warmup/recovery/upgrade banners, and fog overlay |
 | [js/game/game.js](js/game/game.js) | `game` (Core) | Thin A-Frame orchestrator connecting `neuro` directives, Muse 2 live/replay hooks & `vr` / `ui-hud` |
-| [tools/test_improvements.js](tools/test_improvements.js) | Tests | Automated regression & integration test suite (**20 comprehensive test suites**) |
+| [tools/test_improvements.js](tools/test_improvements.js) | Tests | Automated regression & integration test suite (**21 comprehensive test suites**) |
 
 ---
 
@@ -228,13 +173,14 @@ Run the automated test suite with Node.js:
 ```bash
 node tools/test_improvements.js
 ```
-Verifies all 20 suites: anti-camping defense, 3 ship variants, modular upgrades, celestial environments, 4-level gift spacing, judge shortcuts, mode overlap elimination, warmup mode, 0.4s hit freeze, anti-idling targeting, modular EEG/VR architecture contract, Android mobile analog joystick/360° lock/compact UI, Meta Quest 3 cockpit/controllers/HUD/360° cosmos/cabins/hand-tracking rays & pinch hysteresis, calm 24-level pacing, EEG baseline calibration, Muse 2 live/replay/URL-guard/VR-HUD integration, and top-of-page Muse 2 card + 60-window obstacle-free 360° VR calibration auto-launch.
+Verifies all **21 suites**: anti-camping defense, 3 ship variants, modular upgrades, celestial environments, 4-level gift spacing, judge shortcuts, mode overlap elimination, warmup mode, 0.4s hit freeze, anti-idling targeting, modular EEG/VR architecture contract, Android mobile analog joystick/360° lock/compact UI, Meta Quest 3 cockpit/controllers/HUD/360° cosmos/cabins/hand-tracking rays & pinch hysteresis, calm 24-level pacing, EEG baseline calibration, Muse 2 live/replay/URL-guard/VR-HUD integration, top-of-page Muse 2 card + 60-window VR calibration, and unified auto-detect (`Muse 2` + `Emotiv Insight`) with 20s Emotiv VR calibration, 80-col CSV, and Load Benchmark.
 
 ---
 
-## EEG Hardware Setup & Planning Guides
+## Documentation
 
-* [EEG_ARCHITECTURE_INTEGRATION.md](EEG_ARCHITECTURE_INTEGRATION.md) — Subsystem isolation, `SignalAcquisition` streaming API, Muse 2 HTTP/LSL polling pattern, and Quest 3 HTTPS tunnel architecture.
-* [EEG_DEVICE_GUIDES_MUSE2_EMOTIV_INSIGHT.md](EEG_DEVICE_GUIDES_MUSE2_EMOTIV_INSIGHT.md) — Developer & Windows setup guides for **Muse 2.0** (`muselsl` + `eeg/live_game.py` / BlueMuse / `muse-js` / BrainFlow) and **Emotiv Insight 1.0** (Emotiv Launcher + Cortex API `wss://localhost:6868`).
-* [plan.md](plan.md) — Multi-step Android → Meta Quest 3 → `quest3-muse2` roadmap & verification checklist.
+* [How_to_Run.md](How_to_Run.md) — Complete from-zero setup for Desktop, Meta Quest 3, Muse 2, Emotiv Insight, Tailscale/Cloudflare HTTPS tunnels, and USB-C `adb reverse`.
+* [docs/EEG_ARCHITECTURE.md](docs/EEG_ARCHITECTURE.md) — Subsystem isolation, unified `:8001` `/api/eeg/info` contract, and adding new EEG devices.
+* [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md) — ADHD neurofeedback protocol, pacing, fairness, and reward rationale.
 * [eeg/README.md](eeg/README.md) — Muse 2 signal-processing, baseline calibration, quality gating, and offline feature extraction notes.
+* [Monitor/EMOTIV_FORMULAS_AND_MAPPING.md](Monitor/EMOTIV_FORMULAS_AND_MAPPING.md) — Emotiv Insight formulas, artifact gating, and mapping details.
