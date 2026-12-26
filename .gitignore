@@ -1,6 +1,30 @@
+# Local workspace & extracted handoffs
 temp/
 data/
+
+# Python virtual environments & bytecode
+.venv/
+.venv-win/
+*.venv/
+*.venv-win/
+venv/
 __pycache__/
-*.pyc
-*.venv-win
-*.venv
+*.py[cod]
+
+# Secrets & local environment config
+.env
+.env.*
+!.env.example
+Monitor/.env
+
+# Logs & local recorded EEG / telemetry CSV exports
+*.log
+spacefocus_game_*.csv
+spacefocus_loadbench_*.csv
+eeg_spacefocus_*.csv
+eeg_*.csv
+!examples/*.csv
+
+# OS & editor noise
+.DS_Store
+Thumbs.db
