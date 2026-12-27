@@ -582,8 +582,9 @@ class VRCockpitHUD {
     const headTilt = !!hudData.headTiltAssist;
     const calibrationMode = String(hudData.calibrationMode || 'standard');
     const xrInputMode = String(hudData.xrInputActiveMode || 'controllers');
+    const isEmotiv = Boolean(hudData.eegCalibration && hudData.eegCalibration.device === 'emotiv' && hudData.eegCalibration.active);
 
-    const key = [hudData.state, shipId, spaceId, petId, vrView, headTilt, calibrationMode, xrInputMode, hudData.level, hudData.points].join('|');
+    const key = [hudData.state, shipId, spaceId, petId, vrView, headTilt, calibrationMode, xrInputMode, isEmotiv, hudData.level, hudData.points].join('|');
     if (key === this.lastMenuKey) return;
     this.lastMenuKey = key;
 
@@ -627,7 +628,9 @@ class VRCockpitHUD {
     this.drawMenuButtonCard(
       this.menuCalibEl,
       'CALIBRATION MODE',
-      isEegCalib ? 'EEG BASELINE (60 WINDOWS · [B])' : 'STANDARD WARMUP (TIMED · [B])',
+      isEegCalib
+        ? (isEmotiv ? 'EMOTIV BASELINE (20s · [B])' : 'EEG BASELINE (60 WINDOWS · [B])')
+        : 'STANDARD WARMUP (TIMED · [B])',
       true,
       isEegCalib ? '#9b8aff' : '#55ecff'
     );

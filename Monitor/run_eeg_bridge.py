@@ -129,6 +129,8 @@ class EmotivStateStore:
 class DualBridge(SpaceFocusWSBridge):
     """Mirrors every WS eeg_sample into EmotivStateStore for HTTP polling."""
 
+    always_broadcast = True
+
     def __init__(self, store: EmotivStateStore, **kwargs: Any) -> None:
         super().__init__(**kwargs)
         self.store = store
@@ -141,6 +143,9 @@ class DualBridge(SpaceFocusWSBridge):
 
 class StoreOnlyBridge:
     """Minimal sink so CortexWorker feeds HTTP polling even with --no-ws."""
+
+    always_broadcast = True
+    client_count = 0
 
     def __init__(self, store: EmotivStateStore) -> None:
         self.store = store

@@ -24,6 +24,7 @@ class UnifiedEegConnector {
     this.requestToken = null;
     this.packetSeq = null;
     this.packetRateHz = 0;
+    this.lastSamplePerfMs = 0;
     this.latestFrame = null;
     this.emotivCalRequested = false;
     this.emotivCalDone = false;
@@ -212,6 +213,7 @@ class UnifiedEegConnector {
     this.emotivBaselineSource = 'NONE';
     this.packetSeq = null;
     this.packetRateHz = 0;
+    this.lastSamplePerfMs = 0;
     this.latestFrame = null;
 
     this.neuro.clearReplay();
@@ -274,6 +276,7 @@ class UnifiedEegConnector {
     if (frame.sample && frame.packetSeq !== this.packetSeq) {
       this.packetSeq = frame.packetSeq;
       this.handleEmotivSample(frame.sample, frame.source === 'demo');
+      this.neuro.onEegSample?.(frame.sample);
       return;
     }
     if (frame.status === 'error') {
@@ -287,8 +290,15 @@ class UnifiedEegConnector {
     }
   }
 
+  getAgeMs() {
+    if (this.lastSamplePerfMs <= 0) return null;
+    const now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    return Math.max(0, Math.round(now - this.lastSamplePerfMs));
+  }
+
   handleEmotivSample(sample, isDemo = false) {
     const wasCal = this.emotivStatus === 'calibrating';
+    this.lastSamplePerfMs = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
     this.neuro.applyEegSample(sample);
     this.emotivArtifact = sample.artifact_status || 'CLEAN';
     this.emotivPzFrozen = !!sample.pz_is_frozen;
@@ -404,6 +414,7 @@ class UnifiedEegConnector {
     this.latestFrame = null;
     this.packetSeq = null;
     this.packetRateHz = 0;
+    this.lastSamplePerfMs = 0;
 
     if (message !== undefined) {
       this.syncUI('SIMULATOR', '', message);
@@ -444,7 +455,7 @@ class UnifiedEegConnector {
   getCalibrationProgress() {
     if (this.activeDevice === 'emotiv' || this.activeDevice === 'emotiv-ws') {
       const isCal = this.emotivStatus === 'calibrating';
-      const isReady = this.emotivStatus === 'ready' && (!this.emotivCalRequested || this.emotivCalDone);
+      const isReady = this.emotivStatus === 'ready' && (this.emotivCalDone || this.emotivBaselineSource !== 'NONE');
       const pct = Math.round(this.emotivCalProgress);
       const contactHint = this.emotivPzFrozen
         ? `Check Pz contact / jaw EMG (${this.emotivPzArtifact})`

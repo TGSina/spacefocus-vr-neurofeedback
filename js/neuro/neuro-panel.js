@@ -28,6 +28,9 @@ class NeuroPanelUI {
       if (input) {
         this.inputs[key] = input;
         const handler = () => {
+          if (typeof this.acquisition.getMode === 'function' && this.acquisition.getMode() === 'eeg') {
+            this.acquisition.setMode('sim');
+          }
           const val = this.acquisition.setValue(key, input.value);
           if (output && val !== null) output.textContent = val.toFixed(2);
           this.render();

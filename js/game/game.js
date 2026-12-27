@@ -125,6 +125,7 @@ AFRAME.registerComponent('space-game', {
       this.updateEegUi();
     };
     this.neuro.onModeChanged = (mode) => this.handleNeuroModeChanged(mode);
+    this.neuro.onEegSample = (sample) => this.handleEmotivSampleMeta(sample);
 
     // 2.5. Unified Auto-Detect EEG Connector (Muse 2 + Emotiv), Emotiv WS Bridge, 80-col CSV Telemetry & Load Benchmark
     this.csvRecToggleBtn = document.getElementById('csv-rec-toggle');
@@ -522,20 +523,25 @@ AFRAME.registerComponent('space-game', {
     this.updateEegUi();
   },
 
+  handleEmotivSampleMeta: function (sample) {
+    if (!sample) return;
+    if (this._wasEegCalibrating && !sample.is_calibrating && sample.calibrated) {
+      this.logTelemetryEvent('EEG_CAL_DONE', `base=${sample.baseline_source || ''}`);
+    }
+    this._wasEegCalibrating = !!sample.is_calibrating;
+    if (this.telemetry && this.telemetry.isRecording && this.state !== 'playing') {
+      this.telemetry.recordTick(this.getTelemetrySnapshot());
+    }
+  },
+
   handleEegSample: function (sample) {
     if (this.eegConnector && this.eegConnector.activeDevice === 'emotiv-ws') {
       this.eegConnector.handleEmotivSample(sample, false);
     } else {
       this.neuro.applyEegSample(sample);
     }
-    if (this._wasEegCalibrating && !sample.is_calibrating && sample.calibrated) {
-      this.logTelemetryEvent('EEG_CAL_DONE', `base=${sample.baseline_source || ''}`);
-    }
-    this._wasEegCalibrating = !!sample.is_calibrating;
+    this.handleEmotivSampleMeta(sample);
     this.updateEegUi(sample);
-    if (this.telemetry && this.telemetry.isRecording && this.state !== 'playing') {
-      this.telemetry.recordTick(this.getTelemetrySnapshot());
-    }
   },
 
   updateEegUi: function (sample = null) {
@@ -938,7 +944,9 @@ AFRAME.registerComponent('space-game', {
       shieldWaveActive: !!this.shieldWaveActive,
       inputMode,
       eegConnected,
-      eegAgeMs: this.eegBridge && this.eegBridge.isConnected() ? this.eegBridge.getAgeMs() : null,
+      eegAgeMs: isEmotivHttp
+        ? (typeof this.eegConnector.getAgeMs === 'function' ? this.eegConnector.getAgeMs() : null)
+        : (this.eegBridge && this.eegBridge.isConnected() ? this.eegBridge.getAgeMs() : null),
       eeg: latestEeg,
       hitFreezeActive: this.isHitFrozen ? this.isHitFrozen() : false,
       consecutiveHits: this.neuro ? (this.neuro.consecutiveHits || 0) : 0
@@ -1148,9 +1156,13 @@ AFRAME.registerComponent('space-game', {
   updateFlightButton: function () {
     const calState = this.getEegCalibrationState();
     if (this.ui && this.ui.button) {
+      const blockingCal = Boolean(
+        calState && calState.active && !calState.ready &&
+        (calState.device !== 'emotiv' || calState.status === 'baseline_calibration')
+      );
       const calibratingLive = Boolean(calState && calState.active && !calState.ready);
       const allowCalibrationInVr = this.calibrationMode === 'eeg';
-      this.ui.button.disabled = this.state !== 'paused' && calibratingLive && !allowCalibrationInVr;
+      this.ui.button.disabled = this.state !== 'paused' && blockingCal && !allowCalibrationInVr;
       if (this.state === 'ready') {
         this.ui.button.textContent = (calibratingLive && allowCalibrationInVr)
           ? 'ENTER EEG CALIBRATION →'
@@ -1231,7 +1243,11 @@ AFRAME.registerComponent('space-game', {
 
   startFresh: function () {
     const calState = this.getEegCalibrationState();
-    if (calState && calState.active && !calState.ready && this.calibrationMode !== 'eeg') return;
+    const blockingCal = Boolean(
+      calState && calState.active && !calState.ready &&
+      (calState.device !== 'emotiv' || calState.status === 'baseline_calibration')
+    );
+    if (blockingCal && this.calibrationMode !== 'eeg') return;
     this.reset();
     this.setState('playing');
     this.ui.hideOverlay();

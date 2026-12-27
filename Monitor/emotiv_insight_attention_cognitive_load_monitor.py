@@ -1686,7 +1686,10 @@ class CortexWorker(threading.Thread):
                 last_packet_time = time.monotonic()
                 state = self.processor.process_pow(band_map)
                 self.recorder.log_pow_sample(band_map, state)
-                if self.ws_bridge is not None and self.ws_bridge.client_count > 0:
+                if self.ws_bridge is not None and (
+                    getattr(self.ws_bridge, "always_broadcast", False)
+                    or getattr(self.ws_bridge, "client_count", 0) > 0
+                ):
                     payload = build_game_bridge_payload(band_map, state, self.recorder.phase_label)
                     self.ws_bridge.broadcast_json(payload)
                 self._emit_ui("metrics", state)
