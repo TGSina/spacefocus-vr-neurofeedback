@@ -16,6 +16,9 @@ class UnifiedEegConnector {
     this.preflightSkip = document.getElementById('eeg-preflight-skip');
     this.preflightBadge = document.getElementById('eeg-preflight-badge');
     this.preflightStatus = document.getElementById('eeg-live-preflight');
+    this.recentLinksEl = document.getElementById('eeg-recent-links');
+    this.recentLinksStorageKey = 'spacefocus.recentEegUrls.v1';
+    this.recentLinks = this.loadRecentLinks();
 
     this.activeDevice = null; // null | 'muse2' | 'emotiv' | 'emotiv-ws'
     this.apiBase = '';
@@ -55,6 +58,94 @@ class UnifiedEegConnector {
     }
 
     this.syncUI('SIMULATOR', '');
+    this.renderRecentLinks();
+  }
+
+  loadRecentLinks() {
+    const out = [];
+    try {
+      const store = typeof window !== 'undefined' ? window.localStorage : null;
+      if (store && typeof store.getItem === 'function') {
+        const raw = store.getItem(this.recentLinksStorageKey);
+        const parsed = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(parsed)) {
+          for (const item of parsed) {
+            if (typeof item === 'string' && /^https?:\/\/[^/\s]+|^wss?:\/\/[^/\s]+/i.test(item.trim())) {
+              const cleaned = item.trim().replace(/\/+$/, '');
+              if (!out.some((u) => u.toLowerCase() === cleaned.toLowerCase())) {
+                out.push(cleaned);
+              }
+            }
+            if (out.length >= 2) break;
+          }
+        }
+      }
+    } catch {}
+    return out;
+  }
+
+  getRecentLinks() {
+    return this.recentLinks.slice(0, 2);
+  }
+
+  recordRecentLink(rawUrl) {
+    if (typeof rawUrl !== 'string') return;
+    const cleaned = rawUrl.trim().replace(/\/+$/, '');
+    if (!cleaned || !/^(https?|wss?):\/\/[^/\s]+/i.test(cleaned)) return;
+    const next = [cleaned, ...this.recentLinks.filter((u) => u.toLowerCase() !== cleaned.toLowerCase())].slice(0, 2);
+    this.recentLinks = next;
+    try {
+      const store = typeof window !== 'undefined' ? window.localStorage : null;
+      if (store && typeof store.setItem === 'function') {
+        store.setItem(this.recentLinksStorageKey, JSON.stringify(next));
+      }
+    } catch {}
+    this.renderRecentLinks();
+  }
+
+  renderRecentLinks() {
+    const container = this.recentLinksEl;
+    if (!container) return;
+    const links = this.getRecentLinks();
+    container.hidden = links.length === 0;
+    if (typeof document === 'undefined' || typeof document.createElement !== 'function') return;
+    if (typeof container.replaceChildren === 'function') {
+      container.replaceChildren();
+    } else if ('innerHTML' in container) {
+      container.innerHTML = '';
+    }
+    if (links.length === 0) return;
+
+    if (typeof container.appendChild === 'function') {
+      const label = document.createElement('span');
+      if (label) {
+        label.className = 'eeg-recent-label';
+        label.textContent = 'Recent:';
+        container.appendChild(label);
+      }
+      for (const url of links) {
+        const pill = document.createElement('button');
+        if (!pill) continue;
+        pill.type = 'button';
+        pill.className = 'eeg-recent-pill';
+        const display = url.replace(/^https?:\/\//i, '');
+        pill.textContent = display.length > 42 ? `${display.slice(0, 39)}…` : display;
+        pill.title = `Use ${url}`;
+        if (pill.dataset) pill.dataset.eegRecentUrl = url;
+        if (typeof pill.setAttribute === 'function') pill.setAttribute('data-eeg-recent-url', url);
+        pill.addEventListener?.('click', () => {
+          if (this.serverUrlInput) {
+            this.serverUrlInput.value = url;
+            if (typeof this.serverUrlInput.focus === 'function') this.serverUrlInput.focus();
+          }
+          if (this.preflightStatus) {
+            this.preflightStatus.textContent = `Selected recent EEG link (${url}). Click Connect EEG to connect.`;
+            this.preflightStatus.hidden = false;
+          }
+        });
+        container.appendChild(pill);
+      }
+    }
   }
 
   setWsBridge(wsBridge) {
@@ -148,6 +239,7 @@ class UnifiedEegConnector {
       this.emotivStatus = 'connecting';
       this.neuro.setMode('eeg');
       this.wsBridge.connect(resolved.url);
+      this.recordRecentLink(resolved.url);
       this.syncUI('CONNECTING', 'is-calibrating', `Connecting to Emotiv WebSocket (${resolved.url})…`);
       this.neuro.onLiveConnected?.('emotiv');
       return { ok: true, device: 'emotiv', transport: 'ws' };
@@ -184,6 +276,10 @@ class UnifiedEegConnector {
     }
 
     if (this.requestToken !== token) return { ok: false, cancelled: true };
+
+    if (base) {
+      this.recordRecentLink(base);
+    }
 
     if (info && info.device === 'emotiv') {
       return this.startEmotivHttp(base, token, info);

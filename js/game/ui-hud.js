@@ -15,6 +15,7 @@ class GameHudUI {
     this.description = document.getElementById('screen-description');
     this.button = document.getElementById('start-button');
     this.restartButton = document.getElementById('restart-button');
+    this.menuButton = document.getElementById('menu-button');
     this.preflightSelection = document.getElementById('preflight-selection');
     this.workflowEntry = document.getElementById('workflow-settings-entry');
     this.workflowToggleBtn = document.getElementById('workflow-settings-toggle');
@@ -142,6 +143,10 @@ class GameHudUI {
 
     this.addDomListener(this.restartButton, 'click', () => {
       if (typeof this.callbacks.onRestart === 'function') this.callbacks.onRestart();
+    });
+
+    this.addDomListener(this.menuButton, 'click', () => {
+      if (typeof this.callbacks.onGoToMenu === 'function') this.callbacks.onGoToMenu();
     });
 
     this.bindWorkflowSettingsForm();
@@ -280,7 +285,7 @@ class GameHudUI {
     }
   }
 
-  syncWorkflowSettingsUI(settings, activePreset = 'classic_emotiv', presetLabel = 'Classic Emotiv Tempo') {
+  syncWorkflowSettingsUI(settings, activePreset = 'relaxed', presetLabel = 'Relaxed Default') {
     if (!settings) return;
     for (const [elId, key, decimals] of this.workflowFieldMap) {
       const val = settings[key];
@@ -618,7 +623,7 @@ class GameHudUI {
     }
   }
 
-  showOverlay({ title, description, buttonText, showRestart = false, restartText = '↺ RESTART MISSION', icon = '✦' }) {
+  showOverlay({ title, description, buttonText, showRestart = false, restartText = '↺ RESTART MISSION', showMenu = false, menuText = '⌂ GO TO MENU', icon = '✦' }) {
     if (this.panelIcon && icon !== undefined) this.panelIcon.textContent = icon;
     if (this.title && title !== undefined) this.title.textContent = title;
     if (this.description && description !== undefined) this.description.textContent = description;
@@ -626,6 +631,10 @@ class GameHudUI {
     if (this.restartButton) {
       this.restartButton.hidden = !showRestart;
       this.restartButton.textContent = restartText;
+    }
+    if (this.menuButton) {
+      this.menuButton.hidden = !showMenu;
+      this.menuButton.textContent = menuText;
     }
     if (this.screen) this.screen.hidden = false;
   }

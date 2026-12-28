@@ -21,6 +21,7 @@ class VRCockpitHUD {
     this.menuTitleEl = document.getElementById('vr-menu-title');
     this.menuPrimaryEl = document.getElementById('vr-menu-primary');
     this.menuRestartEl = document.getElementById('vr-menu-restart');
+    this.menuMainMenuEl = document.getElementById('vr-menu-mainmenu');
     this.menuPetEl = document.getElementById('vr-menu-pet');
     this.menuViewEl = document.getElementById('vr-menu-view');
     this.menuTiltEl = document.getElementById('vr-menu-tilt');
@@ -284,13 +285,13 @@ class VRCockpitHUD {
       alertColor = isHands ? '#4df8be' : '#55ecff';
     } else if (state === 'paused') {
       alertValue = isHands
-        ? 'PAUSED · PINCH RESUME/RESTART OR ADJUST NEURO SIDE PANEL'
-        : 'FLIGHT PAUSED · [A] RESUME  |  [R-GRIP] RESTART';
+        ? 'PAUSED · PINCH RESUME, RESTART OR FIRST PAGE'
+        : 'FLIGHT PAUSED · [A] RESUME  |  [R-GRIP] RESTART  |  MENU';
       alertColor = '#ffd166';
     } else if (state === 'breach') {
       alertValue = isHands
-        ? `HULL DEPLETED (LVL ${level}/${maxLevel}) · PINCH CONTINUE OR RESTART`
-        : `HULL DEPLETED (LVL ${level}/${maxLevel}) · [A] CONTINUE MISSION  |  [R-GRIP] RESTART`;
+        ? `HULL DEPLETED (LVL ${level}/${maxLevel}) · CONTINUE, RESTART OR MENU`
+        : `HULL DEPLETED (LVL ${level}/${maxLevel}) · [A] CONTINUE  |  RESTART  |  MENU`;
       alertColor = '#ffb347';
     } else if (state === 'completed' || state === 'gameover') {
       alertValue = isHands
@@ -650,6 +651,16 @@ class VRCockpitHUD {
     }
     this.drawMenuButtonCard(this.menuPrimaryEl, primaryLabel, primarySub, true, '#4df8be');
     this.drawMenuButtonCard(this.menuRestartEl, '↺ RESTART', restartSub, false, '#ffd166');
+    const showGoMenu = hudData.state !== 'ready';
+    if (this.menuMainMenuEl) {
+      this.menuMainMenuEl.setAttribute('visible', showGoMenu);
+      if (this.menuMainMenuEl.object3D) {
+        this.menuMainMenuEl.object3D.visible = showGoMenu;
+      }
+      if (showGoMenu) {
+        this.drawMenuButtonCard(this.menuMainMenuEl, '⌂ FIRST PAGE', 'KEEP EEG LIVE', false, '#55ecff');
+      }
+    }
   }
 
   drawMiniChipCard(el, label, fillHex, borderHex, textHex, w = 160, h = 96) {

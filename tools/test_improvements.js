@@ -127,7 +127,7 @@ global.document = {
           return {
             dataset: { wfPreset: preset },
             classList: {
-              classes: new Set(preset === 'classic_emotiv' ? ['active'] : []),
+              classes: new Set(preset === 'relaxed' ? ['active'] : []),
               add(c) { this.classes.add(c); },
               remove(c) { this.classes.delete(c); },
               toggle(c, v) { if (v === undefined) v = !this.classes.has(c); if (v) this.classes.add(c); else this.classes.delete(c); return v; },
@@ -1611,24 +1611,25 @@ console.log('\n--- TEST 16: CALM WORKFLOW PACING, ANTI-OVERLAP, CONTINUE VS REST
 const wfGame = Object.create(global.__component);
 wfGame.init();
 
-// 1. Verify New Default is Classic Emotiv Tempo, then test Relaxed Default calm pacing
+// 1. Verify Default is Relaxed Default and Classic Tempo is available as a preset
 const defaults = wfGame.workflow.get();
-if (wfGame.workflow.activePreset !== 'classic_emotiv' ||
-    defaults.maxHullHits !== 3 || defaults.progressPaceScale !== 1.0 ||
-    defaults.obstacleSpeedScale !== 1.0 || defaults.obstacleIntervalScale !== 1.0 ||
-    defaults.distractorRateScale !== 1.0 || defaults.shieldFocusSec !== 3.5 ||
-    defaults.shieldCooldownSec !== 3 || defaults.shieldDodgeStreak !== 8 ||
-    defaults.safeDockHitThreshold !== 2 || defaults.safeDockHitWindowSec !== 10 ||
-    defaults.safeDockDurationSec !== 12 || defaults.eventGapSec !== 0) {
-  throw new Error(`FAIL: Unexpected Classic Emotiv Tempo default settings: ${JSON.stringify(defaults)}`);
+if (wfGame.workflow.activePreset !== 'relaxed' ||
+    defaults.maxHullHits !== 5 || defaults.shieldFocusSec !== 15 ||
+    defaults.safeDockSustainedSec !== 10 || defaults.safeDockHitThreshold !== 3 ||
+    defaults.eventGapSec !== 8 || defaults.progressPaceScale !== 0.4) {
+  throw new Error(`FAIL: Unexpected Relaxed Default workflow settings: ${JSON.stringify(defaults)}`);
+}
+const classicEntry = wfGame.workflow.applyPreset('classic_emotiv');
+if (!classicEntry || classicEntry.label !== 'Classic Tempo' ||
+    classicEntry.values.maxHullHits !== 3 || classicEntry.values.progressPaceScale !== 1.0 ||
+    classicEntry.values.obstacleSpeedScale !== 1.0 || classicEntry.values.obstacleIntervalScale !== 1.0 ||
+    classicEntry.values.distractorRateScale !== 1.0 || classicEntry.values.shieldFocusSec !== 3.5 ||
+    classicEntry.values.shieldCooldownSec !== 3 || classicEntry.values.shieldDodgeStreak !== 8 ||
+    classicEntry.values.safeDockHitThreshold !== 2 || classicEntry.values.safeDockHitWindowSec !== 10 ||
+    classicEntry.values.safeDockDurationSec !== 12 || classicEntry.values.eventGapSec !== 0) {
+  throw new Error(`FAIL: Unexpected Classic Tempo preset settings: ${JSON.stringify(classicEntry)}`);
 }
 wfGame.applyWorkflowPreset('relaxed');
-const relaxedCfg = wfGame.workflow.get();
-if (relaxedCfg.maxHullHits !== 5 || relaxedCfg.shieldFocusSec !== 15 ||
-    relaxedCfg.safeDockSustainedSec !== 10 || relaxedCfg.safeDockHitThreshold !== 3 ||
-    relaxedCfg.eventGapSec !== 8 || relaxedCfg.progressPaceScale !== 0.4) {
-  throw new Error(`FAIL: Unexpected Relaxed Default workflow settings: ${JSON.stringify(relaxedCfg)}`);
-}
 
 const upgradeBanner = document.getElementById('upgrade-toast-banner');
 upgradeBanner.hidden = true;
@@ -1775,14 +1776,15 @@ if (wfGame.maxHullHits !== 9 || document.getElementById('hits').textContent !== 
   throw new Error(`FAIL: Workflow form hull slider should update maxHullHits to 9 & HUD readout, got max=${wfGame.maxHullHits}, hud=${document.getElementById('hits').textContent}`);
 }
 wfResetBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
-if (wfGame.workflow.activePreset !== 'classic_emotiv' || wfGame.maxHullHits !== 3 || wfGame.workflowSettings.shieldFocusSec !== 3.5) {
-  throw new Error(`FAIL: Reset Workflow Defaults should restore Classic Emotiv Tempo (maxHullHits=3, shieldFocusSec=3.5), got preset=${wfGame.workflow.activePreset}, max=${wfGame.maxHullHits}, focus=${wfGame.workflowSettings.shieldFocusSec}`);
+if (wfGame.workflow.activePreset !== 'relaxed' || wfGame.maxHullHits !== 5 || wfGame.workflowSettings.shieldFocusSec !== 15) {
+  throw new Error(`FAIL: Reset Workflow Defaults should restore Relaxed Default (maxHullHits=5, shieldFocusSec=15), got preset=${wfGame.workflow.activePreset}, max=${wfGame.maxHullHits}, focus=${wfGame.workflowSettings.shieldFocusSec}`);
 }
-const wfRelaxBtn = document.querySelectorAll('.workflow-profile-btn').find(b => b.dataset.wfPreset === 'relaxed');
-wfRelaxBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
-if (wfGame.maxHullHits !== 5 || wfGame.workflowSettings.shieldFocusSec !== 15) {
-  throw new Error('FAIL: Selecting Relaxed Default preset should restore maxHullHits=5, shieldFocusSec=15');
+const wfClassicBtn = document.querySelectorAll('.workflow-profile-btn').find(b => b.dataset.wfPreset === 'classic_emotiv');
+wfClassicBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
+if (wfGame.maxHullHits !== 3 || wfGame.workflowSettings.shieldFocusSec !== 3.5 || wfGame.workflow.getActivePresetLabel() !== 'Classic Tempo') {
+  throw new Error('FAIL: Selecting Classic Tempo preset should apply maxHullHits=3, shieldFocusSec=3.5, label=Classic Tempo');
 }
+wfGame.applyWorkflowPreset('relaxed');
 const wfHtml = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
 if (!wfHtml.includes('id="workflow-settings-toggle"') || !wfHtml.includes('Game Workflow Settings')) {
   throw new Error('FAIL: index.html must include Game Workflow Settings toggle button & form at bottom of start window');
@@ -2812,20 +2814,24 @@ console.log('\n--- TEST 19: MUSE 2 LIVE EEG + QUEST 3 INTEGRATION (FIRST-PAGE UR
   vpGame.remove();
   console.log('PASS: Expandable VR Neuro Judge & Live EEG Panel (default-ON toggle, side tab, Muse 2 waveform & Emotiv trace) verified!');
 
-  console.log('\n--- TEST 23: CLASSIC EMOTIV TEMPO DEFAULT, ZERO-VALUE COOLDOWNS & DUAL-PATH SHIELD WAVE ---');
+  console.log('\n--- TEST 23: CLASSIC TEMPO PRESET, ZERO-VALUE COOLDOWNS & DUAL-PATH SHIELD WAVE ---');
   const swGame = Object.create(global.__component);
   swGame.init();
 
-  // 1. Default preset matches temp/emotiv/ tempo & 0s cooldown/eventGap are NOT coerced by `||`
-  if (swGame.workflow.activePreset !== 'classic_emotiv' || swGame.workflowSettings.shieldFocusSec !== 3.5 ||
+  // 1. Default is Relaxed Default; Classic Tempo preset matches temp/emotiv/ tempo & 0s cooldown/eventGap are NOT coerced by `||`
+  if (swGame.workflow.activePreset !== 'relaxed' || swGame.workflowSettings.shieldFocusSec !== 15) {
+    throw new Error(`FAIL: Default preset should be relaxed, got ${JSON.stringify(swGame.workflowSettings)}`);
+  }
+  swGame.applyWorkflowPreset('classic_emotiv');
+  if (swGame.workflow.getActivePresetLabel() !== 'Classic Tempo' || swGame.workflowSettings.shieldFocusSec !== 3.5 ||
       swGame.workflowSettings.eventGapSec !== 0 || swGame.workflowSettings.shieldCooldownSec !== 3) {
-    throw new Error(`FAIL: Default preset should be classic_emotiv, got ${JSON.stringify(swGame.workflowSettings)}`);
+    throw new Error(`FAIL: Classic Tempo preset mismatch, got ${JSON.stringify(swGame.workflowSettings)}`);
   }
   swGame.updateWorkflowSettings({ shieldCooldownSec: 0, safeDockCooldownSec: 0, eventGapSec: 0 });
   if (swGame.workflowSettings.shieldCooldownSec !== 0 || swGame.workflowSettings.eventGapSec !== 0) {
     throw new Error('FAIL: Zero cooldown/eventGap values must be preserved');
   }
-  swGame.resetWorkflowSettings();
+  swGame.applyWorkflowPreset('classic_emotiv');
 
   // 2. Path 1: Classic 3.5s sustained-focus impulse-control wave fires & clears all incoming asteroids
   swGame.startFresh();
@@ -2892,7 +2898,88 @@ console.log('\n--- TEST 19: MUSE 2 LIVE EEG + QUEST 3 INTEGRATION (FIRST-PAGE UR
   }
 
   swGame.remove();
-  console.log('PASS: Classic Emotiv Tempo default, 0s cooldowns & Dual-Path Shield Wave (3.5s hold + 8-dodge streak) verified!');
+  console.log('PASS: Classic Tempo preset, Relaxed Default, 0s cooldowns & Dual-Path Shield Wave (3.5s hold + 8-dodge streak) verified!');
+
+  console.log('\n--- TEST 24: GO TO MENU ON PAUSE (DESKTOP & VR), KEEP EEG LIVE & LAST 2 RECENT EEG LINKS ---');
+  const html24 = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
+  if (!html24.includes('id="menu-button"') || !html24.includes('id="vr-menu-mainmenu"') ||
+      !html24.includes('id="eeg-recent-links"') || html24.includes('Classic Emotiv Tempo') ||
+      !html24.includes('>Classic Tempo</button>')) {
+    throw new Error('FAIL: index.html missing Go to Menu buttons, #eeg-recent-links, or Classic Tempo rename');
+  }
+
+  // Mock localStorage to verify reload survival of last 2 EEG HTTPS links
+  const memStore = new Map();
+  const prevLocalStorage = global.window.localStorage;
+  global.window.localStorage = {
+    getItem: (k) => (memStore.has(k) ? memStore.get(k) : null),
+    setItem: (k, v) => { memStore.set(k, String(v)); }
+  };
+
+  const mGame = Object.create(global.__component);
+  mGame.init();
+  const mConn = mGame.eegConnector;
+
+  // Record 3 links (plus duplicate case-insensitive) -> keeps ONLY the 2 most recent unique URLs
+  mConn.recordRecentLink('https://first-muse.ts.net/');
+  mConn.recordRecentLink('https://second-emotiv.trycloudflare.com');
+  mConn.recordRecentLink('https://FIRST-MUSE.ts.net');
+  mConn.recordRecentLink('https://third-lab.ts.net/');
+  const recents = mConn.getRecentLinks();
+  if (recents.length !== 2 || recents[0] !== 'https://third-lab.ts.net' || recents[1] !== 'https://FIRST-MUSE.ts.net') {
+    throw new Error(`FAIL: Recent EEG links must retain last 2 deduplicated URLs in MRU order, got ${JSON.stringify(recents)}`);
+  }
+
+  // Simulate full browser reload: new connector restores last 2 URLs from localStorage
+  const reloadedConn = new window.UnifiedEegConnector(mGame.neuro, null);
+  const restored = reloadedConn.getRecentLinks();
+  if (restored.length !== 2 || restored[0] !== 'https://third-lab.ts.net' || restored[1] !== 'https://FIRST-MUSE.ts.net') {
+    throw new Error(`FAIL: Reloaded connector must restore last 2 EEG URLs from localStorage, got ${JSON.stringify(restored)}`);
+  }
+
+  // Simulate active live Muse 2 EEG, launch flight, pause, verify Go to Menu button appears & preserves EEG link
+  mGame.neuro.live.active = true;
+  mGame.neuro.live.ready = true;
+  mConn.activeDevice = 'muse2';
+  mGame.startFresh();
+  mGame.skipGettingFamiliar();
+  mGame.points = 250;
+  mGame.togglePause();
+  const menuBtn = document.getElementById('menu-button');
+  if (mGame.state !== 'paused' || menuBtn.hidden !== false) {
+    throw new Error('FAIL: Paused overlay must show #menu-button (GO TO MENU)');
+  }
+  menuBtn.dispatchEvent({ type: 'click' });
+  if (mGame.state !== 'ready' || mGame.points !== 0 ||
+      document.getElementById('preflight-selection').hidden !== false ||
+      document.getElementById('workflow-settings-entry').hidden !== false ||
+      menuBtn.hidden !== true || !mGame.neuro.live.active || mConn.activeDevice !== 'muse2') {
+    throw new Error(`FAIL: Go to Menu must reset session to full setup page while keeping live EEG active (state=${mGame.state}, pts=${mGame.points}, eegActive=${mGame.neuro.live.active}, dev=${mConn.activeDevice})`);
+  }
+
+  // Verify VR Mode Pause Menu shows #vr-menu-mainmenu and hides it on setup page while keeping EEG alive
+  sceneEl.dispatchEvent({ type: 'enter-vr' });
+  const vrMenuMain = document.getElementById('vr-menu-mainmenu');
+  if (vrMenuMain.getAttribute('visible') !== false) {
+    throw new Error('FAIL: #vr-menu-mainmenu must stay hidden on ready setup screen');
+  }
+  mGame.startFresh();
+  mGame.togglePause();
+  if (vrMenuMain.getAttribute('visible') !== true) {
+    throw new Error('FAIL: #vr-menu-mainmenu must be visible when paused inside VR Mode');
+  }
+  mGame.handleVrMenuAction('menu');
+  if (mGame.state !== 'ready' || vrMenuMain.getAttribute('visible') !== false ||
+      !mGame.neuro.live.active || !mGame.xrInput.menuPointerActive) {
+    throw new Error(`FAIL: VR Go to First Page must return to setup menu with pointer active & live EEG preserved (state=${mGame.state}, eeg=${mGame.neuro.live.active})`);
+  }
+
+  mGame.neuro.live.active = false;
+  mConn.activeDevice = null;
+  sceneEl.dispatchEvent({ type: 'exit-vr' });
+  mGame.remove();
+  global.window.localStorage = prevLocalStorage;
+  console.log('PASS: Go to Menu (Desktop & VR), Live EEG preservation, Classic Tempo rename & last-2 EEG link memory verified!');
 
   console.log('\n=======================================');
   console.log('ALL TESTS PASSED SUCCESSFULLY!');

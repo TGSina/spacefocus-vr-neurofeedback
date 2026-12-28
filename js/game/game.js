@@ -80,24 +80,24 @@ AFRAME.registerComponent('space-game', {
     this.androidSensor360 = false;
     this.mobileGyroLookEnabled = false;
 
-    // 1.5. Game Workflow & Pacing Settings (Default: Classic Emotiv Tempo matching temp/emotiv/)
+    // 1.5. Game Workflow & Pacing Settings (Default: Relaxed Default; includes Classic Tempo preset)
     this.workflow = window.WorkflowSettings ? new window.WorkflowSettings() : null;
     this.workflowSettings = this.workflow ? this.workflow.get() : {
       familiarDurationSec: 8,
-      maxHullHits: 3,
-      progressPaceScale: 1.00,
-      obstacleSpeedScale: 1.00,
-      obstacleIntervalScale: 1.00,
-      distractorRateScale: 1.00,
-      shieldFocusSec: 3.5,
-      shieldCooldownSec: 3,
-      shieldDodgeStreak: 8,
-      safeDockSustainedSec: 2,
-      safeDockHitThreshold: 2,
-      safeDockHitWindowSec: 10,
-      safeDockDurationSec: 12,
-      safeDockCooldownSec: 10,
-      eventGapSec: 0,
+      maxHullHits: 5,
+      progressPaceScale: 0.40,
+      obstacleSpeedScale: 0.82,
+      obstacleIntervalScale: 1.30,
+      distractorRateScale: 0.55,
+      shieldFocusSec: 15,
+      shieldCooldownSec: 24,
+      shieldDodgeStreak: 10,
+      safeDockSustainedSec: 10,
+      safeDockHitThreshold: 3,
+      safeDockHitWindowSec: 30,
+      safeDockDurationSec: 10,
+      safeDockCooldownSec: 35,
+      eventGapSec: 8,
       firstPersonCabinStyle: 'enclosed',
       xrInputMode: 'auto'
     };
@@ -199,6 +199,11 @@ AFRAME.registerComponent('space-game', {
         this.sound.resume();
         this.startFresh();
       },
+      onGoToMenu: () => {
+        this.sound.init();
+        this.sound.resume();
+        this.goToMainMenu();
+      },
       onApplyWorkflowPreset: (presetId) => this.applyWorkflowPreset(presetId),
       onUpdateWorkflowSettings: (patch) => this.updateWorkflowSettings(patch),
       onResetWorkflowSettings: () => this.resetWorkflowSettings(),
@@ -298,7 +303,7 @@ AFRAME.registerComponent('space-game', {
     this.shieldWaveActive = false;
     this.pendingAutoShieldWave = false;
     this.focusedDodgeStreak = 0;
-    this.shieldDodgeStreakTarget = Number(this.workflowSettings.shieldDodgeStreak ?? 8);
+    this.shieldDodgeStreakTarget = Number(this.workflowSettings.shieldDodgeStreak ?? 10);
     this.recoveryGraceRemaining = 0;
     this.sustainedFatigueTimer = 0;
     this.recentHitTimes = [];
@@ -310,9 +315,9 @@ AFRAME.registerComponent('space-game', {
     this.level = 1;
     this.maxLevel = 24;
     this.missionCompleted = false;
-    this.maxHullHits = Number(this.workflowSettings.maxHullHits ?? 3);
+    this.maxHullHits = Number(this.workflowSettings.maxHullHits ?? 5);
     this.progress = 0;
-    this.levelProgressScale = Number(this.workflowSettings.progressPaceScale ?? 1.00);
+    this.levelProgressScale = Number(this.workflowSettings.progressPaceScale ?? 0.40);
     this.levelsPerGift = 4;
     this.levelUpgradesCount = 0;
 
@@ -960,11 +965,11 @@ AFRAME.registerComponent('space-game', {
     const wf = this.workflow ? this.workflow.get() : this.workflowSettings;
     this.workflowSettings = { ...wf };
     this.familiarDuration = Number(wf.familiarDurationSec ?? 8);
-    this.maxHullHits = Number(wf.maxHullHits ?? 3);
-    this.levelProgressScale = Number(wf.progressPaceScale ?? 1.00);
-    this.shieldDodgeStreakTarget = Math.max(1, Number(wf.shieldDodgeStreak ?? 8));
+    this.maxHullHits = Number(wf.maxHullHits ?? 5);
+    this.levelProgressScale = Number(wf.progressPaceScale ?? 0.40);
+    this.shieldDodgeStreakTarget = Math.max(1, Number(wf.shieldDodgeStreak ?? 10));
     if (this.neuro && this.neuro.effects) {
-      this.neuro.effects.requiredFocusDuration = Number(wf.shieldFocusSec ?? 3.5);
+      this.neuro.effects.requiredFocusDuration = Number(wf.shieldFocusSec ?? 15);
     }
     if (this.cockpitFx && typeof this.cockpitFx.setFirstPersonCabinStyle === 'function') {
       this.cockpitFx.setFirstPersonCabinStyle(wf.firstPersonCabinStyle || 'enclosed');
@@ -975,7 +980,7 @@ AFRAME.registerComponent('space-game', {
     if (this.ui && typeof this.ui.syncWorkflowSettingsUI === 'function') {
       this.ui.syncWorkflowSettingsUI(
         wf,
-        this.workflow ? this.workflow.activePreset : 'classic_emotiv',
+        this.workflow ? this.workflow.activePreset : 'relaxed',
         this.workflow ? this.workflow.getActivePresetLabel() : 'Custom'
       );
     }
@@ -1011,7 +1016,7 @@ AFRAME.registerComponent('space-game', {
   },
 
   canAutoTriggerMajorEvent: function () {
-    const gapSec = Number(this.workflowSettings.eventGapSec ?? 0);
+    const gapSec = Number(this.workflowSettings.eventGapSec ?? 8);
     if ((this.elapsed - this.lastMajorEventTime) < gapSec) {
       return false;
     }
@@ -1242,8 +1247,28 @@ AFRAME.registerComponent('space-game', {
       title: 'Mission Setup & Calibration',
       description: 'Configure your spaceship model, cosmic atmosphere, cockpit companion, and calm pacing before launch. Cognitive parameters dynamically adapt flight & rewards.',
       buttonText: 'BEGIN FLIGHT →',
-      showRestart: false
+      showRestart: false,
+      showMenu: false
     });
+    this.updateFlightButton();
+  },
+
+  // Returns cleanly to the full First-Page Setup Menu across Desktop, Android & Quest 3 VR
+  // without disconnecting the active Muse 2 / Emotiv EEG session.
+  goToMainMenu: function () {
+    if (this.loadBench && this.loadBench.active && typeof this.cancelLoadBenchmark === 'function') {
+      this.cancelLoadBenchmark('Returned to setup menu');
+    }
+    this.reset();
+    this.updateEegUi();
+    if (this.vrHud && this.vrHud.visible) {
+      const eegKept = this.eegConnector && typeof this.eegConnector.isActive === 'function' && this.eegConnector.isActive();
+      const msg = eegKept
+        ? 'SETUP MENU · LIVE EEG CONNECTION KEPT'
+        : 'SETUP MENU · CONFIGURE SETTINGS TO LAUNCH';
+      this.vrHud.showTransientAlert(msg, eegKept ? '#4df8be' : '#7fe4ff', 2400);
+    }
+    this.updateHud();
   },
 
   startFresh: function () {
@@ -1430,7 +1455,9 @@ AFRAME.registerComponent('space-game', {
       description: `Paused for shield repair at Level ${this.level} / ${this.maxLevel} (${this.passed} asteroids avoided · ${this.points.toLocaleString()} neuro points). Continue your current mission with full shields or restart fresh from Level 1.`,
       buttonText: '▶ CONTINUE MISSION (REPAIR HULL)',
       showRestart: true,
-      restartText: '↺ RESTART FROM LEVEL 1'
+      restartText: '↺ RESTART FROM LEVEL 1',
+      showMenu: true,
+      menuText: '⌂ GO TO MENU'
     });
     this.updateHud();
   },
@@ -1451,7 +1478,9 @@ AFRAME.registerComponent('space-game', {
       description: `All ${this.maxLevel} cosmic sectors cleared! Avoided ${this.passed} asteroids and earned ${this.points.toLocaleString()} neuro points (+500 sector mastery bonus). Continue in Endless Flight or launch a new mission.`,
       buttonText: '▶ CONTINUE ENDLESS FLIGHT',
       showRestart: true,
-      restartText: '↺ LAUNCH NEW MISSION'
+      restartText: '↺ LAUNCH NEW MISSION',
+      showMenu: true,
+      menuText: '⌂ GO TO MENU'
     });
     this.updateHud();
   },
@@ -1462,10 +1491,12 @@ AFRAME.registerComponent('space-game', {
       this.ui.showOverlay({
         icon: '⏸',
         title: 'Flight Paused',
-        description: `Paused at Level ${this.level} / ${this.maxLevel} (${Math.round(this.progress)}% · Hull ${this.hits} / ${this.maxHullHits}). Resume to keep your progress or restart from Level 1.`,
+        description: `Paused at Level ${this.level} / ${this.maxLevel} (${Math.round(this.progress)}% · Hull ${this.hits} / ${this.maxHullHits}). Resume to keep your progress, restart from Level 1, or return to the setup menu (keeps live EEG connected).`,
         buttonText: '▶ RESUME FLIGHT',
         showRestart: true,
-        restartText: '↺ RESTART MISSION'
+        restartText: '↺ RESTART MISSION',
+        showMenu: true,
+        menuText: '⌂ GO TO MENU'
       });
       this.updateHud();
     } else if (this.state === 'paused') {
@@ -1546,6 +1577,9 @@ AFRAME.registerComponent('space-game', {
       return;
     } else if (actionStr === 'restart') {
       this.startFresh();
+      return;
+    } else if (actionStr === 'menu') {
+      this.goToMainMenu();
       return;
     }
 
@@ -1632,7 +1666,7 @@ AFRAME.registerComponent('space-game', {
     if (this.safeDockActive || this.state !== 'playing') return;
 
     this.safeDockActive = true;
-    this.safeDockTimeRemaining = Number(this.workflowSettings?.safeDockDurationSec ?? 12.0);
+    this.safeDockTimeRemaining = Number(this.workflowSettings?.safeDockDurationSec ?? 10.0);
     this.lastSafeDockTime = this.elapsed;
     this.lastMajorEventTime = this.elapsed;
     this.sustainedFatigueTimer = 0;
@@ -1715,7 +1749,7 @@ AFRAME.registerComponent('space-game', {
     }
     this.neuro.onShieldWaveDischarged();
 
-    this.addProgress(this.neuro.getShieldWaveProgressBoost() * Number(this.levelProgressScale ?? 1.00));
+    this.addProgress(this.neuro.getShieldWaveProgressBoost() * Number(this.levelProgressScale ?? 0.40));
     this.sound.playShieldWave();
     this.ui.showShieldWaveBanner();
     this.cockpitFx.setShieldWaveVisible(true);
@@ -1947,20 +1981,20 @@ AFRAME.registerComponent('space-game', {
     this.logTelemetryEvent('HIT', `hits=${this.hits}`);
     this.sendActiveEegEvent('HIT', `hits=${this.hits}`);
 
-    const windowSec = Number(this.workflowSettings?.safeDockHitWindowSec ?? 10);
+    const windowSec = Number(this.workflowSettings?.safeDockHitWindowSec ?? 30);
     this.recentHitTimes = this.recentHitTimes.filter((t) => (this.elapsed - t) <= windowSec);
     this.recentHitTimes.push(this.elapsed);
 
-    const maxHits = Number(this.maxHullHits ?? 3);
+    const maxHits = Number(this.maxHullHits ?? 5);
     if (this.hits >= maxHits) {
       this.triggerHullBreach();
       return;
     }
 
     // Only auto-engage Safe Dock after sustained fatigue OR enough impacts within the tracking window
-    const hitThreshold = Number(this.workflowSettings?.safeDockHitThreshold ?? 2);
-    const fatigueThreshold = Number(this.workflowSettings?.safeDockSustainedSec ?? 2);
-    const safeDockCooldown = Number(this.workflowSettings?.safeDockCooldownSec ?? 10);
+    const hitThreshold = Number(this.workflowSettings?.safeDockHitThreshold ?? 3);
+    const fatigueThreshold = Number(this.workflowSettings?.safeDockSustainedSec ?? 10);
+    const safeDockCooldown = Number(this.workflowSettings?.safeDockCooldownSec ?? 35);
     const cooldownOk = (this.elapsed - this.lastSafeDockTime) >= safeDockCooldown;
 
     if ((this.recentHitTimes.length >= hitThreshold || this.sustainedFatigueTimer >= fatigueThreshold) &&
@@ -1991,8 +2025,8 @@ AFRAME.registerComponent('space-game', {
     if (!benchMods && !this.familiarActive && !this.shieldWaveActive && this.neuro.getAttention() >= 0.55) {
       this.focusedDodgeStreak++;
       const wf = this.workflowSettings || {};
-      const streakTarget = Math.max(1, Number(this.shieldDodgeStreakTarget ?? wf.shieldDodgeStreak ?? 8));
-      const shieldCooldownOk = (this.elapsed - this.lastShieldWaveTime) >= Number(wf.shieldCooldownSec ?? 3);
+      const streakTarget = Math.max(1, Number(this.shieldDodgeStreakTarget ?? wf.shieldDodgeStreak ?? 10));
+      const shieldCooldownOk = (this.elapsed - this.lastShieldWaveTime) >= Number(wf.shieldCooldownSec ?? 24);
       if (this.focusedDodgeStreak >= streakTarget && shieldCooldownOk && !this.pendingAutoShieldWave) {
         this.pendingAutoShieldWave = true;
         if (this.canAutoTriggerMajorEvent()) {
@@ -2081,12 +2115,12 @@ AFRAME.registerComponent('space-game', {
     } else if (!this.safeDockActive) {
       this.sustainedFatigueTimer = Math.max(0, this.sustainedFatigueTimer - dt * 0.6);
     }
-    const safeDockCooldownOk = (this.elapsed - this.lastSafeDockTime) >= Number(wf.safeDockCooldownSec ?? 10);
+    const safeDockCooldownOk = (this.elapsed - this.lastSafeDockTime) >= Number(wf.safeDockCooldownSec ?? 35);
     if (!benchMods &&
         !this.safeDockActive &&
         !this.familiarActive &&
         safeDockCooldownOk &&
-        this.sustainedFatigueTimer >= Number(wf.safeDockSustainedSec ?? 2) &&
+        this.sustainedFatigueTimer >= Number(wf.safeDockSustainedSec ?? 10) &&
         this.canAutoTriggerMajorEvent()) {
       this.triggerSafeDock('Sustained Cognitive Fatigue Recovery');
     }
@@ -2183,14 +2217,14 @@ AFRAME.registerComponent('space-game', {
         this.distractors.updateWithDirectives(dt, benchDistractors);
       }
     } else if (!this.safeDockActive && !this.familiarActive) {
-      const distRate = Math.max(0.2, Number(wf.distractorRateScale ?? 1.00));
+      const distRate = Math.max(0.2, Number(wf.distractorRateScale ?? 0.55));
       const scaledDistractors = {
         ...directives.distractors,
         spawnInterval: (directives.distractors.spawnInterval || 4.0) / distRate
       };
       this.distractors.updateWithDirectives(dt, scaledDistractors);
 
-      const shieldCooldownOk = (this.elapsed - this.lastShieldWaveTime) >= Number(wf.shieldCooldownSec ?? 3);
+      const shieldCooldownOk = (this.elapsed - this.lastShieldWaveTime) >= Number(wf.shieldCooldownSec ?? 24);
       const canAccumulateImpulse = shieldCooldownOk && !this.shieldWaveActive && !this.pendingAutoShieldWave;
       const hasActiveDistractors = this.distractors.distractors.length > 0;
       const impulseReady = this.neuro.stepImpulseControl(dt, hasActiveDistractors, {
@@ -2219,10 +2253,10 @@ AFRAME.registerComponent('space-game', {
     const activeBounds = this.ship.getPlayableBounds();
     const obsSpeedScale = benchMods
       ? benchMods.speedScale
-      : (((directives.obstacles && directives.obstacles.speedScale) || 1.0) * Number(wf.obstacleSpeedScale ?? 1.00));
+      : (((directives.obstacles && directives.obstacles.speedScale) || 1.0) * Number(wf.obstacleSpeedScale ?? 0.82));
     const obsIntervalScale = benchMods
       ? benchMods.intervalScale
-      : (((directives.obstacles && directives.obstacles.intervalScale) || 1.0) * Number(wf.obstacleIntervalScale ?? 1.00));
+      : (((directives.obstacles && directives.obstacles.intervalScale) || 1.0) * Number(wf.obstacleIntervalScale ?? 1.30));
     const obstacleMods = {
       ...directives.obstacles,
       ...(benchMods ? { density: benchMods.density } : {}),

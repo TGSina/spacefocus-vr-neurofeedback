@@ -13,15 +13,15 @@ class WorkflowSettings {
       obstacleSpeedScale:    { min: 0.40, max: 1.80, step: 0.05, default: 0.82 },
       obstacleIntervalScale: { min: 0.50, max: 2.50, step: 0.05, default: 1.30 },
       distractorRateScale:   { min: 0.20, max: 2.00, step: 0.05, default: 0.55 },
-      shieldFocusSec:        { min: 2,    max: 35,   step: 0.5,  default: 3.5 },
-      shieldCooldownSec:     { min: 0,    max: 60,   step: 1,    default: 3 },
-      shieldDodgeStreak:     { min: 3,    max: 20,   step: 1,    default: 8 },
-      safeDockSustainedSec:  { min: 2,    max: 30,   step: 1,    default: 2 },
-      safeDockHitThreshold:  { min: 2,    max: 8,    step: 1,    default: 2 },
-      safeDockHitWindowSec:  { min: 10,   max: 90,   step: 5,    default: 10 },
-      safeDockDurationSec:   { min: 5,    max: 20,   step: 1,    default: 12 },
-      safeDockCooldownSec:   { min: 0,    max: 90,   step: 5,    default: 10 },
-      eventGapSec:           { min: 0,    max: 25,   step: 1,    default: 0 },
+      shieldFocusSec:        { min: 2,    max: 35,   step: 0.5,  default: 15 },
+      shieldCooldownSec:     { min: 0,    max: 60,   step: 1,    default: 24 },
+      shieldDodgeStreak:     { min: 3,    max: 20,   step: 1,    default: 10 },
+      safeDockSustainedSec:  { min: 2,    max: 30,   step: 1,    default: 10 },
+      safeDockHitThreshold:  { min: 2,    max: 8,    step: 1,    default: 3 },
+      safeDockHitWindowSec:  { min: 10,   max: 90,   step: 5,    default: 30 },
+      safeDockDurationSec:   { min: 5,    max: 20,   step: 1,    default: 10 },
+      safeDockCooldownSec:   { min: 0,    max: 90,   step: 5,    default: 35 },
+      eventGapSec:           { min: 0,    max: 25,   step: 1,    default: 8 },
       firstPersonCabinStyle: { enumValues: ['enclosed', 'minimal'], default: 'enclosed' },
       xrInputMode:           { enumValues: ['auto', 'controllers', 'hands'], default: 'auto' }
     };
@@ -30,7 +30,7 @@ class WorkflowSettings {
   static get PRESETS() {
     return {
       classic_emotiv: {
-        label: 'Classic Emotiv Tempo',
+        label: 'Classic Tempo',
         values: {
           familiarDurationSec: 8,
           maxHullHits: 3,
@@ -121,8 +121,8 @@ class WorkflowSettings {
   }
 
   constructor() {
-    this.activePreset = 'classic_emotiv';
-    this.values = { ...WorkflowSettings.PRESETS.classic_emotiv.values };
+    this.activePreset = 'relaxed';
+    this.values = { ...WorkflowSettings.PRESETS.relaxed.values };
   }
 
   clampValue(key, rawValue) {
@@ -189,7 +189,7 @@ class WorkflowSettings {
   }
 
   resetDefaults() {
-    return this.applyPreset('classic_emotiv');
+    return this.applyPreset('relaxed');
   }
 }
 
