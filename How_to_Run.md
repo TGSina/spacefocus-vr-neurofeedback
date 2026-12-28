@@ -41,18 +41,15 @@ cd G:\WebXR\Projects\spacefocus-vr-neurofeedback
 py -3.11 -m venv .venv-win
 .\.venv-win\Scripts\python.exe -m pip install --upgrade pip
 
-# 5. Install Muse 2 dependencies (numpy, scipy, pylsl, muselsl, bleak)
+# 5. Install Muse 2 + Emotiv Insight dependencies (numpy, scipy, pylsl, muselsl, bleak, websocket-client)
 .\.venv-win\Scripts\python.exe -m pip install -r requirements.txt
-
-# 6. Install Emotiv Insight dependency (websocket-client)
-.\.venv-win\Scripts\python.exe -m pip install -r requirements-emotiv.txt
 ```
 
 ### WSL2 / Linux (for replay/demo or native Linux Bluetooth)
 ```bash
 conda create -n spacefocus-eeg python=3.11 -y
 conda activate spacefocus-eeg
-pip install -r requirements.txt -r requirements-emotiv.txt
+pip install -r requirements.txt
 ```
 
 ---

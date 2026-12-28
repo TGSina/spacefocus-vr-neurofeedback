@@ -546,14 +546,15 @@
       <!-- Game Workflow Settings (First-page bottom drawer for pacing & difficulty tuning) -->
       <div id="workflow-settings-entry" class="workflow-settings-entry">
         <button id="workflow-settings-toggle" type="button" class="workflow-settings-toggle-btn" aria-expanded="false" aria-controls="workflow-settings-form">
-          ⚙ Game Workflow Settings <span class="workflow-badge" id="workflow-active-preset-label">Relaxed Default</span>
+          ⚙ Game Workflow Settings <span class="workflow-badge" id="workflow-active-preset-label">Classic Emotiv Tempo</span>
         </button>
 
         <form id="workflow-settings-form" class="workflow-settings-form" hidden>
           <div class="workflow-profile-bar">
             <span class="workflow-profile-title">WORKFLOW PRESET:</span>
             <div class="workflow-profile-pills">
-              <button type="button" class="workflow-profile-btn active" data-wf-preset="relaxed">Relaxed Default</button>
+              <button type="button" class="workflow-profile-btn active" data-wf-preset="classic_emotiv">Classic Emotiv Tempo</button>
+              <button type="button" class="workflow-profile-btn" data-wf-preset="relaxed">Relaxed Default</button>
               <button type="button" class="workflow-profile-btn" data-wf-preset="gentle">Gentle Practice</button>
               <button type="button" class="workflow-profile-btn" data-wf-preset="testing">Fast QA / Demo</button>
             </div>
@@ -580,56 +581,60 @@
               <input type="range" id="wf-familiar-sec" min="3" max="25" step="1" value="8" />
             </div>
             <div class="workflow-field">
-              <label for="wf-max-hull">Hull Integrity (Hits Allowed) <output id="wf-max-hull-val">5</output></label>
-              <input type="range" id="wf-max-hull" min="3" max="12" step="1" value="5" />
+              <label for="wf-max-hull">Hull Integrity (Hits Allowed) <output id="wf-max-hull-val">3</output></label>
+              <input type="range" id="wf-max-hull" min="3" max="12" step="1" value="3" />
             </div>
             <div class="workflow-field">
-              <label for="wf-progress-pace">Level Pace Multiplier <output id="wf-progress-pace-val">0.40</output></label>
-              <input type="range" id="wf-progress-pace" min="0.15" max="2.00" step="0.05" value="0.40" />
+              <label for="wf-progress-pace">Level Pace Multiplier <output id="wf-progress-pace-val">1.00</output></label>
+              <input type="range" id="wf-progress-pace" min="0.15" max="2.00" step="0.05" value="1.00" />
             </div>
             <div class="workflow-field">
-              <label for="wf-obstacle-speed">Asteroid Speed Scale <output id="wf-obstacle-speed-val">0.82</output></label>
-              <input type="range" id="wf-obstacle-speed" min="0.40" max="1.80" step="0.05" value="0.82" />
+              <label for="wf-obstacle-speed">Asteroid Speed Scale <output id="wf-obstacle-speed-val">1.00</output></label>
+              <input type="range" id="wf-obstacle-speed" min="0.40" max="1.80" step="0.05" value="1.00" />
             </div>
             <div class="workflow-field">
-              <label for="wf-obstacle-gap">Asteroid Wave Gap Scale <output id="wf-obstacle-gap-val">1.30</output></label>
-              <input type="range" id="wf-obstacle-gap" min="0.50" max="2.50" step="0.05" value="1.30" />
+              <label for="wf-obstacle-gap">Asteroid Wave Gap Scale <output id="wf-obstacle-gap-val">1.00</output></label>
+              <input type="range" id="wf-obstacle-gap" min="0.50" max="2.50" step="0.05" value="1.00" />
             </div>
             <div class="workflow-field">
-              <label for="wf-distractor-rate">Distractor Rate Scale <output id="wf-distractor-rate-val">0.55</output></label>
-              <input type="range" id="wf-distractor-rate" min="0.20" max="2.00" step="0.05" value="0.55" />
+              <label for="wf-distractor-rate">Distractor Rate Scale <output id="wf-distractor-rate-val">1.00</output></label>
+              <input type="range" id="wf-distractor-rate" min="0.20" max="2.00" step="0.05" value="1.00" />
             </div>
             <div class="workflow-field">
-              <label for="wf-shield-focus">Shield Wave Focus Hold (sec) <output id="wf-shield-focus-val">15</output></label>
-              <input type="range" id="wf-shield-focus" min="3" max="35" step="1" value="15" />
+              <label for="wf-shield-focus">Shield Wave Focus Hold (sec) <output id="wf-shield-focus-val">3.5</output></label>
+              <input type="range" id="wf-shield-focus" min="2" max="35" step="0.5" value="3.5" />
             </div>
             <div class="workflow-field">
-              <label for="wf-shield-cooldown">Shield Wave Cooldown (sec) <output id="wf-shield-cooldown-val">24</output></label>
-              <input type="range" id="wf-shield-cooldown" min="4" max="60" step="2" value="24" />
+              <label for="wf-shield-cooldown">Shield Wave Cooldown (sec) <output id="wf-shield-cooldown-val">3</output></label>
+              <input type="range" id="wf-shield-cooldown" min="0" max="60" step="1" value="3" />
             </div>
             <div class="workflow-field">
-              <label for="wf-safedock-sustained">Safe Dock Fatigue Hold (sec) <output id="wf-safedock-sustained-val">10</output></label>
-              <input type="range" id="wf-safedock-sustained" min="2" max="30" step="1" value="10" />
+              <label for="wf-shield-dodge-streak">Shield Wave Dodge Streak <output id="wf-shield-dodge-streak-val">8</output></label>
+              <input type="range" id="wf-shield-dodge-streak" min="3" max="20" step="1" value="8" />
             </div>
             <div class="workflow-field">
-              <label for="wf-safedock-hits">Safe Dock Hit Overload <output id="wf-safedock-hits-val">3</output></label>
-              <input type="range" id="wf-safedock-hits" min="2" max="8" step="1" value="3" />
+              <label for="wf-safedock-sustained">Safe Dock Fatigue Hold (sec) <output id="wf-safedock-sustained-val">2</output></label>
+              <input type="range" id="wf-safedock-sustained" min="2" max="30" step="1" value="2" />
             </div>
             <div class="workflow-field">
-              <label for="wf-safedock-window">Safe Dock Hit Window (sec) <output id="wf-safedock-window-val">30</output></label>
-              <input type="range" id="wf-safedock-window" min="10" max="90" step="5" value="30" />
+              <label for="wf-safedock-hits">Safe Dock Hit Overload <output id="wf-safedock-hits-val">2</output></label>
+              <input type="range" id="wf-safedock-hits" min="2" max="8" step="1" value="2" />
             </div>
             <div class="workflow-field">
-              <label for="wf-safedock-cooldown">Safe Dock Cooldown (sec) <output id="wf-safedock-cooldown-val">35</output></label>
-              <input type="range" id="wf-safedock-cooldown" min="10" max="90" step="5" value="35" />
+              <label for="wf-safedock-window">Safe Dock Hit Window (sec) <output id="wf-safedock-window-val">10</output></label>
+              <input type="range" id="wf-safedock-window" min="10" max="90" step="5" value="10" />
             </div>
             <div class="workflow-field">
-              <label for="wf-safedock-duration">Safe Dock Duration (sec) <output id="wf-safedock-duration-val">10</output></label>
-              <input type="range" id="wf-safedock-duration" min="5" max="20" step="1" value="10" />
+              <label for="wf-safedock-cooldown">Safe Dock Cooldown (sec) <output id="wf-safedock-cooldown-val">10</output></label>
+              <input type="range" id="wf-safedock-cooldown" min="0" max="90" step="5" value="10" />
             </div>
             <div class="workflow-field">
-              <label for="wf-event-gap">Anti-Overlap Event Gap (sec) <output id="wf-event-gap-val">8</output></label>
-              <input type="range" id="wf-event-gap" min="0" max="25" step="1" value="8" />
+              <label for="wf-safedock-duration">Safe Dock Duration (sec) <output id="wf-safedock-duration-val">12</output></label>
+              <input type="range" id="wf-safedock-duration" min="5" max="20" step="1" value="12" />
+            </div>
+            <div class="workflow-field">
+              <label for="wf-event-gap">Anti-Overlap Event Gap (sec) <output id="wf-event-gap-val">0</output></label>
+              <input type="range" id="wf-event-gap" min="0" max="25" step="1" value="0" />
             </div>
           </div>
 

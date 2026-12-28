@@ -123,10 +123,6 @@ class NeuroEffectEngine {
     const spawnEnabled = distractionLevel > 0.15 && this.shieldCalmSuppression <= 0;
     const spawnInterval = 4.0 + (1.1 - 4.0) * distractionLevel;
 
-    if (!spawnEnabled) {
-      this.sustainedFocusTimer = 0;
-    }
-
     return {
       suppressed: false,
       safeDockSuppressed: false,
@@ -143,6 +139,9 @@ class NeuroEffectEngine {
   stepImpulseControl(dt, signals, hasActiveDistractors, context = {}) {
     if (context.safeDockActive || context.gettingFamiliar) {
       this.sustainedFocusTimer = 0;
+      return false;
+    }
+    if (context.paused) {
       return false;
     }
 

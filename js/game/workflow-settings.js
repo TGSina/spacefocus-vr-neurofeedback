@@ -13,14 +13,15 @@ class WorkflowSettings {
       obstacleSpeedScale:    { min: 0.40, max: 1.80, step: 0.05, default: 0.82 },
       obstacleIntervalScale: { min: 0.50, max: 2.50, step: 0.05, default: 1.30 },
       distractorRateScale:   { min: 0.20, max: 2.00, step: 0.05, default: 0.55 },
-      shieldFocusSec:        { min: 3,    max: 35,   step: 1,    default: 15 },
-      shieldCooldownSec:     { min: 4,    max: 60,   step: 2,    default: 24 },
-      safeDockSustainedSec:  { min: 2,    max: 30,   step: 1,    default: 10 },
-      safeDockHitThreshold:  { min: 2,    max: 8,    step: 1,    default: 3 },
-      safeDockHitWindowSec:  { min: 10,   max: 90,   step: 5,    default: 30 },
-      safeDockDurationSec:   { min: 5,    max: 20,   step: 1,    default: 10 },
-      safeDockCooldownSec:   { min: 10,   max: 90,   step: 5,    default: 35 },
-      eventGapSec:           { min: 0,    max: 25,   step: 1,    default: 8 },
+      shieldFocusSec:        { min: 2,    max: 35,   step: 0.5,  default: 3.5 },
+      shieldCooldownSec:     { min: 0,    max: 60,   step: 1,    default: 3 },
+      shieldDodgeStreak:     { min: 3,    max: 20,   step: 1,    default: 8 },
+      safeDockSustainedSec:  { min: 2,    max: 30,   step: 1,    default: 2 },
+      safeDockHitThreshold:  { min: 2,    max: 8,    step: 1,    default: 2 },
+      safeDockHitWindowSec:  { min: 10,   max: 90,   step: 5,    default: 10 },
+      safeDockDurationSec:   { min: 5,    max: 20,   step: 1,    default: 12 },
+      safeDockCooldownSec:   { min: 0,    max: 90,   step: 5,    default: 10 },
+      eventGapSec:           { min: 0,    max: 25,   step: 1,    default: 0 },
       firstPersonCabinStyle: { enumValues: ['enclosed', 'minimal'], default: 'enclosed' },
       xrInputMode:           { enumValues: ['auto', 'controllers', 'hands'], default: 'auto' }
     };
@@ -28,6 +29,28 @@ class WorkflowSettings {
 
   static get PRESETS() {
     return {
+      classic_emotiv: {
+        label: 'Classic Emotiv Tempo',
+        values: {
+          familiarDurationSec: 8,
+          maxHullHits: 3,
+          progressPaceScale: 1.00,
+          obstacleSpeedScale: 1.00,
+          obstacleIntervalScale: 1.00,
+          distractorRateScale: 1.00,
+          shieldFocusSec: 3.5,
+          shieldCooldownSec: 3,
+          shieldDodgeStreak: 8,
+          safeDockSustainedSec: 2,
+          safeDockHitThreshold: 2,
+          safeDockHitWindowSec: 10,
+          safeDockDurationSec: 12,
+          safeDockCooldownSec: 10,
+          eventGapSec: 0,
+          firstPersonCabinStyle: 'enclosed',
+          xrInputMode: 'auto'
+        }
+      },
       relaxed: {
         label: 'Relaxed Default',
         values: {
@@ -39,6 +62,7 @@ class WorkflowSettings {
           distractorRateScale: 0.55,
           shieldFocusSec: 15,
           shieldCooldownSec: 24,
+          shieldDodgeStreak: 10,
           safeDockSustainedSec: 10,
           safeDockHitThreshold: 3,
           safeDockHitWindowSec: 30,
@@ -60,6 +84,7 @@ class WorkflowSettings {
           distractorRateScale: 0.35,
           shieldFocusSec: 18,
           shieldCooldownSec: 28,
+          shieldDodgeStreak: 12,
           safeDockSustainedSec: 12,
           safeDockHitThreshold: 4,
           safeDockHitWindowSec: 35,
@@ -81,6 +106,7 @@ class WorkflowSettings {
           distractorRateScale: 1.15,
           shieldFocusSec: 5,
           shieldCooldownSec: 8,
+          shieldDodgeStreak: 5,
           safeDockSustainedSec: 3,
           safeDockHitThreshold: 2,
           safeDockHitWindowSec: 15,
@@ -95,8 +121,8 @@ class WorkflowSettings {
   }
 
   constructor() {
-    this.activePreset = 'relaxed';
-    this.values = { ...WorkflowSettings.PRESETS.relaxed.values };
+    this.activePreset = 'classic_emotiv';
+    this.values = { ...WorkflowSettings.PRESETS.classic_emotiv.values };
   }
 
   clampValue(key, rawValue) {
@@ -163,7 +189,7 @@ class WorkflowSettings {
   }
 
   resetDefaults() {
-    return this.applyPreset('relaxed');
+    return this.applyPreset('classic_emotiv');
   }
 }
 

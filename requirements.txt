@@ -2,4 +2,5 @@ numpy==2.4.6
 scipy==1.17.1
 pylsl==1.19.1
 muselsl==2.5.3
+websocket-client>=1.6.0
 bleak==0.22.3

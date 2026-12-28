@@ -28,8 +28,9 @@ class GameHudUI {
       ['wf-obstacle-speed',     'obstacleSpeedScale',    2],
       ['wf-obstacle-gap',       'obstacleIntervalScale', 2],
       ['wf-distractor-rate',    'distractorRateScale',   2],
-      ['wf-shield-focus',       'shieldFocusSec',        0],
+      ['wf-shield-focus',       'shieldFocusSec',        1],
       ['wf-shield-cooldown',    'shieldCooldownSec',     0],
+      ['wf-shield-dodge-streak','shieldDodgeStreak',     0],
       ['wf-safedock-sustained', 'safeDockSustainedSec',  0],
       ['wf-safedock-hits',      'safeDockHitThreshold',  0],
       ['wf-safedock-window',    'safeDockHitWindowSec',  0],
@@ -279,7 +280,7 @@ class GameHudUI {
     }
   }
 
-  syncWorkflowSettingsUI(settings, activePreset = 'relaxed', presetLabel = 'Relaxed Default') {
+  syncWorkflowSettingsUI(settings, activePreset = 'classic_emotiv', presetLabel = 'Classic Emotiv Tempo') {
     if (!settings) return;
     for (const [elId, key, decimals] of this.workflowFieldMap) {
       const val = settings[key];
@@ -301,7 +302,7 @@ class GameHudUI {
         };
         outEl.textContent = isEnum
           ? (enumLabels[formatted] || formatted)
-          : (decimals > 0 ? `${formatted}x` : formatted);
+          : (decimals === 2 ? `${formatted}x` : formatted);
       }
     }
 

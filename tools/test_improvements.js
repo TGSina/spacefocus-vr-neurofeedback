@@ -122,12 +122,12 @@ global.document = {
     }
     if (sel === '.workflow-profile-btn') {
       if (!this._wfProfileBtns) {
-        this._wfProfileBtns = ['relaxed', 'gentle', 'testing'].map(preset => {
+        this._wfProfileBtns = ['classic_emotiv', 'relaxed', 'gentle', 'testing'].map(preset => {
           const listeners = {};
           return {
             dataset: { wfPreset: preset },
             classList: {
-              classes: new Set(preset === 'relaxed' ? ['active'] : []),
+              classes: new Set(preset === 'classic_emotiv' ? ['active'] : []),
               add(c) { this.classes.add(c); },
               remove(c) { this.classes.delete(c); },
               toggle(c, v) { if (v === undefined) v = !this.classes.has(c); if (v) this.classes.add(c); else this.classes.delete(c); return v; },
@@ -853,7 +853,8 @@ if (modGame.ui.cockpitFog.style.opacity !== '0.425') {
 console.log('PASS: External EEG stream provider cleanly drives 3D game & HUD directives without modifying VR modules');
 
 // 3. Shield Wave triggered via decoupled NeuroEffectEngine impulse control loop
-// Under Calm Default (15s focus hold), 4s must NOT ambush player with Shield Wave
+// Under Relaxed Default (15s focus hold), 4s must NOT ambush player with Shield Wave
+modGame.applyWorkflowPreset('relaxed');
 modGame.neuro.setSignalProvider({
   sample() {
     return { attention: 0.85, relaxation: 0.70, cognitiveLoad: 0.40, distractionLevel: 0.85 };
@@ -869,7 +870,7 @@ for (let i = 0; i < 80; i++) {
   }
 }
 if (prematureWave) {
-  throw new Error('FAIL: Under Calm Default pacing, Shield Wave should NOT trigger prematurely within 4.0s');
+  throw new Error('FAIL: Under Relaxed Default pacing, Shield Wave should NOT trigger prematurely within 4.0s');
 }
 // With shorter focus threshold configured via WorkflowSettings, sustained focus triggers Shield Wave cleanly
 modGame.updateWorkflowSettings({ shieldFocusSec: 3.5, shieldCooldownSec: 6, eventGapSec: 0 });
@@ -1610,12 +1611,23 @@ console.log('\n--- TEST 16: CALM WORKFLOW PACING, ANTI-OVERLAP, CONTINUE VS REST
 const wfGame = Object.create(global.__component);
 wfGame.init();
 
-// 1. Verify Relaxed Defaults & Zero Fake Upgrade Toast right after Getting Familiar ends
+// 1. Verify New Default is Classic Emotiv Tempo, then test Relaxed Default calm pacing
 const defaults = wfGame.workflow.get();
-if (defaults.maxHullHits !== 5 || defaults.shieldFocusSec !== 15 ||
-    defaults.safeDockSustainedSec !== 10 || defaults.safeDockHitThreshold !== 3 ||
-    defaults.eventGapSec !== 8 || defaults.progressPaceScale !== 0.4) {
-  throw new Error(`FAIL: Unexpected Relaxed Default workflow settings: ${JSON.stringify(defaults)}`);
+if (wfGame.workflow.activePreset !== 'classic_emotiv' ||
+    defaults.maxHullHits !== 3 || defaults.progressPaceScale !== 1.0 ||
+    defaults.obstacleSpeedScale !== 1.0 || defaults.obstacleIntervalScale !== 1.0 ||
+    defaults.distractorRateScale !== 1.0 || defaults.shieldFocusSec !== 3.5 ||
+    defaults.shieldCooldownSec !== 3 || defaults.shieldDodgeStreak !== 8 ||
+    defaults.safeDockHitThreshold !== 2 || defaults.safeDockHitWindowSec !== 10 ||
+    defaults.safeDockDurationSec !== 12 || defaults.eventGapSec !== 0) {
+  throw new Error(`FAIL: Unexpected Classic Emotiv Tempo default settings: ${JSON.stringify(defaults)}`);
+}
+wfGame.applyWorkflowPreset('relaxed');
+const relaxedCfg = wfGame.workflow.get();
+if (relaxedCfg.maxHullHits !== 5 || relaxedCfg.shieldFocusSec !== 15 ||
+    relaxedCfg.safeDockSustainedSec !== 10 || relaxedCfg.safeDockHitThreshold !== 3 ||
+    relaxedCfg.eventGapSec !== 8 || relaxedCfg.progressPaceScale !== 0.4) {
+  throw new Error(`FAIL: Unexpected Relaxed Default workflow settings: ${JSON.stringify(relaxedCfg)}`);
 }
 
 const upgradeBanner = document.getElementById('upgrade-toast-banner');
@@ -1763,8 +1775,13 @@ if (wfGame.maxHullHits !== 9 || document.getElementById('hits').textContent !== 
   throw new Error(`FAIL: Workflow form hull slider should update maxHullHits to 9 & HUD readout, got max=${wfGame.maxHullHits}, hud=${document.getElementById('hits').textContent}`);
 }
 wfResetBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
+if (wfGame.workflow.activePreset !== 'classic_emotiv' || wfGame.maxHullHits !== 3 || wfGame.workflowSettings.shieldFocusSec !== 3.5) {
+  throw new Error(`FAIL: Reset Workflow Defaults should restore Classic Emotiv Tempo (maxHullHits=3, shieldFocusSec=3.5), got preset=${wfGame.workflow.activePreset}, max=${wfGame.maxHullHits}, focus=${wfGame.workflowSettings.shieldFocusSec}`);
+}
+const wfRelaxBtn = document.querySelectorAll('.workflow-profile-btn').find(b => b.dataset.wfPreset === 'relaxed');
+wfRelaxBtn.dispatchEvent({ type: 'click', stopPropagation() {} });
 if (wfGame.maxHullHits !== 5 || wfGame.workflowSettings.shieldFocusSec !== 15) {
-  throw new Error('FAIL: Reset Workflow Defaults should restore Relaxed Default (maxHullHits=5, shieldFocusSec=15)');
+  throw new Error('FAIL: Selecting Relaxed Default preset should restore maxHullHits=5, shieldFocusSec=15');
 }
 const wfHtml = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
 if (!wfHtml.includes('id="workflow-settings-toggle"') || !wfHtml.includes('Game Workflow Settings')) {
@@ -2794,6 +2811,88 @@ console.log('\n--- TEST 19: MUSE 2 LIVE EEG + QUEST 3 INTEGRATION (FIRST-PAGE UR
   sceneEl.dispatchEvent({ type: 'exit-vr' });
   vpGame.remove();
   console.log('PASS: Expandable VR Neuro Judge & Live EEG Panel (default-ON toggle, side tab, Muse 2 waveform & Emotiv trace) verified!');
+
+  console.log('\n--- TEST 23: CLASSIC EMOTIV TEMPO DEFAULT, ZERO-VALUE COOLDOWNS & DUAL-PATH SHIELD WAVE ---');
+  const swGame = Object.create(global.__component);
+  swGame.init();
+
+  // 1. Default preset matches temp/emotiv/ tempo & 0s cooldown/eventGap are NOT coerced by `||`
+  if (swGame.workflow.activePreset !== 'classic_emotiv' || swGame.workflowSettings.shieldFocusSec !== 3.5 ||
+      swGame.workflowSettings.eventGapSec !== 0 || swGame.workflowSettings.shieldCooldownSec !== 3) {
+    throw new Error(`FAIL: Default preset should be classic_emotiv, got ${JSON.stringify(swGame.workflowSettings)}`);
+  }
+  swGame.updateWorkflowSettings({ shieldCooldownSec: 0, safeDockCooldownSec: 0, eventGapSec: 0 });
+  if (swGame.workflowSettings.shieldCooldownSec !== 0 || swGame.workflowSettings.eventGapSec !== 0) {
+    throw new Error('FAIL: Zero cooldown/eventGap values must be preserved');
+  }
+  swGame.resetWorkflowSettings();
+
+  // 2. Path 1: Classic 3.5s sustained-focus impulse-control wave fires & clears all incoming asteroids
+  swGame.startFresh();
+  swGame.skipGettingFamiliar();
+  swGame.ui.hideUpgradeToast();
+  swGame.neuro.values.attention = 0.80;
+  swGame.neuro.values.distractionLevel = 0.60;
+  swGame.asteroids.spawn(-30, 0, 0);
+  swGame.asteroids.spawn(-45, 2, -1);
+  let waveFired = false;
+  for (let i = 0; i < 80; i++) { // 4.0s
+    swGame.ship.keys.add('KeyD');
+    swGame.tick(1000 + i * 50, 50);
+    if (swGame.shieldWaveActive) {
+      waveFired = true;
+      break;
+    }
+  }
+  if (!waveFired || swGame.asteroids.asteroids.some(a => a.element.object3D.position.z < 2.0)) {
+    throw new Error(`FAIL: Classic Emotiv 3.5s sustained focus must trigger Shield Wave & clear asteroids (fired=${waveFired}, remaining=${swGame.asteroids.asteroids.length})`);
+  }
+
+  // 3. Path 2: Accumulative good-attention dodge streak (8 consecutive dodges at attention=0.60, low distractors) works on ANY level
+  swGame.shieldWaveActive = false;
+  swGame.pendingAutoShieldWave = false;
+  swGame.ui.hideShieldWaveBanner();
+  swGame.lastShieldWaveTime = -100;
+  swGame.elapsed = 15.0;
+  swGame.level = 1;
+  swGame.neuro.values.attention = 0.60; // below 0.70 impulse-control gate!
+  swGame.neuro.values.distractionLevel = 0.20; // low distractors!
+  swGame.lastImpact = -100;
+  swGame.isStationary = false;
+  swGame.asteroids.spawn(-25, 0, 0);
+  swGame.asteroids.spawn(-40, -1, 1);
+  for (let d = 0; d < 7; d++) swGame.onAvoided();
+  if (swGame.focusedDodgeStreak !== 7 || swGame.shieldWaveActive) {
+    throw new Error(`FAIL: 7 focused dodges should build streak=7 without premature wave (streak=${swGame.focusedDodgeStreak}, active=${swGame.shieldWaveActive})`);
+  }
+  // Impact resets streak cleanly to 0
+  swGame.onHit();
+  if (swGame.focusedDodgeStreak !== 0) {
+    throw new Error(`FAIL: Asteroid impact must reset focusedDodgeStreak to 0, got ${swGame.focusedDodgeStreak}`);
+  }
+  // Now test on Level 15 -> 8 clean dodges with good attention triggers Shield Wave and clears upcoming asteroids!
+  swGame.level = 15;
+  swGame.lastImpact = -100;
+  swGame.recoveryGraceRemaining = 0;
+  swGame.elapsed = 25.0;
+  swGame.ui.hideShieldWaveBanner();
+  swGame.asteroids.spawn(-22, 1, 0);
+  swGame.asteroids.spawn(-36, -2, 1);
+  for (let d = 0; d < 8; d++) swGame.onAvoided();
+  if (!swGame.shieldWaveActive || swGame.focusedDodgeStreak !== 0 ||
+      swGame.asteroids.asteroids.some(a => a.element.object3D.position.z < 2.0)) {
+    throw new Error(`FAIL: 8 focused dodges on Level 15 must trigger Shield Wave & clear asteroids (active=${swGame.shieldWaveActive}, streak=${swGame.focusedDodgeStreak}, left=${swGame.asteroids.asteroids.length})`);
+  }
+
+  // 4. Verify low distraction (<0.15) does NOT wipe sustainedFocusTimer during impulse-control charge
+  swGame.neuro.effects.sustainedFocusTimer = 2.0;
+  swGame.neuro.effects.getDistractorDirectives(0.05, { attention: 0.75, distractionLevel: 0.10 }, { safeDockActive: false, gettingFamiliar: false });
+  if (swGame.neuro.effects.sustainedFocusTimer !== 2.0) {
+    throw new Error(`FAIL: Brief low distraction must not wipe sustainedFocusTimer, got ${swGame.neuro.effects.sustainedFocusTimer}`);
+  }
+
+  swGame.remove();
+  console.log('PASS: Classic Emotiv Tempo default, 0s cooldowns & Dual-Path Shield Wave (3.5s hold + 8-dodge streak) verified!');
 
   console.log('\n=======================================');
   console.log('ALL TESTS PASSED SUCCESSFULLY!');
