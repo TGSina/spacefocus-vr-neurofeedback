@@ -14,7 +14,7 @@ All 5 parameters are normalized to `[0.00, 1.00]` and driven live by EEG (**Muse
 |---|---|---|
 | **Attention** | Frontal $\theta/\beta$ ratio | Lateral steering agility (`35%–135%`), responsiveness, engine plasma color, and cockpit mist below `0.50` (gentle visual refocus cue) |
 | **Relaxation** | SMR (`12–15 Hz`) / `Pz` Alpha | Reaching $\ge 0.60$ with Attention $\ge 0.50$ activates **`×2.0 FLOW ACTIVE`**, doubling progress gain without rewarding muscle tension |
-| **Cognitive Workload** | Frontal $\theta$ / `Pz` $\theta/\alpha$ | **Closed-loop relief:** high load (`>= 0.70`) reduces density to `1` and slows asteroids (`0.75×`); low load (`<= 0.30`) ramps to multi-lane clusters (`density = 2–3`, up to `1.65×`) |
+| **Cognitive Workload** | Frontal $\theta$ / `T7/att_betaH` + `Pz` rel $\theta$ | **Closed-loop relief:** high load (`>= 0.70`) reduces density to `1` and slows asteroids (`0.75×`); low load (`<= 0.30`) ramps to multi-lane clusters (`density = 2–3`, up to `1.65×`) |
 | **Mental Fatigue** | Rolling errors + $\theta/\alpha$ drift | **Non-punitive care:** sustained fatigue (`10s` at $\ge 0.78$) or `3` hits in `30s` engages **Safe Dock** autopilot (`10s`, emerald shield, +1 hull repair, breathing pacer, 432 Hz chords) |
 | **Distraction / Impulse** | Peripheral capture / burst | Spawns peripheral comets/buoys/meteors outside the central corridor; holding focus (`>= 0.70` for `15s`) discharges a **Shield Wave** (clears obstacles + `+15%` progress) |
 

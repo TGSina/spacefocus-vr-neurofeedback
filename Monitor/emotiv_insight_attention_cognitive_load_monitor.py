@@ -377,6 +377,10 @@ class MetricState:
     pz_rel_theta_z: float = 0.0
     pz_focus_combo_z: float = 0.0
     pz_load_log_z: float = 0.0
+    t7_att_betaH: float = 0.0
+    t7_att_betaH_log_z: float = 0.0
+    t7_is_frozen: bool = False
+    load_v2_source: str = "uncalibrated"
     game_attention: float = 0.55
     game_relaxation: float = 0.65
     game_cognitive_load: float = 0.40
@@ -399,6 +403,7 @@ class EEGSignalProcessor:
         self.ema_log_pz_alpha: Optional[float] = None
         self.ema_pz_rel_theta: Optional[float] = None
         self.ema_log_pz_load: Optional[float] = None
+        self.ema_log_t7_att_betaH: Optional[float] = None
         self.ema_pz_load_slow: Optional[float] = None
         self.ema_pz_focus_slow: Optional[float] = None
         self._last_game_relaxation: float = 0.65
@@ -417,6 +422,7 @@ class EEGSignalProcessor:
         self._cal_log_pz_alpha_samples: List[float] = []
         self._cal_pz_rel_theta_samples: List[float] = []
         self._cal_log_pz_load_samples: List[float] = []
+        self._cal_log_t7_att_betaH_samples: List[float] = []
         self._cal_pz_theta_samples: List[float] = []
 
         # Automatic REST_1 baseline capture buffers (clean + all fallback for frontal gamma)
@@ -433,6 +439,7 @@ class EEGSignalProcessor:
         self._r1_log_pz_alpha_samples: List[float] = []
         self._r1_pz_rel_theta_samples: List[float] = []
         self._r1_log_pz_load_samples: List[float] = []
+        self._r1_log_t7_att_betaH_samples: List[float] = []
         self._r1_pz_theta_vals: List[float] = []
         self._r1_total_samples: int = 0
         self._r1_emg_face_samples: int = 0
@@ -458,6 +465,9 @@ class EEGSignalProcessor:
         self.pz_rel_theta_std: float = 0.08
         self.pz_log_load_mean: float = 0.65
         self.pz_log_load_std: float = 0.28
+        self.t7_baseline_ready: bool = False
+        self.t7_log_att_betaH_mean: float = 0.45
+        self.t7_log_att_betaH_std: float = 0.25
         self.base_frontal_theta: float = 20.0
         self.base_pz_theta: float = 4.0
         self.base_emg_power: float = 10.0
@@ -467,6 +477,8 @@ class EEGSignalProcessor:
         self._freeze_reason: str = "CLEAN"
         self._pz_freeze_until: float = 0.0
         self._pz_freeze_reason: str = "CLEAN"
+        self._t7_freeze_until: float = 0.0
+        self._t7_freeze_reason: str = "CLEAN"
         self._soft_until: float = 0.0
         self._soft_reason: str = "CLEAN"
         self.last_state = MetricState()
@@ -492,7 +504,9 @@ class EEGSignalProcessor:
             self._cal_log_pz_alpha_samples.clear()
             self._cal_pz_rel_theta_samples.clear()
             self._cal_log_pz_load_samples.clear()
+            self._cal_log_t7_att_betaH_samples.clear()
             self._cal_pz_theta_samples.clear()
+            self.t7_baseline_ready = False
             self.last_rest1_quality = {}
             self.ema_att = None
             self.ema_load = None
@@ -502,6 +516,7 @@ class EEGSignalProcessor:
             self.ema_log_pz_alpha = None
             self.ema_pz_rel_theta = None
             self.ema_log_pz_load = None
+            self.ema_log_t7_att_betaH = None
             self.ema_pz_load_slow = None
             self.ema_pz_focus_slow = None
             self._last_game_relaxation = 0.65
@@ -509,6 +524,8 @@ class EEGSignalProcessor:
             self._freeze_reason = "CLEAN"
             self._pz_freeze_until = 0.0
             self._pz_freeze_reason = "CLEAN"
+            self._t7_freeze_until = 0.0
+            self._t7_freeze_reason = "CLEAN"
             self._soft_until = 0.0
             self._soft_reason = "CLEAN"
 
@@ -528,6 +545,7 @@ class EEGSignalProcessor:
             self._r1_log_pz_alpha_samples.clear()
             self._r1_pz_rel_theta_samples.clear()
             self._r1_log_pz_load_samples.clear()
+            self._r1_log_t7_att_betaH_samples.clear()
             self._r1_pz_theta_vals.clear()
             self._r1_total_samples = 0
             self._r1_emg_face_samples = 0
@@ -582,6 +600,7 @@ class EEGSignalProcessor:
                     pz_log_alpha_samples=self._r1_log_pz_alpha_samples,
                     pz_rel_theta_samples=self._r1_pz_rel_theta_samples,
                     pz_log_load_samples=self._r1_log_pz_load_samples,
+                    t7_log_att_betaH_samples=self._r1_log_t7_att_betaH_samples,
                     pz_theta_samples=self._r1_pz_theta_vals,
                     source="REST_1_AUTO",
                 )
@@ -591,6 +610,11 @@ class EEGSignalProcessor:
                 self.pz_log_alpha_mean, self.pz_log_alpha_std = self._mean_std(self._r1_log_pz_alpha_samples, MIN_LOG_STD)
                 self.pz_rel_theta_mean, self.pz_rel_theta_std = self._mean_std(self._r1_pz_rel_theta_samples, MIN_REL_THETA_STD)
                 self.pz_log_load_mean, self.pz_log_load_std = self._mean_std(self._r1_log_pz_load_samples, MIN_LOG_STD)
+                if len(self._r1_log_t7_att_betaH_samples) >= 5:
+                    self.t7_log_att_betaH_mean, self.t7_log_att_betaH_std = self._mean_std(self._r1_log_t7_att_betaH_samples, MIN_LOG_STD)
+                    self.t7_baseline_ready = True
+                else:
+                    self.t7_baseline_ready = False
                 if self._r1_pz_theta_vals:
                     self.base_pz_theta = sum(self._r1_pz_theta_vals) / len(self._r1_pz_theta_vals)
                 if gamma_n >= 5:
@@ -626,6 +650,7 @@ class EEGSignalProcessor:
         pz_log_alpha_samples: Optional[List[float]] = None,
         pz_rel_theta_samples: Optional[List[float]] = None,
         pz_log_load_samples: Optional[List[float]] = None,
+        t7_log_att_betaH_samples: Optional[List[float]] = None,
         pz_theta_samples: Optional[List[float]] = None,
         source: str = "CALIBRATED_20S",
     ) -> None:
@@ -643,6 +668,11 @@ class EEGSignalProcessor:
             self.pz_rel_theta_mean, self.pz_rel_theta_std = self._mean_std(pz_rel_theta_samples, MIN_REL_THETA_STD)
         if pz_log_load_samples and len(pz_log_load_samples) >= 5:
             self.pz_log_load_mean, self.pz_log_load_std = self._mean_std(pz_log_load_samples, MIN_LOG_STD)
+        if t7_log_att_betaH_samples and len(t7_log_att_betaH_samples) >= 5:
+            self.t7_log_att_betaH_mean, self.t7_log_att_betaH_std = self._mean_std(t7_log_att_betaH_samples, MIN_LOG_STD)
+            self.t7_baseline_ready = True
+        else:
+            self.t7_baseline_ready = False
         if pz_theta_samples:
             self.base_pz_theta = sum(pz_theta_samples) / len(pz_theta_samples)
         if theta_samples:
@@ -660,10 +690,14 @@ class EEGSignalProcessor:
             if now + duration_sec > self._freeze_until:
                 self._freeze_until = now + duration_sec
                 self._freeze_reason = reason
-            # Only acute EMG (smile/laugh/clench) freezes Pz; eye blinks do not contaminate Pz alpha/theta.
-            if reason.startswith(("EMG (", "EMG /")) and now + duration_sec > self._pz_freeze_until:
-                self._pz_freeze_until = now + duration_sec
-                self._pz_freeze_reason = reason
+            # Only acute EMG (smile/laugh/clench) freezes Pz and T7; eye blinks do not contaminate Pz/T7.
+            if reason.startswith(("EMG (", "EMG /")):
+                if now + duration_sec > self._pz_freeze_until:
+                    self._pz_freeze_until = now + duration_sec
+                    self._pz_freeze_reason = reason
+                if now + duration_sec > self._t7_freeze_until:
+                    self._t7_freeze_until = now + duration_sec
+                    self._t7_freeze_reason = reason
 
     def note_soft_artifact(self, reason: str, duration_sec: float) -> None:
         """Record a non-freezing facial warning (does not block EMA or calibration)."""
@@ -712,6 +746,7 @@ class EEGSignalProcessor:
             else:
                 temporal_emg_ratio = t7_g_ratio
                 temporal_ratio_ch = "T7"
+            has_t7_emg_warn = t7_g_ratio > TEMPORAL_EMG_RATIO_THRESH
             has_temporal_emg_warn = temporal_emg_ratio > TEMPORAL_EMG_RATIO_THRESH
 
             att_vals: List[float] = []
@@ -747,6 +782,14 @@ class EEGSignalProcessor:
             raw_log_pz_alpha = math.log1p(pz_alpha)
             raw_log_pz_load = math.log1p(pz_load_ta)
 
+            # v2 Cognitive Load T7 feature: high-beta relative to theta+alpha with T7 contact/EMG safety
+            t7_theta = max(0.0, band_map.get("T7/theta", 0.0))
+            t7_alpha = max(0.0, band_map.get("T7/alpha", 0.0))
+            t7_betaH = max(0.0, band_map.get("T7/betaH", 0.0))
+            t7_total = sum(max(0.0, band_map.get(f"T7/{b}", 0.0)) for b in BANDS)
+            t7_att_betaH = t7_betaH / (t7_theta + t7_alpha + 1e-6)
+            raw_log_t7_att_betaH = math.log1p(t7_att_betaH)
+
             theta_thresh = max(45.0, self.base_frontal_theta * THETA_BLINK_MULTIPLIER)
             pz_theta_thresh = max(PZ_THETA_SPIKE_FLOOR, self.base_pz_theta * PZ_THETA_SPIKE_MULTIPLIER)
             emg_thresh = max(25.0, self.base_emg_power * EMG_SPIKE_MULTIPLIER)
@@ -763,6 +806,9 @@ class EEGSignalProcessor:
                 if now + EMG_FREEZE_SEC > self._pz_freeze_until:
                     self._pz_freeze_until = now + EMG_FREEZE_SEC
                     self._pz_freeze_reason = "EMG / Muscle (Frozen)"
+                if now + EMG_FREEZE_SEC > self._t7_freeze_until:
+                    self._t7_freeze_until = now + EMG_FREEZE_SEC
+                    self._t7_freeze_reason = "EMG / Muscle (Frozen)"
             elif temporal_emg_max > temporal_emg_thresh:
                 if now + EMG_FREEZE_SEC > self._freeze_until:
                     self._freeze_until = now + EMG_FREEZE_SEC
@@ -770,6 +816,9 @@ class EEGSignalProcessor:
                 if now + EMG_FREEZE_SEC > self._pz_freeze_until:
                     self._pz_freeze_until = now + EMG_FREEZE_SEC
                     self._pz_freeze_reason = f"EMG ({temporal_emg_ch} spike)"
+                if t7_hg > temporal_emg_thresh and now + EMG_FREEZE_SEC > self._t7_freeze_until:
+                    self._t7_freeze_until = now + EMG_FREEZE_SEC
+                    self._t7_freeze_reason = "EMG (T7 spike)"
 
             # Local Pz artifact gate: independent of AF3/AF4 blink/sweat/drift!
             if pz_theta > pz_theta_thresh:
@@ -779,6 +828,8 @@ class EEGSignalProcessor:
 
             is_frozen = now < self._freeze_until
             pz_is_frozen = now < self._pz_freeze_until
+            t7_is_frozen = now < self._t7_freeze_until
+            t7_usable = (not t7_is_frozen) and (not has_t7_emg_warn) and (t7_total > 1e-4) and math.isfinite(raw_log_t7_att_betaH)
             if is_frozen:
                 artifact_status = self._freeze_reason
             elif has_temporal_emg_warn:
@@ -819,6 +870,8 @@ class EEGSignalProcessor:
                     self._r1_pz_rel_theta_samples.append(pz_rel_theta)
                     self._r1_log_pz_load_samples.append(raw_log_pz_load)
                     self._r1_pz_theta_vals.append(pz_theta)
+                if t7_usable:
+                    self._r1_log_t7_att_betaH_samples.append(raw_log_t7_att_betaH)
 
             cal_progress = 0.0
             if self.is_calibrating:
@@ -837,6 +890,8 @@ class EEGSignalProcessor:
                     self._cal_pz_rel_theta_samples.append(pz_rel_theta)
                     self._cal_log_pz_load_samples.append(raw_log_pz_load)
                     self._cal_pz_theta_samples.append(pz_theta)
+                if t7_usable:
+                    self._cal_log_t7_att_betaH_samples.append(raw_log_t7_att_betaH)
                 if elapsed >= CALIBRATION_DURATION_SEC:
                     self._finalize_calibration()
                     cal_progress = 100.0
@@ -865,6 +920,12 @@ class EEGSignalProcessor:
                     self.ema_pz_rel_theta = EMA_ALPHA * pz_rel_theta + (1.0 - EMA_ALPHA) * self.ema_pz_rel_theta
                     self.ema_log_pz_load = EMA_ALPHA * raw_log_pz_load + (1.0 - EMA_ALPHA) * self.ema_log_pz_load
 
+            if t7_usable:
+                if self.ema_log_t7_att_betaH is None:
+                    self.ema_log_t7_att_betaH = raw_log_t7_att_betaH
+                else:
+                    self.ema_log_t7_att_betaH = EMA_ALPHA * raw_log_t7_att_betaH + (1.0 - EMA_ALPHA) * self.ema_log_t7_att_betaH
+
             smoothed_att = self.ema_att if self.ema_att is not None else raw_att
             smoothed_load = self.ema_load if self.ema_load is not None else raw_load
             sm_lg_af3 = self.ema_log_g_af3 if self.ema_log_g_af3 is not None else raw_lg_af3
@@ -873,6 +934,7 @@ class EEGSignalProcessor:
             sm_log_pz_alpha = self.ema_log_pz_alpha if self.ema_log_pz_alpha is not None else raw_log_pz_alpha
             sm_pz_rel_theta = self.ema_pz_rel_theta if self.ema_pz_rel_theta is not None else pz_rel_theta
             sm_log_pz_load = self.ema_log_pz_load if self.ema_log_pz_load is not None else raw_log_pz_load
+            sm_log_t7_att_betaH = self.ema_log_t7_att_betaH if self.ema_log_t7_att_betaH is not None else raw_log_t7_att_betaH
 
             att_pct = self._zscore_to_pct(smoothed_att, self.att_mean, self.att_std)
             load_pct = self._zscore_to_pct(smoothed_load, self.load_mean, self.load_std)
@@ -903,26 +965,41 @@ class EEGSignalProcessor:
             if self.baseline_source in ("CALIBRATED_20S", "REST_1_AUTO"):
                 pz_alpha_log_z = max(-4.0, min(4.0, (sm_log_pz_alpha - self.pz_log_alpha_mean) / max(self.pz_log_alpha_std, MIN_LOG_STD)))
                 pz_rel_theta_z = max(-4.0, min(4.0, (sm_pz_rel_theta - self.pz_rel_theta_mean) / max(self.pz_rel_theta_std, MIN_REL_THETA_STD)))
+                # Legacy v1 combo retained in telemetry for cross-version comparison
                 pz_focus_combo_z = max(-4.0, min(4.0, 0.5 * (-pz_alpha_log_z) + 0.5 * pz_rel_theta_z))
-                pz_load_log_z = max(-4.0, min(4.0, (sm_log_pz_load - self.pz_log_load_mean) / max(self.pz_log_load_std, MIN_LOG_STD)))
+                # v2 Attention: pure -z(log1p(Pz/alpha)) — cleaner lapse detection & decoupled from load
+                att_v2_z = max(-4.0, min(4.0, -pz_alpha_log_z))
+                # v2 Cognitive Load: 0.5*(-z(log1p(T7/att_betaH))) + 0.5*z(Pz/rel_theta),
+                # auto-falling back to z(Pz/rel_theta) when T7 lacks baseline or fails EMG/contact gate
+                if self.t7_baseline_ready and t7_usable:
+                    t7_att_betaH_log_z = max(-4.0, min(4.0, (sm_log_t7_att_betaH - self.t7_log_att_betaH_mean) / max(self.t7_log_att_betaH_std, MIN_LOG_STD)))
+                    pz_load_log_z = max(-4.0, min(4.0, 0.5 * (-t7_att_betaH_log_z) + 0.5 * pz_rel_theta_z))
+                    load_v2_source = "T7+Pz"
+                else:
+                    t7_att_betaH_log_z = 0.0
+                    pz_load_log_z = pz_rel_theta_z
+                    load_v2_source = "Pz_fallback"
                 # Calibrated mappings: rest ~0.52 att / ~0.38 load; active play ~0.74-0.85 att / ~0.52-0.64 load
-                game_attention = _clamp01(0.52 + 0.22 * pz_focus_combo_z, 0.05, 0.98)
+                game_attention = _clamp01(0.52 + 0.22 * att_v2_z, 0.05, 0.98)
                 game_cognitive_load = _clamp01(0.38 + 0.20 * pz_load_log_z, 0.05, 0.95)
             else:
                 pz_alpha_log_z = 0.0
                 pz_rel_theta_z = 0.0
                 pz_focus_combo_z = 0.0
+                t7_att_betaH_log_z = 0.0
                 pz_load_log_z = 0.0
+                att_v2_z = 0.0
+                load_v2_source = "uncalibrated"
                 game_attention = _clamp01(0.82 - 0.20 * sm_log_pz_alpha, 0.20, 0.88)
-                game_cognitive_load = _clamp01(0.25 + 0.18 * sm_log_pz_load, 0.15, 0.85)
+                game_cognitive_load = _clamp01(0.20 + 0.80 * sm_pz_rel_theta, 0.15, 0.85)
 
             if not pz_is_frozen:
                 if self.ema_pz_load_slow is None:
                     self.ema_pz_load_slow = pz_load_log_z
-                    self.ema_pz_focus_slow = pz_focus_combo_z
+                    self.ema_pz_focus_slow = att_v2_z
                 else:
                     self.ema_pz_load_slow = SLOW_FATIGUE_EMA_ALPHA * pz_load_log_z + (1.0 - SLOW_FATIGUE_EMA_ALPHA) * self.ema_pz_load_slow
-                    self.ema_pz_focus_slow = SLOW_FATIGUE_EMA_ALPHA * pz_focus_combo_z + (1.0 - SLOW_FATIGUE_EMA_ALPHA) * self.ema_pz_focus_slow
+                    self.ema_pz_focus_slow = SLOW_FATIGUE_EMA_ALPHA * att_v2_z + (1.0 - SLOW_FATIGUE_EMA_ALPHA) * self.ema_pz_focus_slow
 
             slow_load_z = self.ema_pz_load_slow if self.ema_pz_load_slow is not None else 0.0
             slow_focus_z = self.ema_pz_focus_slow if self.ema_pz_focus_slow is not None else 0.0
@@ -975,6 +1052,10 @@ class EEGSignalProcessor:
                 pz_rel_theta_z=pz_rel_theta_z,
                 pz_focus_combo_z=pz_focus_combo_z,
                 pz_load_log_z=pz_load_log_z,
+                t7_att_betaH=t7_att_betaH,
+                t7_att_betaH_log_z=t7_att_betaH_log_z,
+                t7_is_frozen=t7_is_frozen,
+                load_v2_source=load_v2_source,
                 game_attention=game_attention,
                 game_relaxation=game_relaxation,
                 game_cognitive_load=game_cognitive_load,
@@ -996,6 +1077,7 @@ class EEGSignalProcessor:
                 pz_log_alpha_samples=self._cal_log_pz_alpha_samples,
                 pz_rel_theta_samples=self._cal_pz_rel_theta_samples,
                 pz_log_load_samples=self._cal_log_pz_load_samples,
+                t7_log_att_betaH_samples=self._cal_log_t7_att_betaH_samples,
                 pz_theta_samples=self._cal_pz_theta_samples,
                 source="CALIBRATED_20S",
             )
@@ -1228,6 +1310,11 @@ def build_game_bridge_payload(band_map: Dict[str, float], state: MetricState, ph
             "pz_rel_theta_z": round(state.pz_rel_theta_z, 4),
             "pz_focus_combo_z": round(state.pz_focus_combo_z, 4),
             "pz_load_log_z": round(state.pz_load_log_z, 4),
+            "t7_att_betaH": round(state.t7_att_betaH, 4),
+            "t7_att_betaH_log_z": round(state.t7_att_betaH_log_z, 4),
+            "t7_is_frozen": bool(state.t7_is_frozen),
+            "load_v2_source": state.load_v2_source,
+            "formula_version": "v2",
             "stillness_z": round(state.stillness_z, 4),
             "betaH_gamma_af34": round(state.betaH_gamma_af34, 4),
             "att_log_z": round(state.att_log_z, 4),

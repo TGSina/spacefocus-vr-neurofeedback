@@ -49,7 +49,7 @@ This document describes the modular boundary between **EEG acquisition (`js/neur
 |---|---|---|
 | **Driven Live** | `attention`, `cognitiveLoad` | `attention`, `relaxation`, `cognitiveLoad`, `fatigue` (`+ hitFatigueOffset`) |
 | **Game / Panel Driven** | `relaxation`, `fatigue`, `distractionLevel` | `distractionLevel` (26s wave + level boost) |
-| **Calibration** | `60` clean windows (~52 s, frontal AF7/AF8 pass) | `20 s` resting baseline (`CAL 20s`, `Pz`-independent gating) |
+| **Calibration** | `60` clean windows (~52 s, frontal AF7/AF8 pass) | `20 s` resting baseline (`CAL 20s`, `v2`: pure `Pz/α` att + `T7/att_βH` + `Pz` rel-θ load w/ `Pz` fallback) |
 | **Transport** | HTTP polling (`450 ms`) | HTTP polling (`250 ms`) + optional local WS (`ws://127.0.0.1:8765`) |
 | **Hardware-Free Test** | `--replay-raw examples/synthetic_eeg.csv` | `--demo` |
 | **Raw CSV / Logs** | `data/raw_eeg/` (`eeg/extract_parameters.py` → `.jsonl`) | Browser 80-col CSV (`REC CSV` button) + optional `--record-csv` |
