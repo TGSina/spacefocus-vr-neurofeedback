@@ -1,4 +1,4 @@
-# EEG & Game Subsystem Architecture (`quest3-all-eeg`)
+# EEG & Game Subsystem Architecture
 
 This document explains how Space Focus separates **EEG acquisition (`js/neuro/`)**, **3D/WebXR rendering (`js/vr/`)**, and **core game orchestration (`js/game/`)**, plus the shared port-`8001` HTTP contract used by both **Muse 2 (`eeg/`)** and **Emotiv Insight (`Monitor/`)**.
 
