@@ -1,186 +1,131 @@
 # Space Focus — WebXR Neurofeedback for ADHD
 
-A browser-based 3D WebXR flight simulation developed for the **DidAfza & Amirkabir University of Technology VR Neurofeedback Challenge**.
+**Space Focus** is a browser-based 3D WebXR flight game built for the **DidAfza & Amirkabir University of Technology VR Neurofeedback Challenge**.
 
-Designed for ADHD cognitive rehabilitation, it maps 5 real-time neuro-cognitive signals (simulated or EEG-driven) to flight agility, dynamic obstacle density, and restorative clinical mechanics. **No VR headset or physical EEG hardware is required** — all feedback loops can be tested directly in standard desktop browsers via the integrated Judge Simulation HUD.
+It runs on **Desktop browsers**, **Meta Quest 3**, and **Android / mobile phones** — with **no headset required** to try Simulator mode. When you connect a **Muse 2** or **Emotiv Insight** EEG headset to a Windows 11 laptop, live brain-signal scores control flight agility, obstacle density, flow bonuses, and recovery mechanics inside the game.
 
----
-
-## Quick Start (How to Run & Play)
-
-1. **Launch a local web server:**
-   ```bash
-   python -m http.server 8000
-   ```
-   *(or `npx serve -l 8000`)*
-2. **Open in browser:** Navigate to **`http://localhost:8000`** in Chrome, Edge, or Firefox.
-3. **Mission Setup:** Select your **Spaceship** (Aegis, Vanguard, Solaris), **Cosmic Theme** (Deep Cosmos, Crimson Expanse, Amethyst Void), and **Companion** (Solo, Astro-Cat, Cyber-Drone).
-4. **Begin Flight:** Click **BEGIN FLIGHT** to launch.
-
-The local server also serves the bundled **A-Frame 1.8.0** runtime (`js/vendor/aframe-1.8.0.min.js`), so the game initializes even when the external A-Frame CDN is unavailable.
-
-### Live EEG Mode — Muse 2 OR Emotiv Insight (`quest3-all-eeg`)
-
-One GitHub Pages link (`https://tgsina.github.io/spacefocus-vr-neurofeedback/`) and **one** local port (`8001`) auto-detect either headset via `GET /api/eeg/info`:
-* **Muse 2 (`eeg/live_game.py --quest-tunnel`):** Drives **Attention** and **Cognitive Workload** (`60` clean-window VR calibration, or `--replay-raw examples/synthetic_eeg.csv` for hardware-free testing).
-* **Emotiv Insight (`Monitor/run_eeg_bridge.py --quest-tunnel`):** Drives **Attention**, **Relaxation**, **Cognitive Workload**, and **Fatigue** (`CAL 20s` VR calibration, 80-col CSV telemetry, Cognitive Load Benchmark, or `--demo` for hardware-free testing).
-* **No headset?** Click **BEGIN FLIGHT →** (or **ENTER VR**) immediately in **Simulator mode**.
-
-For complete **from-zero** setup (Windows/WSL2 installs, Bluetooth/Launcher pairing, checking port `8001`, **Tailscale Funnel**, **Cloudflare Tunnel**, and **USB-C / `adb reverse`**), see **[How_to_Run.md](How_to_Run.md)**.
-
-### Replay a Muse 2 Recording (`.jsonl`)
-
-Export a raw Muse 2 CSV to features JSONL:
-```bash
-python eeg/extract_parameters.py examples/synthetic_eeg.csv
-```
-Then expand the right-hand **Judge Neuro-Simulation** drawer, click **Load EEG recording (.jsonl)**, and open the exported `*_features.jsonl` file from `data/features/`. Replay starts at the first `ready` window and drives **Attention** and **Cognitive Workload** in sync with flight time (Pause pauses replay; Restart rewinds it). Rejected/missing windows hold the last valid scores for up to 2 seconds, then fall back to simulation defaults until valid scores resume. Click **Return to simulation** to restore manual control.
-
-See [eeg/README.md](eeg/README.md) for Muse 2 signal-processing notes and [Monitor/EMOTIV_FORMULAS_AND_MAPPING.md](Monitor/EMOTIV_FORMULAS_AND_MAPPING.md) for Emotiv Insight formulas.
+- **Live Game (GitHub Pages):** `https://tgsina.github.io/spacefocus-vr-neurofeedback/`
+- **GitHub Repository:** `https://github.com/TGSina/spacefocus-vr-neurofeedback`
+- **Active Branch:** `quest3-all-eeg` (GitHub default and GitHub Pages branch)
+- **Unified Local EEG Port:** `http://127.0.0.1:8001` (auto-detects Muse 2 or Emotiv Insight via `GET /api/eeg/info`)
 
 ---
 
-## Core Game Concepts
+## Documentation Map (Start Here)
 
-### 1. Getting Familiar Warmup (First 8s)
-Every flight begins with an **8-second calibration phase** with zero obstacles and zero distractors. Players can freely maneuver using `WASD` or `Arrow Keys` to test steering responsiveness and viewport boundaries without collision anxiety. Press **`Space`** at any time to skip warmup and spawn asteroids immediately.
+### High-Level Guides (Root Directory)
 
-### 2. Closed-Loop Cognitive Signals (5 Neuro Parameters)
-Adjustable live via the right-hand **Judge Simulation HUD** (sliders or keyboard shortkeys):
-
-| Cognitive Parameter | Biological Proxy | Real-Time In-Game Effect |
+| Document | Who it is for | What it covers |
 |---|---|---|
-| **Attention** (`0.0 - 1.0`) | $\theta/\beta$ Ratio | **Agility & Fog:** Scales steering speed (35%–135%) and control inertia. Low attention creates milky cockpit fog; high attention turns engine plasma cyan blue. |
-| **Relaxation** (`0.0 - 1.0`) | SMR (12–15 Hz) | **2.0x Flow Multiplier:** Reaching $\ge 0.60$ doubles progression speed, reinforcing calm focus without muscular tension. |
-| **Cognitive Workload** (`0.0 - 1.0`) | Frontal Theta | **Adaptive Relief:** High workload reduces obstacle density (`density = 1`) and speed to prevent cognitive overload; low workload increases challenge with dense clusters (`density = 3`). |
-| **Mental Fatigue** (`0.0 - 1.0`) | Error Accumulation | **Autopilot Safe Dock:** Sustained fatigue ($\ge 0.78$ for `10s`) or `3` hits in `30s` (configurable in **Game Workflow Settings**) trigger a **10-second non-punitive recovery phase** (autopilot, guided breathing pacer, 1 hull repair). |
-| **Distraction Level** (`0.0 - 1.0`) | Peripheral ERP | **Impulse Control:** Spawns peripheral neon comets and buoys. Resisting distractions while maintaining focus ($\ge 0.70$) discharges a **Shield Wave** (vaporizes obstacles + 15% progress boost). |
+| **[README.md](README.md)** | Everyone | Project overview, folder map, 5 neuro parameters, Quest 3 Hand Gestures summary, and links to all docs |
+| **[SETUP_AND_RUN.md](SETUP_AND_RUN.md)** | Brand-new Windows 11 users | Cloning/downloading `.zip`, installing Python 3.11 & libraries (including the `bitstring<5` fix), testing Muse 2 & Emotiv Insight, Tailscale Funnel / Cloudflare Tunnel / USB-C `adb reverse`, **mobile HTTPS EEG setup**, and troubleshooting |
+| **[CONTROLS.md](CONTROLS.md)** | Players & evaluators | Every button, key, controller input, hand gesture, mobile touch button, pre-flight option, 1st/3rd-person VR view, VR Neuro panel, and `Game Workflow Settings` preset/slider |
 
-### 3. Gamified Progression & 3D Upgrades
-- **Cumulative Level Bar:** Fills as obstacles are bypassed, accelerated by the 2x Flow Multiplier.
-- **Mid-Session Gifts (Every 4 Level Upgrades):** To maintain long-term motivation without reward fatigue, a random 3D upgrade is awarded every 4 level upgrades (Levels 5, 9, 13, 17):
-  - 🪽 **Aerofoil Wings** (+steering responsiveness)
-  - 🚀 **Overdrive Engine** (+plasma thrust output)
-  - 🛡️ **Core Hull Armor** (+deflective resistance)
-  - 🐱 **Companion Aura** (energizes cockpit companion with a harmonic light ring)
+### Detailed Technical & Research Docs (`docs/`)
 
-### 4. Fair Play & Anti-Exploit Mechanics
-- **Impact Progress Freeze (0.4s Window):** When an obstacle collision occurs, the progress bar stays frozen at its exact value. A 0.4-second freeze window prevents nearby obstacles in a cluster from erroneously awarding neuro points or progress.
-- **Anti-Idling & Stationary Targeting:** Prohibits passive score farming. If a player sits idle in a single position for > 1.0s, continuous progress is suspended, and incoming obstacles are actively spawned directly on the ship's coordinates to compel active spatial dodging.
-
----
-
-## Keyboard Controls & Shortkeys
-
-All controls use layout-independent physical keycodes (compatible with English, Persian, and standard keyboards):
-
-### Main Flight Controls
-
-| Key | Action |
+| Document | Topic |
 |---|---|
-| **W / A / S / D** or **Arrow Keys** | Steer Spaceship (Up / Left / Down / Right) |
-| **Space** | Skip Getting Familiar warmup immediately |
-| **P** | Pause / Resume flight |
-| **R** | Restart mission fresh |
-| **Enter** | Start flight from menu overlay |
+| **[docs/muse2/MUSE2_GUIDE.md](docs/muse2/MUSE2_GUIDE.md)** | **Muse 2** pipeline (`eeg/` folder), Bluetooth/`muselsl`/BlueMuse setup, exact formulas for the **2 direct EEG parameters**, why the other 3 are `null` from Muse 2, `preprocessing_v3.py`, 60-window calibration, and `.jsonl` replay |
+| **[docs/emotiv-insight/EMOTIV_FORMULAS_AND_MAPPING.md](docs/emotiv-insight/EMOTIV_FORMULAS_AND_MAPPING.md)** | **Emotiv Insight** `v2` reference (`Monitor/` folder): Cortex `pow` + `fac` streams, independent `Pz` & `T7` artifact gates with `Pz_fallback`, exact `v2` formulas, legacy Tkinter UI formulas, and 44-col / 80-col CSV schemas |
+| **[docs/emotiv-insight/EMOTIV_SETUP_AND_BRIDGE.md](docs/emotiv-insight/EMOTIV_SETUP_AND_BRIDGE.md)** | **Emotiv Insight** Cortex API `.env` setup, Launcher approval, `run_eeg_bridge.py` & `--demo`, HTTP `:8001` + WebSocket `:8765` protocol contract, 2.5-minute Load Benchmark, and AR adaptation notes |
+| **[docs/game/GAME_DESIGN_AND_PARAMETERS.md](docs/game/GAME_DESIGN_AND_PARAMETERS.md)** | Exact math mapping from all 5 parameters to gameplay, Muse 2 vs Emotiv `v2` comparison, `Relaxed Default` vs `Classic Tempo`, dual-path Shield Wave, Safe Dock, anti-idling/anti-camping, and 24-level pacing |
+| **[docs/analysis/EEG_ANALYSIS_RESULTS.md](docs/analysis/EEG_ANALYSIS_RESULTS.md)** | Full English summary of the EEG analyses, statistical tests (`Wilcoxon`, `Mann-Whitney U`, `Spearman`, `LOSO` ML), data audit (11 CSVs, 4 players, 20 real hits), and honest limitations |
+| **[docs/analysis/eeg_master_comprehensive_analysis.ipynb](docs/analysis/eeg_master_comprehensive_analysis.ipynb)** | Source Jupyter notebook containing all charts, statistical tests, and formula rankings (saved outputs included; notebook markdown cells are written in Persian) |
+| **[docs/architecture/EEG_ARCHITECTURE.md](docs/architecture/EEG_ARCHITECTURE.md)** | Subsystem boundaries (`js/neuro/`, `js/vr/`, `js/game/`), shared `:8001` API contract, adding new EEG devices, and known minor code notes |
 
-### Judge Keyboard Shortkeys (Live Evaluation)
+### Quick Folder-Pointer READMEs
 
-> [!NOTE]
-> **Default is OFF:** Enable the **Judge Shortcuts Toggle** in the pre-flight menu (Section 6) or click the toggle inside the Judge HUD at any time.
+Because the Python code folders are kept at their original paths so scripts never break:
 
-#### Parameter Stepping ($\pm 0.10$ Step Size, Clamped 0.00 – 1.00):
-- **Keys `1` to `5`:** Decrease parameter by `0.10`
-- **`Shift` + Keys `1` to `5`:** Increase parameter by `0.10`
-  - `1`: Attention | `2`: Relaxation | `3`: Workload | `4`: Fatigue | `5`: Distraction
-- **`+` / `-` (or `[` / `]`):** Step the active/last modified parameter $\pm 0.10$
-
-#### Quick Test Presets (1-Click Evaluation Scenarios):
-- **`Z` (or `F1`):** **⚡ Deep Flow (2x)** — High attention (0.85) & relaxation (0.75) $\rightarrow$ Agile flight + 2x multiplier.
-- **`X` (or `F2`):** **💤 Low Attention** — Low attention (0.25) $\rightarrow$ Sluggish controls + cockpit fog.
-- **`C` (or `F3`):** **🛑 Trigger Safe Dock** — Critical fatigue (0.85) $\rightarrow$ 10s restorative autopilot cruise.
-- **`V` (or `F4`):** **💥 Distractor Storm** — High distraction (0.85) $\rightarrow$ Peripheral storm + Shield Wave trigger.
-- **`B` (or `F5`):** **RESET ALL SIGNALS** — Restores all 5 parameters to standard defaults.
+- **[eeg/README.md](eeg/README.md)** → **`eeg/` is for Muse 2** (NOT Emotiv Insight).
+- **[Monitor/README.md](Monitor/README.md)** → **`Monitor/` is for Emotiv Insight** (NOT Muse 2).
 
 ---
 
-## Meta Quest 3 WebXR Controls (Controllers & Automatic Hand Gestures)
+## Important Folder Map (Which Folder Is Which Headset?)
 
-### Input Source Priority (Safe Controllers-First Design)
-* **Touch Plus Controllers (Default):** Controllers are always prioritized whenever connected (`Quest 3 Input Mode: Auto` in **Game Workflow Settings**).
-* **Automatic Hand Gesture Fallback:** If you enter WebXR VR with **no controllers active/found** (e.g., controllers asleep on a desk; gaze/profileless sources are ignored) or select **Force Hand Gestures** in **Game Workflow Settings**, hand tracking (`hand-tracking-controls`) activates automatically with dedicated `#left-hand-ray` / `#right-hand-ray` pointers following WebXR `targetRaySpace` (and `thumb-tip`/`index-finger-tip` joint fallback). Waking up a controller switches back to controllers seamlessly.
-* **Gesture Feedback Visuals:** Glowing pinch-point beads sit between thumb and index fingertips, cursor rings snap onto hovered menu cards during menus/pause, and a translucent 3D virtual air-joystick ring + knob anchors at the right-hand pinch point during flight steering.
-
-### How to Use Hand Gestures
-| Gesture | Active State | Action |
-|---|---|---|
-| **Point Hand Ray + Pinch (Index + Thumb Tap)** | Menu / Paused / Breach / Completed | Select Ships, Cosmic Themes, Companions, 1st/3rd View, Calibration Mode, Begin/Resume/Restart, or adjust Paused **Judge Neuro-Simulation** `±0.1` / Preset chips |
-| **Right Hand: Hold Pinch + Move Hand** | Active Flight / Warmup | **Smoothed Virtual Air-Joystick** steering (rig-local WebXR `refSpace` coordinates projected onto camera right/up, 1.2 cm deadzone, 2.0–3.6 cm pinch hysteresis, release to center) |
-| **Left Hand: Quick Pinch Tap** | Calibration / Flight / Pause | Finish EEG Calibration / Skip Warmup, or **Pause / Resume** flight |
-| **Head-Tilt Steer (Menu Toggle)** | Active Flight | Optional gentle head-tilt assist works alongside or instead of pinching |
-
-> [!NOTE]
-> **What Hand Gestures Cannot Do Directly (Compared to Touch Plus Controllers):**
-> * **No 5 single-button instant Judge Neuro preset hotkeys during active flight** (on controllers: `X`, `Y`, `Left Trigger`, `Left Grip`, `Left Stick Click`). Instead, **Left Pinch** to Pause and pinch presets/sliders on the side **Judge Neuro-Simulation** panel.
-> * **No direct physical Restart button during flight** (`Right Grip / Stick Click`) — open Pause via Left Pinch and pinch **`↺ RESTART`**.
-> * **No physical haptic vibration rumble** on bare hands.
+| Path | Purpose |
+|---|---|
+| `eeg/` | **Muse 2** Python pipeline (`live_game.py`, `extract_parameters.py`, `preprocessing_v3.py`, etc.) |
+| `Monitor/` | **Emotiv Insight** Python pipeline (`run_eeg_bridge.py`, `emotiv_insight_attention_cognitive_load_monitor.py`, `spacefocus_ws_bridge.py`, `.env.example`) |
+| `js/neuro/` | Browser EEG connectors, signal store, math mapping rules, Judge panel, and 80-col CSV recorder |
+| `js/vr/` | A-Frame / Three.js 3D world, Quest 3 controllers & hand tracking, VR HUD, ship, asteroids, distractors, cosmos, audio |
+| `js/game/` | Game loop (`game.js`), 2D HUD (`ui-hud.js`), and workflow presets/sliders (`workflow-settings.js`) |
+| `js/vendor/` | Bundled offline `aframe-1.8.0.min.js` runtime |
+| `examples/` | `synthetic_eeg.csv` (hardware-free 256 Hz Muse 2 sample recording) |
+| `tools/` | Automated test suite (`test_improvements.js` — **24 test suites**) and asset/legacy tools |
+| `docs/` | Organized documentation and the Jupyter analysis notebook |
 
 ---
 
-## File Architecture (Modular Branch-Ready Layout)
+## Quick Start (Try It in 30 Seconds, No Hardware)
 
-The codebase cleanly separates **EEG/Signal Acquisition & Cognitive Effects (`js/neuro/`)** from **3D/WebXR Components (`js/vr/`)** and **Core Game Orchestration & 2D HUD (`js/game/`)** so parallel feature branches can evolve and merge cleanly:
+1. Open **`https://tgsina.github.io/spacefocus-vr-neurofeedback/`** in Chrome, Edge, or Meta Quest Browser.
+   *(Or run `python -m http.server 8000` in this repo and open `http://localhost:8000`.)*
+2. Pick your **Spaceship**, **Cosmic Environment**, **Cockpit Companion**, and **VR Camera View**.
+3. Click **BEGIN FLIGHT →** (or **ENTER VR** on Quest 3). The game starts immediately in **Simulator mode**.
 
-| Module / File | Domain | Purpose |
-|---|---|---|
-| [index.html](index.html) | Entry / Scene | A-Frame 3D WebXR scene, ship-specific 360° cabins, dedicated hand-ray pointers, pre-flight Muse 2 connection card, and Judge Simulation HUD |
-| [style.css](style.css) | Styling | Sci-fi HUD styling, pre-flight EEG card, Android compact mobile layout, glassmorphism, banners, and peripheral overlays |
-| [js/neuro/signal-acquisition.js](js/neuro/signal-acquisition.js) | `neuro` (EEG) | Raw cognitive signals store, simulator presets, `skipKeys`, fatigue tracking & external EEG stream API |
-| [js/neuro/neuro-effects.js](js/neuro/neuro-effects.js) | `neuro` (EEG) | Closed-loop EEG-to-gameplay directives (agility, fog, 2x flow, workload scaling, impulse Shield Wave) |
-| [js/neuro/neuro-panel.js](js/neuro/neuro-panel.js) | `neuro` (EEG) | Judge Simulation HUD controls, diagnostic readouts, presets, and locked-parameter-safe keyboard shortcuts |
-| [js/neuro/live-eeg.js](js/neuro/live-eeg.js) | `neuro` (EEG) | Muse 2 HTTP polling client (same-origin or HTTPS tunnel URL), 60-window calibration gate & 5s raw waveform canvas |
-| [js/neuro/eeg-bridge.js](js/neuro/eeg-bridge.js) | `neuro` (EEG) | Emotiv Insight WebSocket client (`ws://127.0.0.1:8765`) for local desktop use |
-| [js/neuro/telemetry.js](js/neuro/telemetry.js) | `neuro` (EEG) | Self-contained 80-column CSV recorder (gameplay + Emotiv band powers + `Pz` artifact gate) |
-| [js/neuro/eeg-connector.js](js/neuro/eeg-connector.js) | `neuro` (EEG) | Unified auto-detect connector (`GET /api/eeg/info`) routing to Muse 2 or Emotiv Insight with HTTPS guards |
-| [js/neuro/neurofeedback.js](js/neuro/neurofeedback.js) | `neuro` (Bridge) | Coordinator facade exposing unified directives (`step()`), `.jsonl` replay, live EEG lock/hold & stream hooks |
-| [js/vendor/aframe-1.8.0.min.js](js/vendor/aframe-1.8.0.min.js) | `vendor` | Bundled A-Frame 1.8.0 runtime (plus `aframe-LICENSE.txt`) for offline loading |
-| [eeg/live_game.py](eeg/live_game.py) | `eeg` (Python) | Muse 2 server (`127.0.0.1:8001`) with `/api/eeg/info`, `/api/local-eeg`, CSV recording & `--quest-tunnel` CORS |
-| [Monitor/run_eeg_bridge.py](Monitor/run_eeg_bridge.py) | `Monitor` (Python) | Unified Emotiv Insight server (`127.0.0.1:8001` HTTP + `:8765` WS) with `/api/eeg/info`, `--demo` & `--quest-tunnel` |
-| [eeg/extract_parameters.py](eeg/extract_parameters.py) | `eeg` (Python) | Shared Welch PSD scoring pipeline & CLI exporter (raw CSV → `*_features.jsonl`) |
-| [eeg/preprocessing_v3.py](eeg/preprocessing_v3.py) | `eeg` (Python) | Causal notch + bandpass filtering, adaptive artifact screening & quality flags |
-| [examples/synthetic_eeg.csv](examples/synthetic_eeg.csv) | `examples` | Synthetic 256 Hz Muse 2 test recording for hardware-free pipeline checks |
-| [requirements.txt](requirements.txt) | `eeg` (Python) | Pinned Python 3.11 dependencies (`numpy`, `scipy`, `pylsl`, `muselsl`, `bleak`) |
-| [js/vr/platform-detector.js](js/vr/platform-detector.js) | `vr` (3D/XR) | Runtime classification (`desktop`, `android-mobile`, `quest3`) and `enter-vr` / `exit-vr` tracking |
-| [js/vr/xr-input.js](js/vr/xr-input.js) | `vr` (3D/XR) | Quest 3 Touch Plus controllers, haptics, raycaster menus, and WebXR `targetRaySpace`/joint-fallback hand gestures (`xr-hand-pointer-sync`) |
-| [js/vr/vr-cockpit-hud.js](js/vr/vr-cockpit-hud.js) | `vr` (3D/XR) | Hi-DPI upper diegetic 3D VR HUD, EEG telemetry strip (`LIVE EEG STREAM` / `SIMULATOR`), setup menu, side Pause neuro panel & 360° mist sphere |
-| [js/vr/corridor-rails.js](js/vr/corridor-rails.js) | `vr` (3D/XR) | Subtle depth rails framing the playable corridor (expands to 9.2×5.0 in Quest 3 VR) |
-| [js/vr/ship.js](js/vr/ship.js) | `vr` (3D/XR) | Spaceship flight kinematics, analog/head-tilt steering, Android 360° sensor lock, 3 ship variants, 3D upgrades & autopilot cruise |
-| [js/vr/cockpit-fx.js](js/vr/cockpit-fx.js) | `vr` (3D/XR) | 3D cockpit companion animations, thruster plasma flames, ship-specific 360° cabins, Safe Dock & Shield Wave 3D FX |
-| [js/vr/asteroids.js](js/vr/asteroids.js) | `vr` (3D/XR) | Procedural 3D obstacle field, 24-level gentle ramp, aft persistence, full-corridor coverage, and anti-camping/idling targeting |
-| [js/vr/distractors.js](js/vr/distractors.js) | `vr` (3D/XR) | 360° peripheral distractors (comets, buoys, shards, spacecraft, meteors) & corridor exclusion enforcement |
-| [js/vr/environment.js](js/vr/environment.js) | `vr` (3D/XR) | True 360° spherical cosmos across 3 themes (`Deep Cosmos`, `Crimson Expanse`, `Amethyst Void`) |
-| [js/vr/audio.js](js/vr/audio.js) | `vr` (3D/XR) | Procedural Web Audio API sound synthesis (pentatonic chimes, 432 Hz breathing chords) |
-| [js/game/workflow-settings.js](js/game/workflow-settings.js) | `game` (Config) | Calm default pacing, hull integrity, cooldowns, cabin style, and Quest 3 XR input mode settings |
-| [js/game/ui-hud.js](js/game/ui-hud.js) | `game` (UI) | 2D HUD metrics, Android compact layout/joystick, pre-flight cards, warmup/recovery/upgrade banners, and fog overlay |
-| [js/game/game.js](js/game/game.js) | `game` (Core) | Thin A-Frame orchestrator connecting `neuro` directives, Muse 2 live/replay hooks & `vr` / `ui-hud` |
-| [tools/test_improvements.js](tools/test_improvements.js) | Tests | Automated regression & integration test suite (**21 comprehensive test suites**) |
+Want to connect a real **Muse 2** or **Emotiv Insight** from a fresh Windows 11 PC? Follow **[SETUP_AND_RUN.md](SETUP_AND_RUN.md)** step by step.
+
+---
+
+## The 5 Main Parameters (At a Glance)
+
+All 5 parameters are normalized to **`0.00 – 1.00`**.
+
+| Parameter | What it changes in the game | **Muse 2** source (`eeg/`) | **Emotiv Insight `v2`** source (`Monitor/`) |
+|---|---|---|---|
+| **1. Attention** | Ship steering agility (`35%–135%`), responsiveness, cockpit mist below `0.50`, plasma flame color, dodge points | **Direct EEG** — frontal `AF7`/`AF8` `θ/β` ratio (baseline median/MAD) | **Direct EEG (`v2`)** — `-z(log1p(Pz/alpha))` |
+| **2. Cognitive Workload** | Adaptive obstacle speed, spawn gap, and cluster density (`1`, `2`, or `3` asteroids) | **Direct EEG** — frontal `AF7`/`AF8` `θ` power (baseline median/MAD) | **Direct EEG (`v2`)** — `0.5×(-z(log1p(T7/att_betaH))) + 0.5×z(Pz/rel_theta)` with automatic `Pz_fallback` |
+| **3. Relaxation** | `×2.0 FLOW` progress & score multiplier when `≥ 0.60` (and `Attention ≥ 0.50`) | **Not from Muse 2 (`null`)** — stays at game default / Judge slider | **EEG + EMG** — frontal `AF3`/`AF4` log-gamma stillness minus EMG penalties |
+| **4. Mental Fatigue** | Triggers restorative **Safe Dock** autopilot (`10s` default, `+1` hull repair, breathing pacer) | **Not from Muse 2 (`null`)** — collision hits add `+0.25` in sim mode (`thetaAlphaBaselineFold` saved offline only) | **Hybrid (EEG + Hits)** — slow `Pz/T7` drift (capped at `0.55`) `+ hitFatigueOffset` (`+0.30` per hit, decays `0.008/s`) |
+| **5. Distraction Level** | Spawns peripheral distractors outside the flight lane; resisting them unlocks **Shield Wave** | **Not from Muse 2 (`null`)** — stays at game default / Judge slider | **Game-driven (`GAME`)** — 26s cosine wave + gentle level boost (`0.00` in warmup/Safe Dock) |
+
+Read the exact formulas and gameplay math in **[docs/game/GAME_DESIGN_AND_PARAMETERS.md](docs/game/GAME_DESIGN_AND_PARAMETERS.md)**, **[docs/muse2/MUSE2_GUIDE.md](docs/muse2/MUSE2_GUIDE.md)**, and **[docs/emotiv-insight/EMOTIV_FORMULAS_AND_MAPPING.md](docs/emotiv-insight/EMOTIV_FORMULAS_AND_MAPPING.md)**.
+
+---
+
+## Core Gameplay Highlights
+
+- **Obstacle-Free Start:** Standard mode begins with an `8s` warmup (`Getting Familiar`). In EEG mode, 360° VR stays obstacle-free until baseline lock (`60` clean windows for Muse 2 or `20s` resting calibration for Emotiv Insight).
+- **Calm Default Preset (`Relaxed Default`):** Default on the setup screen (`5` hull hits, `0.40×` level pace, `15s` Shield Wave focus hold / `10` dodge streak, `10s` Safe Dock hold, `8s` anti-overlap gap). Switch to **Classic Tempo**, **Gentle Practice**, or **Fast QA / Demo** inside **Game Workflow Settings**.
+- **24-Level Gentle Ramp & Mid-Session Gifts:** Levels `5, 9, 13, 17` grant 3D upgrades (**Wings**, **Engine**, **Hull**, **Companion Aura**).
+- **Fair Play:** `0.4s` hit progress freeze, anti-idling targeting after `1.0s` idle, anti-camping corner targeting, and **Continue Mission** vs **Restart** on hull breach (Mission Accomplished fires only after clearing Level `24`).
+- **Keep Live EEG Connected:** Clicking **GO TO MENU** (`FIRST PAGE` in VR) on Pause returns to the setup menu without disconnecting your live EEG stream, and the setup box remembers your **last 2 EEG URLs**.
+
+---
+
+## Meta Quest 3 Hand Gestures (Summary)
+
+Touch Plus controllers are always the default priority (`Quest 3 Input Mode: Auto`). If you enter WebXR VR with **no controllers active** (or select **Force Hand Gestures** in **Game Workflow Settings**), **Hand Gestures** turn on automatically using dedicated `#left-hand-ray` / `#right-hand-ray` pointers (`targetRaySpace` with thumb/index joint fallback):
+
+- **Point ray + pinch tap:** Click VR menu cards, calibration buttons, or the expandable **Neuro & Live EEG** side panel.
+- **Right hand hold pinch + move:** Smoothed virtual air-joystick steering (1.2 cm deadzone, 2.0–3.6 cm pinch hysteresis, release to center).
+- **Left hand quick pinch:** Finish calibration / skip warmup, or toggle Pause / Resume.
+
+> **What Hand Gestures Cannot Do (Compared to Touch Plus Controllers):**
+> - No 5 single-button instant Judge preset hotkeys during flight (`X`, `Y`, `L-Trigger`, `L-Grip`, `L-Stick Click` on controllers). Instead, left-pinch to pause and pinch presets on the side **Neuro & Live EEG** panel.
+> - No direct physical Restart button during flight (`R-Grip` / `R-Stick Click`). Open Pause and pinch **RESTART**.
+> - No physical haptic vibration rumble on bare hands.
+
+See **[CONTROLS.md](CONTROLS.md)** for full tables for Desktop, Meta Quest 3 (controllers + hands + head-tilt), and Mobile.
 
 ---
 
 ## Automated Verification
 
-Run the automated test suite with Node.js:
+Run the Node.js regression suite from the project root:
+
 ```bash
 node tools/test_improvements.js
 ```
-Verifies all **21 suites**: anti-camping defense, 3 ship variants, modular upgrades, celestial environments, 4-level gift spacing, judge shortcuts, mode overlap elimination, warmup mode, 0.4s hit freeze, anti-idling targeting, modular EEG/VR architecture contract, Android mobile analog joystick/360° lock/compact UI, Meta Quest 3 cockpit/controllers/HUD/360° cosmos/cabins/hand-tracking rays & pinch hysteresis, calm 24-level pacing, EEG baseline calibration, Muse 2 live/replay/URL-guard/VR-HUD integration, top-of-page Muse 2 card + 60-window VR calibration, and unified auto-detect (`Muse 2` + `Emotiv Insight`) with 20s Emotiv VR calibration, 80-col CSV, and Load Benchmark.
+
+Runs **24 automated test suites** covering anti-camping, ships/upgrades, 360° cosmos, 4-level gifts, Judge shortcuts, mode isolation, warmup, `0.4s` hit freeze, anti-idling, modular architecture, Android mobile joystick/360° lock, Quest 3 VR & Hand Gestures, calm 24-level pacing, Muse 2 live/replay/calibration, Emotiv Insight unified auto-detect + 80-col CSV + Load Benchmark, expandable VR Neuro panel, `Classic Tempo` / dual-path Shield Wave, and `Go to Menu` + recent EEG links.
+
+*(Note: `tools/test_stage3_offline.py` is a legacy test from an older version and does not match the current `quest3-all-eeg` code.)*
 
 ---
 
-## Documentation
+## Scientific Note
 
-* [How_to_Run.md](How_to_Run.md) — Complete from-zero setup for Desktop, Meta Quest 3, Muse 2, Emotiv Insight, Tailscale/Cloudflare HTTPS tunnels, and USB-C `adb reverse`.
-* [docs/EEG_ARCHITECTURE.md](docs/EEG_ARCHITECTURE.md) — Subsystem isolation, unified `:8001` `/api/eeg/info` contract, and adding new EEG devices.
-* [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md) — ADHD neurofeedback protocol, pacing, fairness, and reward rationale.
-* [eeg/README.md](eeg/README.md) — Muse 2 signal-processing, baseline calibration, quality gating, and offline feature extraction notes.
-* [Monitor/EMOTIV_FORMULAS_AND_MAPPING.md](Monitor/EMOTIV_FORMULAS_AND_MAPPING.md) — Emotiv Insight formulas, artifact gating, and mapping details.
+All EEG metrics in this repository are **experimental within-session gameplay proxies** based on spectral band powers. They are **not** medical or clinical diagnostic tools. See **[docs/analysis/EEG_ANALYSIS_RESULTS.md](docs/analysis/EEG_ANALYSIS_RESULTS.md)** for full empirical findings and honest limitations.
