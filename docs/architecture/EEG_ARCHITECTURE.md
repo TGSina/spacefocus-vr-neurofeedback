@@ -82,11 +82,16 @@ or for Emotiv Insight:
 ```json
 {
   "device": "emotiv",
+  "name": "Emotiv Insight",
   "transport": "http-poll",
   "calibration": "20s",
-  "mode": "live"
+  "calibrationSeconds": 20.0,
+  "drivenParams": ["attention", "relaxation", "cognitiveLoad", "fatigue"],
+  "mode": "live",
+  "wsUrl": "ws://127.0.0.1:8765"
 }
 ```
+*(Optional `wsUrl` is omitted when running with `--no-ws`.)*
 
 ---
 
@@ -103,4 +108,9 @@ or for Emotiv Insight:
 - **`tools/test_stage3_offline.py`:** Legacy offline test script targeting older Stage 3 values; use **`node tools/test_improvements.js`** (**24 / 24** suites) for current verification.
 - **`requirements.txt` + `muselsl 2.5.3`:** Does not currently pin `bitstring<5`. On Windows 11 with `muselsl 2.5.3`, run `pip install "bitstring<5"` (documented in [../../SETUP_AND_RUN.md](../../SETUP_AND_RUN.md)).
 - **`js/neuro/neuro-effects.js` vs `js/game/workflow-settings.js`:** `neuro-effects.js` contains base fallback values (e.g. `requiredFocusDuration = 3.5`, raw `fatigue >= 0.85`), while `game.js` applies active `WorkflowSettings` (`Relaxed Default` default: `shieldFocusSec = 15`, `safeDockSustainedSec = 10`, etc.).
+- **`js/game/game.js` Load Benchmark `steeringFactor` vs `speedFactor`:** `getLoadBenchModifiers()` intends fixed steering (`0.75`), and `game.js` attaches `steeringFactor: 0.75` onto `flightDirectives`, whereas `js/vr/ship.js` reads `flightInput.speedFactor` — so ship speed currently still tracks `attention`.
+- **`docs/analysis/eeg_master_comprehensive_analysis.ipynb` `resolve_data_dir()`:** Checks `.`, `Monitor`, and `../Monitor` relative to Jupyter's working directory (not `../../Monitor`), so when opened from `docs/analysis/`, CSVs must be in `docs/analysis/` or Jupyter must use the repo root as its working directory.
+- **Mobile UI caveats (`style.css` & `js/game/ui-hud.js`):** On Android (`body.android-device`), `#neuro-panel .neuro-note` is hidden (`display: none`), hiding Muse 2/Emotiv live status/waveform boxes inside the flight drawer (use Pause → `#eeg-preflight-card` instead). On iOS Safari, `detectAndroidDevice()` returns `false`, so iOS renders the desktop layout with no on-screen touch joystick.
+- **`Monitor/run_eeg_bridge.py` `--record-csv` in `--demo` mode:** Silently ignored when `--demo` is enabled (live mode only).
+- **`eeg/acquisition.py` & `eeg/preprocessing_v3.py` standalone GUIs:** Require optional `PyQt6` and `pyqtgraph` (not included in `requirements.txt`); `eeg/live_game.py` and `eeg/extract_parameters.py` work with `requirements.txt` alone.
 - **`js/vr/distractors.js` top comment:** Mentions legacy ship bounds; actual bounds are `[-6.5, +6.5] × [-3.5, +3.5]` on desktop/Android and `[-9.2, +9.2] × [-5.0, +5.0]` on Quest 3 VR (`js/vr/ship.js`).

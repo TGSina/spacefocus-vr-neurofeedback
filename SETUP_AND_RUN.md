@@ -116,7 +116,7 @@ Open `http://127.0.0.1:8001/api/eeg/info` in a browser. You should see JSON with
    .\.venv-win\Scripts\python.exe -m muselsl stream
    ```
    *(If `list` shows a name or address you want to pick explicitly: `.\.venv-win\Scripts\python.exe -m muselsl stream --name Muse-XXXX` or `--address AA:BB:CC:DD:EE:FF`.)*
-   Wait until you see `Streaming EEG...` (`TP9, AF7, AF8, TP10` at **256 Hz**).
+   Wait until you see `Streaming...` (`TP9, AF7, AF8, TP10` at **256 Hz**).
    - **GUI alternative:** Install [BlueMuse](https://github.com/kowalej/BlueMuse/releases) and click **Start Streaming** on your Muse 2.
 4. **Terminal 2 — Start the Space Focus Muse 2 server (keep this window open):**
    ```powershell
@@ -199,11 +199,12 @@ Pick **one** of these 3 methods:
 - Gives a **permanent `https://` URL** on port `443`.
 - Works on restricted Wi-Fi networks / VPNs where Cloudflare Tunnel times out.
 1. Open the **Tailscale** app on Windows 11 and sign in.
-2. One time only: in the **Tailscale Admin Console**, enable **HTTPS Certificates** (DNS page) and **Funnel** (Access Controls).
+2. One time only: in the **Tailscale Admin Console**, open the **DNS** tab and enable **MagicDNS** and **HTTPS Certificates**, then enable **Funnel** in **Access Controls** if prompted.
 3. In a **new** PowerShell window (keep running):
    ```powershell
    tailscale funnel 8001
    ```
+   *(If Tailscale prints an approval link to enable Funnel, open it in your browser, click **Enable**, and run `tailscale funnel 8001` again.)*
 4. Copy the printed URL, e.g. `https://your-laptop.your-tailnet.ts.net`.
 5. **Verify it:** Open `https://your-laptop.your-tailnet.ts.net/api/eeg/info` in a browser on your laptop, phone, or Quest 3. You should see the same JSON from Step 5.
 
@@ -248,18 +249,18 @@ Open `http://127.0.0.1:8001/`, leave the **EEG Tunnel URL** box **blank**, and c
 2. Paste your `https://...ts.net` (or `https://...trycloudflare.com`) URL into the top **LIVE EEG** box.
    *(Next time, click your saved pill under **Recent:** — the game remembers the **last 2** EEG URLs.)*
 3. Click **Connect EEG** and watch the badge:
-   - **Muse 2:** `SIMULATOR` → `DETECTING` → `CONNECTING` → `CALIBRATING` (`x / 60`). Section 5 automatically switches to **EEG Baseline Calibration**.
-   - **Emotiv Insight:** `SIMULATOR` → `DETECTING` → `EMOTIV WAIT` → `EMOTIV LIVE`. Section 5 automatically switches to **EEG Baseline Calibration**, and the **`CAL 20s`** button appears.
+   - **Muse 2:** `SIMULATOR` → `DETECTING` → `CONNECTING` → `CALIBRATING` (`x / 60`). On the setup screen (`ready`), Section 5 automatically switches to **EEG Baseline Calibration** *(if you reconnect while paused, Section 5 is not changed automatically)*.
+   - **Emotiv Insight:** `SIMULATOR` → `DETECTING` → `EMOTIV WAIT` → `EMOTIV LIVE`. On the setup screen (`ready`), Section 5 automatically switches to **EEG Baseline Calibration**, and the **`CAL 20s`** button appears.
 
 ### Run Calibration → Launch Flight
 - **Muse 2 (`60` clean windows, ~52 s with clean EEG):**
-  1. Click **BEGIN FLIGHT →** (or **ENTER VR** on Quest 3 first, then trigger/pinch start).
+  1. Click **`ENTER EEG CALIBRATION →`** (or **`BEGIN FLIGHT →`** before calibration starts, or **`ENTER VR`** on Quest 3 first and then trigger/pinch start).
   2. You enter **360° obstacle-free space**. Keep still, jaw relaxed, eyes open, blink normally.
   3. Watch `0 / 60 → 60 / 60` progress in the banner or VR HUD. If a forehead sensor is noisy, it highlights `AF7` or `AF8`.
   4. Once **`60 / 60`** locks, asteroids start automatically. *(Skip anytime with `Space`, Quest `A`, or Left-hand pinch.)*
 - **Emotiv Insight (`CAL 20s` resting baseline):**
-  1. Click **`CAL 20s`** next to **Connect EEG**, then click **BEGIN FLIGHT →** (or **ENTER VR**).
-  2. Stay still with eyes open and jaw loose while `0% → 100%` completes over **20 seconds**.
+  1. Click **`CAL 20s`** next to **Connect EEG** (the 20s timer starts immediately), then click **`ENTER EEG CALIBRATION →`** (or **`ENTER VR`** on Quest 3).
+  2. Stay still with eyes open and jaw loose while `0% → 100%` completes over **20 seconds** in obstacle-free space.
   3. Once locked, asteroids start automatically. *(Skipping `CAL 20s` still streams live uncalibrated scores.)*
 
 ### Switching Between Muse 2 and Emotiv Insight
@@ -281,8 +282,9 @@ Open `http://127.0.0.1:8001/`, leave the **EEG Tunnel URL** box **blank**, and c
 5. Wait for auto-detection (`Muse 2` or `Emotiv Insight`), calibrate, and tap **BEGIN FLIGHT →**.
 
 **Honest mobile limitations to know:**
-- On **Android** phones, the small bottom-corner **`EEG:` floating badge** and **`REC CSV`** button are hidden during flight to save screen space (`style.css`). You can still check live status on the setup card and inside the collapsible **`JUDGE NEURO-SIMULATION`** drawer.
-- On **iPhone (iOS Safari)**, the code does not classify iOS as `android-mobile`, so it shows the standard desktop layout (though HTTPS EEG polling still uses the same browser `fetch()` code path).
+- The EEG headset itself **does not** pair directly to your phone's Bluetooth — it stays connected to your **Windows 11 laptop**, and your phone reads live scores over the HTTPS tunnel URL.
+- On **Android** phones, `style.css` (`body.android-device`) hides the bottom-corner **`EEG:` floating badge**, the **`REC CSV`** button, and the `.neuro-note` connection/waveform boxes inside **`JUDGE NEURO-SIMULATION`** during flight to save screen space. During flight you still see the 5 moving slider numbers and readouts inside that drawer; to check full live EEG status or reconnect, tap **`⏸ PAUSE`** to view the setup card (`#eeg-preflight-card`).
+- On **iPhone / iPad (iOS Safari)**, `js/game/ui-hud.js` does not classify iOS as Android, so it renders the **desktop layout** — there is **no on-screen touch joystick** on iOS (you need a physical keyboard or external controller to steer), though HTTPS EEG polling still uses the same browser `fetch()` code path.
 - Physically tested end-to-end verification in this repo focused on Windows + Quest 3; mobile + HTTPS tunnel uses the exact same `UnifiedEegConnector` code path.
 
 ---

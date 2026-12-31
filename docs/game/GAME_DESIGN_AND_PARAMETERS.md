@@ -16,7 +16,7 @@ This document explains how **Space Focus** turns the 5 normalized neurofeedback 
 | **4** | **`fatigue`** | **`null` (not from Muse 2)** — default + collision hits (`+0.25`/hit in sim mode); `thetaAlphaBaselineFold` saved offline only | **Hybrid (EEG drift + gameplay errors)** — slow `Pz/T7` EMA (capped at `0.55`) `+ hitFatigueOffset` (`+0.30`/hit, decays `0.008/s`) | Combines long-term EEG fatigue drift (Emotiv) with real in-game collision mistakes so Safe Dock rewards recovery without false alarms. |
 | **5** | **`distractionLevel`** | **`null` (not from Muse 2)** — stays at default / Judge slider | **100% Game-Driven (`GAME`)** — 26s cosine wave + gentle level boost (`0.00` during warmup/Safe Dock) | Represents the external distraction environment inside the game. Resisting it with high EEG `attention` unlocks **Shield Wave**! |
 
-*(Full EEG formulas: [../muse2/MUSE2_GUIDE.md](../muse2/MUSE2_GUIDE.md) and [../emotiv-insight/EMOTIV_FORMULAS_AND_MAPPING.md](../emotiv-insight/EMOTIV_FORMULAS_AND_MAPPING.md).)*
+*(Full EEG formulas: [../muse2/MUSE2_GUIDE.md](../muse2/MUSE2_GUIDE.md) and [../emotiv-insight/EMOTIV_FORMULAS_AND_MAPPING.md](../emotiv-insight/EMOTIV_FORMULAS_AND_MAPPING.md). Note: in **Muse 2** live mode, `attention` and `cognitiveLoad` are locked while the other 3 sliders remain editable; in **Emotiv** live mode, moving any manual slider or triggering a Judge preset switches back to `SIM` mode.)*
 
 ---
 
@@ -44,7 +44,7 @@ This document explains how **Space Focus** turns the 5 normalized neurofeedback 
   $$\text{rewardMultiplier} = \begin{cases} 2.0 & \text{if } \text{relaxation} \ge 0.60 \text{ AND } \text{attention} \ge 0.50 \\ 1.0 & \text{otherwise} \end{cases}$$
 - **Progress gain:**
   - Avoided asteroid: `+4.0 × rewardMultiplier` % (scaled by `progressPaceScale`, default `0.40x` in `Relaxed Default`).
-  - Continuous flight progress (when not in Safe Dock, warmup, hit freeze, or stationary): `+0.75 × rewardMultiplier × dt` %/s.
+  - Continuous flight progress (when not in Safe Dock, warmup, hit freeze, or stationary): `+0.75 × rewardMultiplier × progressPaceScale` %/s (`0.30%/s` at `1×`, `0.60%/s` at `2×` in `Relaxed Default`).
 - **Audio pitch:** Dodge chime rises from `440 Hz` (`1×`) to `587.33 Hz` (`2×`).
 
 ### 2.3. Cognitive Workload (`cognitiveLoad ∈ [0, 1]`) — Closed-Loop Adaptive Relief
@@ -61,7 +61,8 @@ High cognitive workload **eases** the corridor so the player is not overwhelmed;
 ### 2.4. Mental Fatigue (`fatigue ∈ [0, 1]`) — Restorative Safe Dock Autopilot
 Safe Dock is a **non-punitive recovery pause** (smooth autopilot to center, emerald shield, `+1` hull repair, breathing pacer, 432 Hz chords, distractors cleared, asteroids swept aside, score/progress frozen).
 - **Sustained fatigue check (`js/game/game.js`):** Accumulates while `fatigue >= 0.78` **or** `(attention < 0.35 && fatigue >= 0.65)`; decays at `0.6 × dt` otherwise. Triggers Safe Dock when reaching `safeDockSustainedSec`.
-- **Hit overload check:** Triggers Safe Dock when `recentHitTimes.length >= safeDockHitThreshold` inside `safeDockHitWindowSec` (as long as hull hits `< maxHullHits`).
+- **Hit overload check:** Triggers Safe Dock when `recentHitTimes.length >= safeDockHitThreshold` inside `safeDockHitWindowSec` (as long as hull hits `< maxHullHits`, `safeDockCooldownSec` has passed, and `eventGapSec` / no visible upgrade or shield banner allows a major event).
+- **On recovery (`recoverFromSafeDock`):** Resets `consecutiveHits = 0` and `hitFatigueOffset = 0.0`, and subtracts `0.50` from `fatigue` (min `0.10`; in Emotiv live mode, the next incoming EEG packet sets `fatigue = fatigue_eeg + 0.0`).
 - **Default values (`Relaxed Default` vs `Classic Tempo`):**
   - `Relaxed Default`: `10s` fatigue hold, `3` hits in `30s`, `10s` duration, `35s` cooldown, `8s` anti-overlap event gap.
   - `Classic Tempo`: `2s` fatigue hold, `2` hits in `10s`, `12s` duration, `10s` cooldown, `0s` event gap.
@@ -75,7 +76,7 @@ Safe Dock is a **non-punitive recovery pause** (smooth autopilot to center, emer
 - **Dual-Path Shield Wave (Impulse Control Reward):** Fires via **either** path (respecting `shieldCooldownSec` and `eventGapSec`):
   1. **Focus Hold path:** Hold `attention >= 0.70` while `hasActiveDistractors || distractionLevel >= 0.35` for **`shieldFocusSec`** (`15s` in `Relaxed Default`, `3.5s` in `Classic Tempo`). Drops at `2 × dt` if `attention < 0.60`.
   2. **Focused Dodge Streak path:** Dodge **`shieldDodgeStreak`** asteroids while `attention >= 0.55` (`10` in `Relaxed Default`, `8` in `Classic Tempo`; resets on hit).
-- **Shield Wave effect:** Clears all asteroids ahead (`z < 2.0`), clears distractors for `3.0s`, grants **`+15.0%`** progress boost, and expands a 3D energy ring.
+- **Shield Wave effect:** Clears all asteroids ahead (`z < 2.0`), clears distractors for `3.0s`, grants **`+15.0 × progressPaceScale %`** progress boost (`+6.0%` in `Relaxed Default`, `+15.0%` in `Classic Tempo`; blocked during the `0.4s` hit freeze), and expands a 3D energy ring.
 
 ---
 
@@ -83,8 +84,8 @@ Safe Dock is a **non-punitive recovery pause** (smooth autopilot to center, emer
 
 - **Obstacle-Free Start:** `8s` timed warmup (`Standard Warmup`), OR unlimited obstacle-free 360° VR until baseline lock (`60` clean windows for Muse 2 / `20s` for Emotiv Insight).
 - **0.4s Hit Progress Freeze:** After any collision, progress and nearby dodge points freeze for `0.4s` so cluster neighbors never award unearned rewards.
-- **Anti-Idling:** Sitting still without input for `> 1.0s` pauses continuous progress and speeds up/aims incoming asteroids (`spawnClock <= 0.65s`).
-- **Anti-Camping:** Proportional to active corridor bounds (`6.5×3.5` desktop/Android, `9.2×5.0` Quest 3 VR): hiding in the top-left corner (`x <= -0.55*boundX`, `y >= 0.42*boundY`) or outer corners triggers targeted incoming asteroids.
+- **Anti-Idling:** Sitting still without input or velocity (`hypot(vx, vy) <= 0.20`) for `> 1.0s` pauses continuous progress and speeds up/aims incoming asteroids (`spawnClock <= 0.65s`).
+- **Anti-Camping:** Proportional to active corridor bounds (`6.5×3.5` desktop/Android, `9.2×5.0` Quest 3 VR): hiding in the top-left corner (`x <= -0.55*boundX`, `y >= 0.42*boundY`) targets the ship on **100%** of spawns; other outer corners (`|x| >= 0.58*boundX`, `|y| >= 0.45*boundY`) target the ship **75%** of the time.
 - **24-Level Gentle Ramp & Mid-Session Gifts:** Smooth climb across Levels `1–24`. Every **4 level upgrades** (Levels `5, 9, 13, 17`) unlocks a random 3D upgrade (**Wings**, **Engine**, **Hull Armor**, **Companion Aura**). After all 4 upgrades, extra milestones grant `+250` points.
 - **Recovery vs Completion:** Hitting `maxHullHits` before Level `24` opens **Hull Shield Depleted** (**Continue Mission** keeps level/score/upgrades; **Restart** resets to Level 1). **Mission Accomplished** fires only after clearing Level `24`.
-- **Cognitive Load Benchmark (Emotiv):** Open-loop `REST (20s)` → `EASY/HARD (45s each)` → `1–9` effort ratings → `REST (20s)` with fixed steering (`0.75`) and automatic 80-col CSV download.
+- **Cognitive Load Benchmark (Emotiv):** Open-loop `REST (20s)` → `EASY/HARD (45s each)` → `1–9` effort ratings → `REST (20s)` with automatic 80-col CSV download *(intended fixed steering `0.75` currently passes `steeringFactor` instead of `speedFactor` — see [../architecture/EEG_ARCHITECTURE.md](../architecture/EEG_ARCHITECTURE.md))*.

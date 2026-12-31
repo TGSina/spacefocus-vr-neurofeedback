@@ -20,7 +20,7 @@ This guide explains how the **Muse 2** Python pipeline inside **`eeg/`** works: 
    .\.venv-win\Scripts\python.exe -m muselsl list
    .\.venv-win\Scripts\python.exe -m muselsl stream
    ```
-   Wait for `Streaming EEG...` (`TP9, AF7, AF8, TP10` at **256 Hz**). Or use [BlueMuse](https://github.com/kowalej/BlueMuse/releases) on Windows.
+   Wait for `Streaming...` (`TP9, AF7, AF8, TP10` at **256 Hz**). Or use [BlueMuse](https://github.com/kowalej/BlueMuse/releases) on Windows.
 4. **Run Space Focus Muse 2 server (Terminal 2):**
    ```powershell
    .\.venv-win\Scripts\python.exe eeg/live_game.py --quest-tunnel
@@ -124,6 +124,8 @@ To replay in the game:
 2. Click **Load EEG recording (.jsonl)** and select the `*_features.jsonl` file.
 3. Replay starts at the first `ready` window in sync with flight time (Pause pauses replay; Restart rewinds it).
 4. Click **Return to simulation** to unlock manual sliders.
+
+*(Note: `eeg/acquisition.py` and the standalone GUI `main()` inside `eeg/preprocessing_v3.py` require optional `PyQt6` and `pyqtgraph`, which are **not** listed in `requirements.txt`. Running `eeg/live_game.py` and `eeg/extract_parameters.py` works with `requirements.txt` alone.)*
 
 ---
 

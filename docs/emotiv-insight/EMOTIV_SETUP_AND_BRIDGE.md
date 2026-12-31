@@ -55,7 +55,7 @@ Runs **both** the unified HTTP auto-detect server (`127.0.0.1:8001`) and the leg
 | `--host` | `127.0.0.1` | WebSocket bind host (use `0.0.0.0` for LAN WS clients) |
 | `--port` | `8765` | WebSocket bind port |
 | `--no-ws` | off | Disable legacy WebSocket server |
-| `--record-csv` | off | Also write the Python Monitor's 44-column CSV (`eeg_spacefocus_bridge_*.csv`) |
+| `--record-csv` | off | Also write the Python Monitor's 44-column CSV (`eeg_spacefocus_bridge_*.csv`; live mode only — ignored with `--demo`) |
 | `--demo` | off | Emit synthetic Emotiv Insight packets without hardware |
 | `--demo-cal-sec` | `20` | Calibration duration (seconds) in `--demo` mode |
 | `--quest-tunnel` | off | Allow `*.ts.net` / `*.trycloudflare.com` hosts + `https://tgsina.github.io` CORS |
@@ -67,7 +67,7 @@ Runs **both** the unified HTTP auto-detect server (`127.0.0.1:8001`) and the leg
 ## 3. Unified HTTP (`:8001`) & WebSocket (`:8765`) Protocol Contract
 
 ### HTTP Endpoints (Used by `js/neuro/eeg-connector.js`)
-- `GET /api/eeg/info` → `{"device": "emotiv", "transport": "http-poll", "calibration": "20s", "mode": "live" | "demo", ...}`
+- `GET /api/eeg/info` → `{"device": "emotiv", "name": "Emotiv Insight", "transport": "http-poll", "calibration": "20s", "calibrationSeconds": 20.0, "drivenParams": ["attention", "relaxation", "cognitiveLoad", "fatigue"], "mode": "live" | "demo", "wsUrl": "..."}` *(optional `wsUrl` omitted with `--no-ws`)*
 - `POST /api/local-eeg/start` (header `X-EEG-Local: 1`) → starts session, returns `{"session": "<id>"}`
 - `GET /api/local-eeg?session=<id>` → polled every `250 ms`, returns latest `eeg_sample`, `packetSeq`, `packetRateHz`, `status`
 - `POST /api/local-eeg/calibrate?session=<id>` (`X-EEG-Local: 1`) → starts `20s` resting calibration
@@ -125,7 +125,7 @@ Runs **both** the unified HTTP auto-detect server (`127.0.0.1:8001`) and the leg
   - `{"type": "start_calibration"}`
   - `{"type": "game_event", "event_type": "HIT", "detail": "..."}`
   - `{"type": "ping"}`
-- Events sent by `js/game/game.js`: `EEG_CAL_START`, `START`, `PAUSE`, `SAFE_DOCK_START`, `HIT`, `GAME_OVER`, `LOAD_BENCH_START`, `LOAD_PHASE`, `LOAD_RATING`, `LOAD_BENCH_END`.
+- Events sent by `js/game/game.js`: `EEG_CAL_START`, `HIT`, `SHIELD_WAVE`, `DISTRACTOR_BURST`, `LOAD_BENCH_START`, `LOAD_PHASE`, `LOAD_RATING`, `LOAD_BENCH_END`.
 - **Stale check:** `EmotivBridgeClient` polls every `500 ms` and marks the link `stale` if no `eeg_sample` arrives for **`2000 ms`**.
 
 ---
@@ -134,7 +134,7 @@ Runs **both** the unified HTTP auto-detect server (`127.0.0.1:8001`) and the leg
 
 Built into the right-hand **`JUDGE NEURO-SIMULATION`** drawer (**`COGNITIVE LOAD BENCHMARK (2.5m)`**):
 - Choose order **`EASY → HARD`** or **`HARD → EASY`** and click **`START`**.
-- Runs an open-loop protocol (no Game Over, no Safe Dock, no Shield Wave) with **fixed steering (`0.75`)** so ship speed never confounds mental effort:
+- Runs an open-loop protocol (no Game Over, no Safe Dock, no Shield Wave) intended to keep **steering fixed at `0.75`** *(minor known code note: `game.js` currently passes `steeringFactor: 0.75` while `ship.js` reads `speedFactor`, so ship speed still tracks `attention` — see [../architecture/EEG_ARCHITECTURE.md](../architecture/EEG_ARCHITECTURE.md))*:
   1. `LOAD_REST_1` (`20s` crosshair `+`, auto-triggers `20s` EEG calibration if connected)
   2. First play block (`45s`): `LOAD_EASY` (`density=1, speedScale=0.75, intervalScale=1.65, distraction=0.0`) or `LOAD_HARD` (`density=3, speedScale=1.55, intervalScale=0.48, distraction=0.80`)
   3. Effort rating (`10s` or click/`1–9` keys: `1` = Very Easy … `9` = Extreme)

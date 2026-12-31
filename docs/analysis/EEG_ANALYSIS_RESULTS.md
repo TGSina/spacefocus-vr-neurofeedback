@@ -134,6 +134,8 @@ The notebook's **Figure 5** renders the full 12-column directional AUC heatmap s
 Raw participant CSV recordings are **not committed to Git** (ignored by `.gitignore` under `eeg_*.csv`, `spacefocus_*.csv`, and `data/`). All figures and printed outputs are already saved inside **[eeg_master_comprehensive_analysis.ipynb](eeg_master_comprehensive_analysis.ipynb)** for viewing.
 
 To re-execute the code cells yourself:
-1. Place the 11 recorded Monitor CSV files inside `Monitor/` (or `docs/analysis/` — `resolve_data_dir()` checks `.`, `Monitor`, and `../Monitor`).
+1. Because this notebook sits in `docs/analysis/` (two folders below the repo root), its helper `resolve_data_dir()` searches `.`, `Monitor`, and `../Monitor` relative to the Jupyter working directory — **not** `../../Monitor`. Either:
+   - Place the 11 recorded Monitor CSV files directly inside **`docs/analysis/`**, **or**
+   - Put them in **`Monitor/`** and start Jupyter with its working directory set to the **repository root**.
 2. Install Jupyter + scientific libraries (`pandas`, `numpy`, `scipy`, `matplotlib`, `seaborn`, `scikit-learn`).
 3. Open `docs/analysis/eeg_master_comprehensive_analysis.ipynb` in VS Code or Jupyter Lab and run all cells.

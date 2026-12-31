@@ -29,7 +29,7 @@ At the top of the setup page you will find:
 | **6. JUDGE KEYBOARD SHORTKEYS** | Toggle live keyboard evaluation shortcuts (`1–5`, `Z/X/C/V/B`, `F1–F5`) | **OFF** |
 
 ### Main Action Buttons
-- **BEGIN FLIGHT →** (or **RESUME FLIGHT** when paused / **CONTINUE MISSION** after breach)
+- **BEGIN FLIGHT →** *(changes to **ENTER EEG CALIBRATION →** while live Muse 2 or Emotiv calibration is running in **EEG Baseline Calibration** mode; becomes **RESUME FLIGHT** when paused / **CONTINUE MISSION** after breach)*
 - **↺ RESTART MISSION** *(shown when paused / breach / completed)*
 - **⌂ GO TO MENU** *(shown when paused / breach / completed — returns to the setup screen while **keeping live EEG connected**!)*
 - **🥽 ENTER VR** *(desktop / Quest 3; hidden on Android phones)*
@@ -38,7 +38,7 @@ At the top of the setup page you will find:
 
 ## 2. Game Workflow Settings Drawer (Setup Screen Bottom)
 
-Click **⚙ Game Workflow Settings** at the bottom of the setup page to choose a preset or fine-tune pacing and VR options.
+Click **⚙ Game Workflow Settings** at the bottom of the setup page to choose a preset or fine-tune pacing and VR options. *(This drawer is only shown on the initial setup screen — click **`⌂ GO TO MENU`** / **`⌂ FIRST PAGE`** from Pause if you want to change it mid-session.)*
 
 ### Built-In Presets
 
@@ -68,7 +68,7 @@ Click **⚙ Game Workflow Settings** at the bottom of the setup page to choose a
   - `Controllers Default (Auto)` *(default)* — Always uses Touch Plus controllers when detected; switches to **Hand Gestures** automatically only when no controllers are active.
   - `Force Touch Plus Controllers Only` — Disables automatic hand tracking.
   - `Force Hand Gestures` — Always uses bare-hand tracking even if controllers are nearby.
-- **↺ Reset Defaults** — Restores `Relaxed Default`.
+- **↺ Reset Defaults** — Restores `Relaxed Default`. *(Note: clicking **any** preset pill also resets `1st-Person VR Cabin Design` to `Enclosed` and `Quest 3 Input Mode` to `Auto`.)*
 
 ---
 
@@ -103,6 +103,8 @@ Inside the expandable right-hand drawer you can:
 - Connect a local **Emotiv WebSocket bridge** (`EMOTIV LIVE (WS)`, default `ws://127.0.0.1:8765`, `CONNECT`, `CAL 20s`).
 - Replay a recorded Muse 2 features file (**`Load EEG recording (.jsonl)`** / **`Return to simulation`**).
 - Adjust the 5 cognitive sliders (`0.00–1.00`), click presets, or reset signals.
+  - **Muse 2 live mode:** `attention` and `cognitiveLoad` are locked while `relaxation`, `fatigue`, and `distractionLevel` remain adjustable without disconnecting Muse 2.
+  - **Emotiv live mode:** touching **any** manual slider, Judge shortcut, or preset switches the game back to **`SIM` mode** (the EEG link stays open; re-toggle **`EMOTIV LIVE (WS)`** inside the drawer to hand control back to live EEG).
 - Start the **Cognitive Load Benchmark (2.5m)** (`Order: EASY → HARD` or `HARD → EASY` + **`START`**; auto-records `spacefocus_loadbench_*.csv`).
 
 ### Judge Keyboard Shortkeys (Only When Toggle Is ON — Default is OFF)
@@ -133,7 +135,7 @@ Inside the expandable right-hand drawer you can:
 | **Right Grip** or **Right Stick Click** | Right | Any | Restart mission fresh |
 | **`X` button** | Left | Any | Preset: **Deep Flow (2x)** |
 | **`Y` button** | Left | Any | Preset: **Low Attention** |
-| **Left Trigger** | Left | Menu hover / Flight | Click hovered VR menu card; otherwise Preset: **Trigger Safe Dock** |
+| **Left Trigger** | Left | Menu hover / Flight | Click hovered VR menu card (does **not** click the side Neuro tab during flight — use Right Trigger or hand pinch); otherwise Preset: **Trigger Safe Dock** |
 | **Left Grip** | Left | Any | Preset: **Distractor Storm** |
 | **Left Stick Click** | Left | Any | **Reset All Signals** to defaults |
 
@@ -143,7 +145,7 @@ Inside the expandable right-hand drawer you can:
 |---|---|---|
 | **Point hand ray + Pinch tap (index + thumb)** | Menu / Pause / Breach / Completed / Side Neuro panel | Click any card: Ship, Theme, Companion, 1st/3rd View, Head-Tilt Assist, Calibration Mode, Resume/Restart/`FIRST PAGE`, or **Neuro & Live EEG** tab/±0.1/preset chips |
 | **Right Hand: Hold pinch + move hand** | Active flight / warmup | Smoothed **virtual air-joystick** steering (anchored ring + knob, `1.2 cm` deadzone, `2.0–3.6 cm` release hysteresis; release to center) |
-| **Left Hand: Quick pinch tap** | Calibration / Flight / Pause | Skip warmup / finish EEG calibration, or **Pause / Resume** |
+| **Left Hand: Quick pinch tap** (`450 ms` debounce) | Calibration / Flight / Pause | Skip warmup / finish EEG calibration, or **Pause / Resume** *(does not launch from Ready/Breach/Completed unless pointing at a menu card)* |
 
 *(Limitations vs controllers: no 5 single-button instant Judge presets during active flight, no direct Restart button during active flight, and no haptic vibration rumble.)*
 
@@ -154,7 +156,7 @@ Inside the expandable right-hand drawer you can:
 
 ### D. In-VR Menu & Side `Neuro & Live EEG` Panel
 - **Center VR Menu (`#vr-menu-panel`):** Visible on Ready / Pause / Breach / Completed. Includes rows for **Ship (1–3)**, **Cosmic Theme (3)**, **Companion cycle**, **1st/3rd-Person VR View toggle**, **Head-Tilt toggle**, **Calibration Mode toggle**, **Primary Launch/Resume**, **Restart**, and **`⌂ FIRST PAGE`** (keeps your live EEG connection active!).
-- **Expandable Side Panel (`#vr-neuro-tab` / `#vr-neuro-panel`):** Controlled by the first-page toggle (default ON). Starts collapsed as a compact tab on the right side during flight; click/pinch to expand live Muse 2 waveforms or Emotiv traces, **`-0.1 / +0.1`** buttons for all 5 parameters, and compact preset chips (`Flow`, `Low Att`, `Storm`, `Reset`).
+- **Expandable Side Panel (`#vr-neuro-tab` / `#vr-neuro-panel`):** Controlled by the first-page toggle (default ON). Starts collapsed as a compact tab on the right side during flight (auto-expands on Pause); click/pinch to view live Muse 2 waveforms or Emotiv traces, **`-0.1 / +0.1`** buttons for all 5 parameters, and **4** compact preset chips: **`FLOW 2X`**, **`LOW ATT`**, **`STORM`**, and **`RESET`** *(no Safe Dock chip here)*.
 
 ---
 
@@ -172,6 +174,6 @@ Android automatically defaults to **`3rd-Person Chase View`**, enables **`360° 
 | **`⏸ PAUSE` / `▶ CONTINUE`** | Pause or resume flight |
 
 ### Mobile + Live EEG via HTTPS
-- **Yes**, pasting your laptop's **`https://...ts.net`** or **`https://...trycloudflare.com`** tunnel URL into the top **LIVE EEG** card on your phone works over HTTPS (the EEG headset stays connected to your Windows laptop).
-- **Android UI note:** The bottom-corner `EEG:` floating badge and `REC CSV` button are hidden on Android phones to keep the screen uncluttered. Check EEG status on the setup card or inside the `JUDGE NEURO-SIMULATION` drawer.
-- **iOS note:** iPhone/iPad browsers are classified as `desktop` layout by `js/vr/platform-detector.js` (not `android-mobile`), though `DeviceOrientationEvent.requestPermission()` is supported for sensor access and HTTPS EEG polling works the same way.
+- **Yes**, pasting your laptop's **`https://...ts.net`** or **`https://...trycloudflare.com`** tunnel URL into the top **LIVE EEG** card on your phone works over HTTPS (the EEG headset stays paired to your **Windows 11 laptop**, not the phone).
+- **Android UI note:** On Android (`body.android-device`), the bottom-corner `EEG:` floating badge, `REC CSV` button, **and** the `.neuro-note` live EEG status/waveform/WS/replay boxes inside `JUDGE NEURO-SIMULATION` are hidden to save space. During flight you only see the 5 moving slider numbers and readouts/presets inside that drawer; tap **`⏸ PAUSE`** to view full `#eeg-preflight-card` connection/calibration status.
+- **iOS note:** iPhone/iPad browsers are classified as **`desktop`** layout by both `js/vr/platform-detector.js` and `js/game/ui-hud.js` (not `android-mobile`), so there is **no on-screen touch joystick** on iOS (a keyboard or external controller is needed to steer) and the Android sensor toggle buttons are not shown. HTTPS EEG polling works the same way as on desktop.

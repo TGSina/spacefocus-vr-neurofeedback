@@ -9,9 +9,9 @@
 |---|---|
 | `live_game.py` | Local HTTP server (`127.0.0.1:8001`) with `/api/eeg/info`, `/api/local-eeg/*`, raw CSV saving (`data/raw_eeg/`), `--replay-raw`, and `--quest-tunnel` CORS/Host support |
 | `extract_parameters.py` | Shared Welch PSD scoring engine (`ParameterExtractor`) and CLI tool converting raw Muse 2 CSV → `*_features.jsonl` (`data/features/`) |
-| `preprocessing_v3.py` | Active causal filtering (50 Hz notch + 1–45 Hz bandpass) and adaptive artifact quality checks |
+| `preprocessing_v3.py` | Active causal filtering (50 Hz notch + 1–45 Hz bandpass) and adaptive artifact quality checks *(standalone GUI `main()` requires optional `PyQt6` + `pyqtgraph`)* |
 | `preprocessing.py` / `preprocessing_v2.py` | Earlier preprocessing iterations kept for reference |
-| `acquisition.py` | Helper utilities for LSL EEG acquisition |
+| `acquisition.py` | Standalone Stage 3 raw Muse 2 CSV recorder & live PyQt6/pyqtgraph viewer *(requires optional `PyQt6` + `pyqtgraph`, not in `requirements.txt`)* |
 
 ## Quick Commands (Windows 11 PowerShell)
 
